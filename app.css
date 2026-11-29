@@ -943,3 +943,4 @@ iframe,embed,object{max-width:100%}
 .sh .hqch button{flex:1}
 .hqr .row>span,.hqs .row>span,.hqg .row span{text-align:start}
 .sh .hqch button.g{border:1px solid color-mix(in srgb,var(--pri) 40%,transparent);color:var(--pri)}
+html,body{overscroll-behavior-y:contain}
