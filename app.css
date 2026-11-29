@@ -944,3 +944,8 @@ iframe,embed,object{max-width:100%}
 .hqr .row>span,.hqs .row>span,.hqg .row span{text-align:start}
 .sh .hqch button.g{border:1px solid color-mix(in srgb,var(--pri) 40%,transparent);color:var(--pri)}
 html,body{overscroll-behavior-y:contain}
+
+header{z-index:3}
+.hqlk{cursor:pointer}.hqlk span{border-bottom:1px dotted currentColor}
+.hqtg{display:inline-block;margin:3px;padding:4px 11px;border-radius:999px;background:color-mix(in srgb,var(--pri) 14%,transparent);font-size:13px}
+.hqsec{padding:8px 0;border-top:1px solid var(--bd)}.hqsec:first-of-type{border-top:0}
