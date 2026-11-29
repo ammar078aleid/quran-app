@@ -24,7 +24,7 @@ const hij=d=>d.toLocaleDateString(S.lang=='en'?'en-u-ca-islamic-umalqura':'ar-SA
 const esc=s=>String(s).replace(/[&<>"'`]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]));
 let tab='home',qz=null,rev=false,qn=0,qok=0,addDays=[0,1,2,3,4,6];
 const tabs=(I=>[['home',I('<path d="M12 6.5C10.3 5.2 7.8 4.6 4 4.8v13c3.8-.2 6.3.4 8 1.7 1.7-1.3 4.2-1.9 8-1.7v-13c-3.8-.2-6.3.4-8 1.7zM12 6.5v13"/>'),'اليوم'],['pr',I('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),'الصلاة'],['td',I('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8.5 12.3 2.5 2.5 4.5-5"/>'),'المهمات'],['tc',I('<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.4-3.2 2.7-5 5.5-5s5.1 1.8 5.5 5"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16.5 14.2c2.4-.2 4 1.3 4.3 3.8"/>'),'طالب ومعلم'],['lb',I('<rect x="3" y="4.5" width="4" height="15" rx="1"/><rect x="9" y="4.5" width="4" height="15" rx="1"/><path d="m15.3 6.4 3.6-.9 2.8 12.9-3.6.9z"/>'),'المكتبة'],['ar',I('<rect x="3.5" y="4.5" width="17" height="4.5" rx="1.5"/><path d="M5 9v9a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18V9M10 13h4"/>'),'الأرشيف']])(p=>'<span class="ic"><svg viewBox="0 0 24 24">'+p+'</svg></span>');
-function go(t){if(t!='tc'&&typeof tcChClose=='function')tcChClose();if(typeof exStop=='function'&&t!='ex')exStop();if(t=='se'&&fbOK&&!fu){tab='home';draw();awMode='in';awShow();return}if(tab=='pv'&&t!='pv')pvOk=false;if(tab=='ar'&&t!='ar'){pvOk=false;arPvOpen=false}if(t=='gl'&&tab!='gl'){glOpen=0;glDr=null;glOrd=false}tab=t;draw()}
+function go(t){if(t!='home')remOpen=0;if(t!='tc'&&typeof tcChClose=='function')tcChClose();if(typeof exStop=='function'&&t!='ex')exStop();if(t=='se'&&fbOK&&!fu){tab='home';draw();awMode='in';awShow();return}if(tab=='pv'&&t!='pv')pvOk=false;if(tab=='ar'&&t!='ar'){pvOk=false;arPvOpen=false}if(t=='gl'&&tab!='gl'){glOpen=0;glDr=null;glOrd=false}tab=t;draw()}
 let drawnTab=null;
 function draw(){
  if(tab!='lb'&&typeof libThFree=='function')libThFree();
@@ -332,13 +332,26 @@ Object.assign(EN,{'➕ إضافة إلى المهام':'➕ Add to tasks','ال�
 
 /* ---------- التذكيرات: تظهر عادياً، ويمكن إخفاؤها واستعادتها بالسحب ---------- */
 let remOpen=0,remY=null;
-function remBox(){const cs=[glRemHtml(),prRemHtml(),wrdCard(),khCard(),hpCard(),rvCard()].filter(Boolean);if(!cs.length)return '';
- if(S.remH&&!remOpen)return `<div id="remBar" onpointerdown="remDn(event)" onpointermove="remMv(event)" onpointerup="remY=null" onpointercancel="remY=null" onclick="remShow()" style="touch-action:none;cursor:pointer;display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,var(--bd) 38%,transparent);border:1px solid color-mix(in srgb,var(--bd) 55%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);user-select:none"><span style="width:26px;height:26px;border-radius:50%;background:color-mix(in srgb,var(--pri) 45%,transparent);color:var(--tx);display:flex;align-items:center;justify-content:center;flex:none;font-size:13px">⬇</span><span style="flex:1;text-align:center;font-weight:600;font-size:14px;opacity:.78">اسحب لعرض التذكيرات (${cs.length})</span></div>`;
- return cs.join('')+`<button type="button" class="g" onclick="remHide()" style="width:100%;margin:0 0 10px;padding:8px">🗄 إخفاء التذكيرات حتى أسحبها</button>`}
-function remDn(e){remY=e.clientY}
-function remMv(e){if(remY!==null&&e.clientY-remY>30){remY=null;remShow()}}
+function remHomeHtml(){const L=(S.rem||[]).filter(r=>r.hm).sort((a,b)=>a.at.localeCompare(b.at));if(!L.length)return '';
+ return `<div class="c"><b>🔔 تذكيراتي</b>${L.map(r=>{const t=new Date(r.at);return `<div class="row" style="flex-wrap:nowrap;gap:8px;padding:7px 0;border-top:1px solid var(--bd)"><div style="flex:1;min-width:0"><div style="${r.done?'color:var(--mut)':''}">${esc(r.t)}</div><div class="m">${D[t.getDay()]} • ${ymd(t)} • ${hm(t)}${r.done?' • ✅':''}</div></div><button type="button" class="g" style="padding:2px 9px" onclick="remHm(${r.id})">×</button></div>`}).join('')}</div>`}
+function remHm(id){const r=(S.rem||[]).find(x=>x.id==id);if(!r)return;r.hm=r.hm?0:1;save();draw();toast(r.hm?'أُضيف لتذكيرات الواجهة (اسحب الواجهة لتحت لتراه)':'أُزيل من تذكيرات الواجهة')}
+function remBox(){const cs=[remHomeHtml(),glRemHtml(),prRemHtml(),wrdCard(),khCard(),hpCard(),rvCard()].filter(Boolean);if(!cs.length)return '';
+ if(!remOpen)return `<div id="remP" style="height:0;overflow:hidden;display:flex;align-items:flex-end"><div style="width:100%;height:56px;margin-bottom:10px;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:0 14px;border-radius:16px;background:color-mix(in srgb,var(--bd) 38%,transparent);border:1px solid color-mix(in srgb,var(--bd) 55%,transparent);flex:none"><span id="remA" style="width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,var(--pri) 45%,transparent);color:var(--tx);display:flex;align-items:center;justify-content:center;flex:none;font-size:14px;transition:transform .2s">⬇</span><span id="remT" style="flex:1;text-align:center;font-weight:600;font-size:14px;opacity:.8">اسحب لعرض التذكيرات (${cs.length})</span></div></div>`;
+ return cs.join('')+`<button type="button" class="g" onclick="remHide()" style="width:100%;margin:0 0 10px;padding:8px">إخفاء التذكيرات</button>`}
+/* سحب الواجهة لتحت قليلاً يُظهر التذكيرات (مثل أرشيف تلغرام) */
+let remD=null;
+function remPullOk(){return tab=='home'&&!remOpen&&!$('#sh').innerHTML&&$('#remP')&&(window.scrollY||0)<=0}
+document.addEventListener('touchstart',e=>{remD=null;if(e.touches.length==1&&remPullOk())remD={y:e.touches[0].clientY,x:e.touches[0].clientX,on:0,h:0}},{passive:true});
+document.addEventListener('touchmove',e=>{if(!remD)return;const p=$('#remP');if(!p||(window.scrollY||0)>0){remD=null;return}
+ const dy=e.touches[0].clientY-remD.y,dx=Math.abs(e.touches[0].clientX-remD.x);
+ if(!remD.on){if(dy>8&&dy>dx)remD.on=1;else if(dy<-8||dx>20){remD=null;return}else return}
+ if(e.cancelable)e.preventDefault();
+ const h=Math.max(0,Math.min(66,(dy-8)*.6));remD.h=h;p.style.transition='none';p.style.height=h+'px';
+ const ok=h>=58,a=$('#remA'),t=$('#remT');if(a)a.style.transform=ok?'rotate(180deg)':'';if(t)t.textContent=ok?'أفلت لعرض التذكيرات':t.textContent.replace('أفلت لعرض التذكيرات','اسحب لعرض التذكيرات')},{passive:false});
+function remEnd(){if(!remD)return;const d=remD;remD=null;if(!d.on)return;const p=$('#remP');if(d.h>=58){remShow();return}if(p){p.style.transition='height .2s';p.style.height='0'}}
+document.addEventListener('touchend',remEnd,{passive:true});document.addEventListener('touchcancel',remEnd,{passive:true});
 function remShow(){remOpen=1;draw()}
-function remHide(){S.remH=1;remOpen=0;save();draw()}
+function remHide(){remOpen=0;draw();window.scrollTo(0,0)}
 const tkCd={};
 function tkPick(id,v){const t=tkG(id);if(!t)return;if(tkCd[id]){clearInterval(tkCd[id].iv);delete tkCd[id]}
  if(t.mk==v){t.mk=0;save();draw();return}
@@ -890,7 +903,7 @@ function remBody(){const R=(S.rem=S.rem||[]).slice().sort((a,b)=>a.at.localeComp
  return `<div class="c"><b>تذكير جديد</b><input id="rt" placeholder="اكتب المهمة التي تريد التنبيه عليها" autocomplete="off"><div class="row" style="flex-wrap:nowrap"><input id="rd" type="date" value="${ymd(d)}" style="flex:1;min-width:0"><input id="rh" type="time" value="${hm(d)}" style="flex:1;min-width:0"></div><button type="button" onclick="remAdd()" style="width:100%">إضافة التذكير</button>
  ${((typeof natOn=='function'&&natOn())?(natPerm&&natPerm!='granted'):('Notification' in window&&Notification.permission=='default'))?'<button type="button" class="g" onclick="'+((typeof natOn=='function'&&natOn())?'natAsk()':'Notification.requestPermission().then(draw)')+'" style="width:100%;margin-top:6px">🔔 السماح بالإشعارات</button>':''}<div class="m" style="margin-top:6px">يمكنك إضافة أي عدد من التذكيرات. يعمل التنبيه والصفحة مفتوحة، وإن فتحتها بعد الموعد يظهر لك التنبيه فوراً.</div></div>
  <div class="row" style="padding:0 16px"><span class="m">✓ ${R.filter(r=>r.s==1).length} • ✗ ${R.filter(r=>r.s==2).length} • ${R.filter(r=>!r.s).length} بلا تقييم</span></div>
- ${R.map(r=>{const t=new Date(r.at),ms=t-now;return `<div class="c"><div class="row" style="flex-wrap:nowrap;gap:10px;align-items:flex-start">${mk2(r.s||0,`remMk(${r.id},1)`,`remMk(${r.id},2)`)}<div style="flex:1;min-width:0"><b style="${r.s==1?'text-decoration:line-through;color:var(--mut)':r.s==2?'color:var(--bad)':''}">${esc(r.t)}</b><div class="m">${D[t.getDay()]} • ${ymd(t)} • ${hm(t)}</div><div class="m" style="color:${r.done?'var(--mut)':'var(--pri)'}">${r.done?'✅ تم التنبيه':'⏰ بعد '+rel(ms)}</div></div><button type="button" class="g" style="padding:4px 10px" onclick="remDel(${r.id})">🗑</button></div></div>`}).join('')||'<div class="c m">لا تذكيرات بعد</div>'}`}
+ ${R.map(r=>{const t=new Date(r.at),ms=t-now;return `<div class="c"><div class="row" style="flex-wrap:nowrap;gap:10px;align-items:flex-start">${mk2(r.s||0,`remMk(${r.id},1)`,`remMk(${r.id},2)`)}<div style="flex:1;min-width:0"><b style="${r.s==1?'text-decoration:line-through;color:var(--mut)':r.s==2?'color:var(--bad)':''}">${esc(r.t)}</b><div class="m">${D[t.getDay()]} • ${ymd(t)} • ${hm(t)}</div><div class="m" style="color:${r.done?'var(--mut)':'var(--pri)'}">${r.done?'✅ تم التنبيه':'⏰ بعد '+rel(ms)}</div></div><button type="button" class="g" style="padding:4px 10px" onclick="remDel(${r.id})">🗑</button></div><div style="margin-top:8px"><button type="button" class="g" onclick="remHm(${r.id})" style="padding:3px 10px;font-size:12px;${r.hm?'color:var(--pri);border-color:var(--pri)':''}">${r.hm?'✓ في تذكيرات الواجهة':'＋ إضافة لتذكيرات الواجهة'}</button></div></div>`}).join('')||'<div class="c m">لا تذكيرات بعد</div>'}`}
 function remAdd(){const t=$('#rt').value.trim(),d=$('#rd').value,h=$('#rh').value;if(!t||!d||!h)return;S.rem=S.rem||[];S.rem.push({id:S.id++,t,at:new Date(d+'T'+h).toISOString(),done:false});save();draw();try{if('Notification' in window&&Notification.permission=='default')Notification.requestPermission()}catch(e){dbg(e)}}
 function remMk(id,v){const r=S.rem.find(x=>x.id==id);chg(r.s,()=>{r.s=r.s==v?0:v;save();draw()})}
 function remDel(id){S.rem=(S.rem||[]).filter(x=>x.id!=id);save();draw()}
@@ -898,7 +911,7 @@ function remTick(){const now=Date.now();let ch=0;(S.rem||[]).forEach(r=>{if(!r.d
  $('#ban').innerHTML+=`<div class="c" style="border-color:var(--pri)"><b>🔔 تذكير</b><div style="margin:6px 0">${esc(r.t)}</div>${late?`<div class="m">كان موعده ${hm(new Date(r.at))}</div>`:''}<button type="button" onclick="ringStop();this.parentNode.remove()">تم</button></div>`}});if(ch){save();if(tab=='re')draw()}}
 setInterval(remTick,15000);
 let reTab='r';
-function reminders(){return `<div class="row sp" style="padding:4px 14px"><b style="font-size:18px">الإشعارات</b><button type="button" class="g" onclick="go('home')">رجوع</button></div><div style="padding:0 12px"><span class="chip ${reTab=='r'?'on':''}" onclick="reTab='r';draw()">التذكيرات</span><span class="chip ${reTab=='a'?'on':''}" onclick="reTab='a';draw()">المنبّهات</span></div>`+(reTab=='a'?alarms():remBody())}
+function reminders(){return `<div class="row sp" style="padding:4px 14px"><b style="font-size:18px">التذكيرات</b><button type="button" class="g" onclick="go('home')">رجوع</button></div><div style="padding:0 12px"><span class="chip ${reTab=='r'?'on':''}" onclick="reTab='r';draw()">التذكيرات</span><span class="chip ${reTab=='a'?'on':''}" onclick="reTab='a';draw()">المنبّهات</span></div>`+(reTab=='a'?alarms():remBody())}
 /* ---------- قائمة المهمات (تبويب مستقل) + المهام الخاصة ---------- */
 const tdL=()=>S.td=S.td||[];
 const tdItem=(x,mk,del)=>`<div class="row" style="flex-wrap:nowrap;padding:8px 0;border-top:1px solid var(--bd)">${mk2(x.s||0,`${mk}(${x.id},1)`,`${mk}(${x.id},2)`)}${tdBadge(mk,x.id)}<span style="flex:1;${x.s==1?'text-decoration:line-through;color:var(--mut)':x.s==2?'color:var(--bad)':''}">${esc(x.t)}</span><button type="button" class="g" style="padding:2px 9px" onclick="ask('هل تريد حذف المهمة؟',()=>${del}(${x.id}),'نعم، احذف')">×</button></div>`;
@@ -1221,7 +1234,7 @@ function prRepY(T,H){const P=prP(),today=ymd(new Date());
 const prof=()=>S.profile||(S.profile={name:'',age:'',gender:''});
 function menu(){const P=prof(),R=(f,i,t,x)=>`<a onclick="${f}"><span class="di">${svg(i)}</span><div><b>${t}</b><small>${x}</small></div><span class="ch">${svg('chev')}</span></a>`;
  $('#sh').innerHTML=`<div class="sh dr" onclick="if(event.target==this)$('#sh').innerHTML=''"><aside><div class="dh"><div class="av">${avatar()}</div><b style="font-size:18px">${esc(P.name||(fu&&fu.displayName)||'ضيف')}</b><div style="font-size:13px;opacity:.85;margin-top:3px" dir="ltr">${fu?esc(fu.email||''):'غير مسجّل الدخول'}</div></div>${accBar()}
-  <div class="dsec">الحساب</div>${R("go2('se')",'user','معلومات الحساب','الملف الشخصي وتسجيل الدخول')}${R("go2('re')",'bell','الإشعارات','تذكيرات بمهامك وأوقاتها')}${R("go2('bk')",'download','النسخ الاحتياطي والتقارير','ملف على جهازك وتصدير PDF')}
+  <div class="dsec">الحساب</div>${R("go2('se')",'user','معلومات الحساب','الملف الشخصي وتسجيل الدخول')}${R("go2('re')",'bell','التذكيرات','كل تذكيراتك ومنبّهاتك')}${R("go2('bk')",'download','النسخ الاحتياطي والتقارير','ملف على جهازك وتصدير PDF')}
  <div class="dsec">الحفظ</div>${R("go2('wr')",'book','الورد اليومي','كم تحفظ كل يوم')}${R("go2('kh')",'moon','ختمات','ختم القرآن بكمية يومية')}${R("go2('hp')",'pin','الصفحات الصعبة','صفحات تُراجَع أكثر')}
  <div class="dsec">المراجعة والمتابعة</div>${R("go2('jz')",'grid','الجداول','مراجعات كل جزء')}${R("go2('st')",'chart','الإحصائيات','تقدّمك وجلساتك')}${R("go2('hq')",'users','متابعة الطلاب','مجموعات وإنجاز كل طالب والمقارنات')}
  <div class="dsec">المسابقات</div>${R("go2('ct')",'users','المتسابقون','الأجزاء والتايمر والإحصائيات')}
@@ -1626,7 +1639,8 @@ function settings(){const P=prof(),E=pe.on,u=fu;
  ${accCard()}<div class="ph">إعدادات الحساب</div><div class="pcard">
  ${u?act('lock',((u&&u.providerData||[]).some(x=>x.providerId==='password'))?'تغيير كلمة المرور':'إنشاء كلمة مرور','chPass()')+act('cloud','المزامنة واسترجاع البيانات','syncSheet()')+act('logout','تسجيل الخروج',"ask('تسجيل الخروج يمسح البيانات من هذا الهاتف وتبقى محفوظة في حسابك. متابعة؟',out,'نعم، اخرج')"):''}
  ${u?act('userx','حذف الحساب نهائياً',"typedAsk('حذف الحساب نهائياً','سيُحذف حسابك واسم المستخدم وكل بياناتك السحابية نهائياً ولا يمكن التراجع.','delAcc')",1):act('trash','حذف بياناتي من الجهاز',"typedAsk('حذف بيانات الجهاز','ستُحذف كل بياناتك المحفوظة في هذا الجهاز ولا يمكن التراجع.','wipe')",1)}</div>
- <div id="sm" aria-live="polite" style="padding:10px 24px;min-height:24px;font-size:14px">${esc(sm)}</div></div>`}
+ <div id="sm" aria-live="polite" style="padding:10px 24px;min-height:24px;font-size:14px">${esc(sm)}</div>
+ <div style="text-align:center;font-size:12px;color:var(--mut);padding:26px 12px 8px;opacity:.85">صُمّم وطُوّر بواسطة عمار العيد<div style="margin-top:6px"><a href="privacy.html" style="color:inherit">الخصوصية</a> · <a href="terms.html" style="color:inherit">الشروط</a> · © 2026 عمار العيد</div></div></div>`}
 
 /* ===== جودة الكود: تسجيل الأخطاء بدل إخفائها ===== */
 const QERR=[];function dbg(e,w){try{QERR.push({t:Date.now(),w:w||'',m:String(e&&e.message||e)});if(QERR.length>30)QERR.shift();if(typeof qlog=='function')qlog('err:'+(w||''),String(e&&e.message||e).slice(0,160));console.warn('[مثبّت]',w||'',e&&e.message||e)}catch(_){}}
