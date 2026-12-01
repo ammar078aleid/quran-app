@@ -949,3 +949,35 @@ header{z-index:3}
 .hqlk{cursor:pointer}.hqlk span{border-bottom:1px dotted currentColor}
 .hqtg{display:inline-block;margin:3px;padding:4px 11px;border-radius:999px;background:color-mix(in srgb,var(--pri) 14%,transparent);font-size:13px}
 .hqsec{padding:8px 0;border-top:1px solid var(--bd)}.hqsec:first-of-type{border-top:0}
+
+/* ===== قارئ الملفات: إعدادات القراءة، أداة التحكم، التعليقات ===== */
+.lvsttl{font-size:17px;font-weight:800;text-align:center;margin:0 0 2px}
+.lvgrp{background:#22242b;border-radius:16px;padding:2px 14px}.lvgrp>*+*{border-top:1px solid #ffffff14}
+.lvgrp .lvtg{padding:12px 0}.lvtt{display:flex;flex-direction:column;gap:2px;font-size:15px;min-width:0}.lvtt small{font-size:12px;color:#9ea4b0;font-weight:400;line-height:1.5}
+.lvrw{padding:11px 0 13px}.lvrw .lvtt{margin-bottom:8px}
+.lvseg{display:flex;background:#2c2e35;border-radius:12px;padding:3px;gap:2px}
+.lvseg button{flex:1;margin:0;min-height:0;padding:9px 6px;border-radius:10px;background:transparent;color:#cfd4de;font-size:13.5px;box-shadow:none;border:0}
+.lvseg button.on{background:var(--gold);color:#241a08;font-weight:800}
+.lvxc{display:flex;gap:6px;align-items:center;min-width:0;flex:1;justify-content:flex-start}
+.lvxc button{min-height:0;margin:0;width:38px;height:36px;padding:0;border-radius:11px;background:#ffffff1c;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;box-shadow:none;flex:none}
+.lvxc button .ic{width:19px;height:19px}.lvxc .lvxd{color:#ff8a80}
+.lvxc .lvxcl i{width:20px;height:20px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px #fff8;display:block}
+.lvnr em.only{display:block;font-style:normal;margin-top:0}
+.lva .cmt{pointer-events:none}
+.textLayer .endOfContent{display:block;position:absolute;inset:100% 0 0;z-index:0;cursor:default;user-select:none;-webkit-user-select:none}
+.textLayer.selecting .endOfContent{top:0}
+/* ميداليات الترتيب (أيقونات التطبيق بدل الإيموجي) */
+.hqrk.hqmd{background:color-mix(in srgb,var(--mc) 18%,transparent);color:var(--mc)}.hqrk.hqmd .ic{width:17px;height:17px}.hqrk.hqmd svg{stroke-width:2.1}
+.hqmd.m1{--mc:#d9a400}.hqmd.m2{--mc:#8e9aa6}.hqmd.m3{--mc:#b86f2b}
+/* غلاف «تدرّج ألوان» + عرض الدفاتر كقائمة (نفس حجم مصغّرات الـPDF) */
+.cov.blend{background:linear-gradient(155deg,color-mix(in srgb,var(--cc) 42%,#fff) 0,var(--cc) 44%,color-mix(in srgb,var(--cc) 60%,#2a0a5e) 100%)}
+@supports (color:oklch(from red l c h)){.cov.blend{background:linear-gradient(155deg,oklch(from var(--cc) calc(l + .16) c calc(h + 42)) 0,var(--cc) 48%,oklch(from var(--cc) calc(l - .12) c calc(h - 22)) 100%)}}
+.cov.blend .gl{opacity:.7}
+.nbL .lbc-w{width:52px;flex:none}
+.nbL .cov{aspect-ratio:3/4;--rd:5px;border-start-start-radius:3px;border-end-start-radius:3px;box-shadow:0 1px 3px #0003,inset 0 0 0 1px #0000001f}
+.nbL .cov .cn,.nbL .cov .gl{display:none}
+.nbL .cov .lk{top:3px;inset-inline-end:3px;width:16px;height:16px;font-size:8px}.nbL .cov .lk .ic{width:9px;height:9px}
+.nbL .cov.newb{box-shadow:none;border-width:1.5px;border-radius:7px}.nbL .cov.newb .ic{width:20px;height:20px}
+.nbL .lbk:active .cov{transform:none}
+.hqxb{display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 28px);margin:2px 14px 10px}.hqxb .ic{width:18px;height:18px}
+.hqxc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.hqxc button{margin:0;min-width:0}
