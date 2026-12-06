@@ -720,16 +720,19 @@ public class PdfScanPlugin extends Plugin {
         ign = pm.isIgnoringBatteryOptimizations(c.getPackageName());
       }
       o.put("battery", ign);
+      o.put("away", true);
       o.put("brand", Build.MANUFACTURER == null ? "" : Build.MANUFACTURER);
       JSONArray a = loadItems(c);
       long now = System.currentTimeMillis(), next = 0;
+      int cnt = 0;
       for (int i = 0; i < a.length(); i++) {
         JSONObject it = a.optJSONObject(i);
-        if (it == null) continue;
+        if (it == null || "away".equals(it.optString("kind"))) continue;
+        cnt++;
         long t = nextTime(it, now);
         if (t > 0 && (next == 0 || t < next)) next = t;
       }
-      o.put("count", a.length());
+      o.put("count", cnt);
       o.put("next", next);
       call.resolve(o);
     } catch (Exception e) {
@@ -886,6 +889,12 @@ public class PdfScanPlugin extends Plugin {
       long t = nextTime(it, System.currentTimeMillis());
       if (t <= 0) return;
       AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+      if ("away".equals(it.optString("kind"))) {
+        /* إشعار «افتقدناك»: غير دقيق عمداً كي لا تظهر أيقونة المنبّه في شريط الحالة طوال اليوم */
+        if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, opPi(c, it.getInt("id")));
+        else am.set(AlarmManager.RTC_WAKEUP, t, opPi(c, it.getInt("id")));
+        return;
+      }
       try {
         am.setAlarmClock(new AlarmManager.AlarmClockInfo(t, showPi(c)), opPi(c, it.getInt("id")));
       } catch (SecurityException se) {
@@ -957,7 +966,7 @@ public class PdfScanPlugin extends Plugin {
           .setShowWhen(true)
           .setWhen(System.currentTimeMillis())
           .setContentIntent(content);
-      if (!"timer".equals(kind)) {
+      if (!"timer".equals(kind) && !"away".equals(kind)) {
         Intent sn = new Intent(c, SnoozeReceiver.class).setAction("qm.snooze." + id).putExtra("id", id)
             .putExtra("kind", kind).putExtra("title", title).putExtra("body", body);
         Intent dm = new Intent(c, SnoozeReceiver.class).setAction("qm.dismiss." + id).putExtra("id", id);
@@ -1024,8 +1033,6 @@ public class PdfScanPlugin extends Plugin {
   public static class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent in) {
-      String ac = in == null ? null : in.getAction();
-      if (!Intent.ACTION_BOOT_COMPLETED.equals(ac) && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(ac) && !"android.intent.action.LOCKED_BOOT_COMPLETED".equals(ac) && !"android.intent.action.QUICKBOOT_POWERON".equals(ac) && !Intent.ACTION_TIME_CHANGED.equals(ac) && !"android.intent.action.TIME_SET".equals(ac) && !Intent.ACTION_TIMEZONE_CHANGED.equals(ac)) return;
       try {
         JSONArray a = loadItems(c);
         for (int i = 0; i < a.length(); i++) {
