@@ -1013,3 +1013,7 @@ header{z-index:3}
  .lvcp{inset-inline:max(12px,18%);max-height:calc(100% - 16px);overflow:auto;padding:10px 16px}
  .lvp{max-height:90%}
 }
+
+/* تقرير ولي الأمر: أيقونتان هادئتان متجاورتان */
+.hqxw{display:inline-flex;gap:6px;margin-inline-start:auto;flex:none}.hqxw .hqxi,.hqxw>button.hqxi,.c>.hqxw>button.hqxi{margin-inline-start:0!important}
+.hqhd button{white-space:nowrap}.hqrb,.sh .hqrb{width:auto!important;flex:none!important;margin:0!important;padding:6px 14px!important;min-height:0!important}

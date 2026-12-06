@@ -691,6 +691,27 @@ public class PdfScanPlugin extends Plugin {
     }
   }
 
+  /** يحفظ ما يعرضه ودجت «وِرد اليوم» ثم يحدّثه. */
+  @PluginMethod
+  public void setWidget(PluginCall call) {
+    try {
+      Context c = getContext();
+      JSArray l = call.getArray("l");
+      c.getSharedPreferences("qm_widget", Context.MODE_PRIVATE)
+          .edit()
+          .putString("t", call.getString("t", ""))
+          .putString("s", call.getString("s", ""))
+          .putInt("p", call.getInt("p", 0))
+          .putString("l", l == null ? "[]" : l.toString())
+          .putString("d", call.getString("d", ""))
+          .apply();
+      WidgetProvider.updateAll(c);
+      call.resolve();
+    } catch (Throwable e) {
+      call.reject("widget");
+    }
+  }
+
   @PluginMethod
   public void diag(PluginCall call) {
     try {
@@ -721,6 +742,7 @@ public class PdfScanPlugin extends Plugin {
       }
       o.put("battery", ign);
       o.put("away", true);
+      o.put("widget", true);
       o.put("brand", Build.MANUFACTURER == null ? "" : Build.MANUFACTURER);
       JSONArray a = loadItems(c);
       long now = System.currentTimeMillis(), next = 0;
@@ -977,6 +999,82 @@ public class PdfScanPlugin extends Plugin {
       }
       NotificationManagerCompat.from(c).notify(id, b.build());
     } catch (Throwable t) {
+    }
+  }
+
+  /** ودجت الشاشة الرئيسية «وِرد اليوم»: يقرأ من SharedPreferences فقط، ولا يحتاج شبكة. */
+  public static class WidgetProvider extends android.appwidget.AppWidgetProvider {
+    @Override
+    public void onUpdate(Context c, android.appwidget.AppWidgetManager m, int[] ids) {
+      for (int id : ids) {
+        try {
+          m.updateAppWidget(id, build(c));
+        } catch (Throwable t) {
+        }
+      }
+    }
+
+    static void updateAll(Context c) {
+      try {
+        android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(c);
+        int[] ids = m.getAppWidgetIds(new android.content.ComponentName(c, WidgetProvider.class));
+        if (ids == null || ids.length == 0) return;
+        m.updateAppWidget(ids, build(c));
+      } catch (Throwable t) {
+      }
+    }
+
+    static String today() {
+      Calendar k = Calendar.getInstance();
+      return String.format(
+          java.util.Locale.US,
+          "%04d-%02d-%02d",
+          k.get(Calendar.YEAR),
+          k.get(Calendar.MONTH) + 1,
+          k.get(Calendar.DAY_OF_MONTH));
+    }
+
+    static int rid(Context c, String name, String type) {
+      return c.getResources().getIdentifier(name, type, c.getPackageName());
+    }
+
+    static android.widget.RemoteViews build(Context c) {
+      String pk = c.getPackageName();
+      android.widget.RemoteViews rv = new android.widget.RemoteViews(pk, rid(c, "qm_widget", "layout"));
+      SharedPreferences sp = c.getSharedPreferences("qm_widget", Context.MODE_PRIVATE);
+      boolean fresh = today().equals(sp.getString("d", ""));
+      String title = sp.getString("t", "");
+      if (title.length() == 0) title = "وِرد اليوم";
+      String sub = fresh ? sp.getString("s", "") : "افتح التطبيق لتحديث مهام اليوم";
+      if (sub.length() == 0) sub = "افتح التطبيق لتحديث مهام اليوم";
+      rv.setTextViewText(rid(c, "qmw_title", "id"), title);
+      rv.setTextViewText(rid(c, "qmw_sub", "id"), sub);
+      rv.setProgressBar(rid(c, "qmw_bar", "id"), 100, fresh ? sp.getInt("p", 0) : 0, false);
+      JSONArray ls = new JSONArray();
+      if (fresh) {
+        try {
+          ls = new JSONArray(sp.getString("l", "[]"));
+        } catch (Throwable t) {
+        }
+      }
+      String[] names = {"qmw_l1", "qmw_l2", "qmw_l3"};
+      for (int i = 0; i < names.length; i++) {
+        int vid = rid(c, names[i], "id");
+        String tx = i < ls.length() ? ls.optString(i, "") : "";
+        if (tx.length() == 0) {
+          rv.setViewVisibility(vid, android.view.View.GONE);
+        } else {
+          rv.setViewVisibility(vid, android.view.View.VISIBLE);
+          rv.setTextViewText(vid, "• " + tx);
+        }
+      }
+      Intent li = c.getPackageManager().getLaunchIntentForPackage(pk);
+      if (li != null) {
+        int fl = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= 23) fl |= PendingIntent.FLAG_IMMUTABLE;
+        rv.setOnClickPendingIntent(rid(c, "qmw_root", "id"), PendingIntent.getActivity(c, 7001, li, fl));
+      }
+      return rv;
     }
   }
 

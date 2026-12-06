@@ -61,9 +61,9 @@ sign = '''android {
     signingConfigs {
         debug {
             storeFile file("/tmp/apk/ks.jks")
-            storePassword System.getenv("KS_PASS") ?: "qmpass123"
+            storePassword "qmpass123"
             keyAlias "qm"
-            keyPassword System.getenv("KS_PASS") ?: "qmpass123"
+            keyPassword "qmpass123"
         }
     }'''
 assert 'android {' in t
@@ -108,3 +108,124 @@ try:
             open(sp, 'w', encoding='utf8').write(st)
 except Exception as e:
     print('splash style skipped', e)
+
+
+# ===== ودجت «وِرد اليوم» (اختياري: لا يُضاف إلا إن وُجد WidgetProvider داخل PdfScanPlugin.java) =====
+try:
+    jp = 'android/app/src/main/java/com/quran/muthabbit/PdfScanPlugin.java'
+    if os.path.exists(jp) and 'class WidgetProvider' in open(jp, encoding='utf8').read():
+        res = 'android/app/src/main/res'
+        for d in ('layout', 'xml', 'drawable'):
+            os.makedirs(res + '/' + d, exist_ok=True)
+        open(res + '/drawable/qm_widget_bg.xml', 'w', encoding='utf8').write('''<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FF1A237E" />
+    <corners android:radius="20dp" />
+</shape>
+''')
+        open(res + '/layout/qm_widget.xml', 'w', encoding='utf8').write('''<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/qmw_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layoutDirection="rtl"
+    android:orientation="vertical"
+    android:padding="14dp"
+    android:background="@drawable/qm_widget_bg">
+
+    <TextView
+        android:id="@+id/qmw_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:gravity="start"
+        android:maxLines="1"
+        android:text="وِرد اليوم"
+        android:textColor="#FFFFF8E1"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/qmw_sub"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:ellipsize="end"
+        android:gravity="start"
+        android:maxLines="1"
+        android:text="افتح التطبيق لتحديث مهام اليوم"
+        android:textColor="#CCFFFFFF"
+        android:textSize="12sp" />
+
+    <ProgressBar
+        android:id="@+id/qmw_bar"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="6dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="6dp"
+        android:max="100"
+        android:progress="0"
+        android:progressBackgroundTint="#33FFFFFF"
+        android:progressTint="#FFFFF8E1" />
+
+    <TextView
+        android:id="@+id/qmw_l1"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:gravity="start"
+        android:maxLines="1"
+        android:textColor="#FFFFFFFF"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/qmw_l2"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:gravity="start"
+        android:maxLines="1"
+        android:textColor="#FFFFFFFF"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/qmw_l3"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:gravity="start"
+        android:maxLines="1"
+        android:textColor="#FFFFFFFF"
+        android:textSize="13sp"
+        android:visibility="gone" />
+</LinearLayout>
+''')
+        open(res + '/xml/qm_widget_info.xml', 'w', encoding='utf8').write('''<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialLayout="@layout/qm_widget"
+    android:minHeight="110dp"
+    android:minWidth="250dp"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />
+''')
+        mp = 'android/app/src/main/AndroidManifest.xml'
+        mm = open(mp, encoding='utf8').read()
+        if 'PdfScanPlugin$WidgetProvider' not in mm:
+            wr = '''
+        <receiver android:name="com.quran.muthabbit.PdfScanPlugin$WidgetProvider" android:exported="true" android:label="وِرد اليوم">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/qm_widget_info" />
+        </receiver>
+    '''
+            assert '</application>' in mm
+            mm = mm.replace('</application>', wr + '</application>', 1)
+            open(mp, 'w', encoding='utf8').write(mm)
+        print('widget added')
+except Exception as e:
+    print('widget skipped', e)
