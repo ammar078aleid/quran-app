@@ -69,35 +69,18 @@ const rvDay=d=>{const x=new Date(d);x.setHours(0,0,0,0);return x};
 const rvMem=()=>[...Array(30)].map((_,i)=>i+1).filter(j=>jmM(j)==2);
 const rvN=()=>Math.max(1,Math.min(10,Math.floor(+S.rvn)||1));
 const rvLast=j=>{const J=(S.juz||{})[j]||{};return J.last?rvDay(new Date(J.last)):null};
-const rvSm=()=>S.rvSmart!==0;
-/* ثبات الحفظ: فاصل متكيّف لكل جزء (افتراضياً طول دورتك)، يتباعد بالتقييم «متقن» ويقترب بـ«صعب». الثبات المتوقع = 0.9 ^ (أيام منذ آخر مراجعة ÷ الفاصل) */
-const rvIv=j=>{const v=+((S.juz||{})[j]||{}).iv;return v>=1?v:Math.max(3,Math.min(30,rvGap()||7))};
-const rvR=(j,d)=>{const b=jmBase(j);if(!b)return null;const days=Math.max(0,((d||rvDay(new Date()))-b)/864e5);return Math.pow(.9,days/rvIv(j))};
-const rvPct=j=>{const r=rvR(j);return r===null?null:Math.round(r*100)};
-const rvCol=p=>p===null?'var(--mut)':p>=85?'#2e7d32':p>=70?'#f9a825':'#e53935';
-const rvChip=j=>{const p=rvPct(j);return p===null?'':`<span style="color:${rvCol(p)};font-weight:700">ثبات ${p}%</span>`};
-const rvSc=(j,L,d)=>L[j]?Math.round((d-L[j])/864e5)/rvIv(j):1e6;
-const rvOrd=(mem,L,d)=>rvSm()&&d?mem.slice().sort((a,b)=>rvSc(b,L,d)-rvSc(a,L,d)||a-b):mem.slice().sort((a,b)=>(L[a]?L[a].getTime():-1)-(L[b]?L[b].getTime():-1)||a-b);
+const rvOrd=(mem,L)=>mem.slice().sort((a,b)=>(L[a]?L[a].getTime():-1)-(L[b]?L[b].getTime():-1)||a-b);
 function rvPlan(n){const mem=rvMem(),N=Math.min(rvN(),mem.length||1),t=rvDay(new Date()),tk=t.getTime(),L={};mem.forEach(j=>L[j]=rvLast(j));
- const isT=j=>L[j]&&L[j].getTime()==tk,dn=mem.filter(isT),td=[...dn,...rvOrd(mem.filter(j=>!isT(j)),L,t).slice(0,Math.max(0,N-dn.length))],pend=td.filter(j=>!isT(j));
+ const isT=j=>L[j]&&L[j].getTime()==tk,dn=mem.filter(isT),td=[...dn,...rvOrd(mem.filter(j=>!isT(j)),L).slice(0,Math.max(0,N-dn.length))],pend=td.filter(j=>!isT(j));
  const days=[{d:t,juz:td,pend,done:dn,off:false}];td.forEach(j=>L[j]=t);
  for(let k=1;k<n;k++){const d=new Date(t);d.setDate(t.getDate()+k);
-  const pk=rvOrd(mem,L,d).slice(0,N);pk.forEach(j=>L[j]=d);days.push({d,juz:pk.slice().sort((a,b)=>a-b),off:false})}
+  const pk=rvOrd(mem,L).slice(0,N);pk.forEach(j=>L[j]=d);days.push({d,juz:pk.slice().sort((a,b)=>a-b),off:false})}
  return days}
 const rvDue=()=>rvPlan(1)[0].pend;
 const rvGap=()=>{const M=rvMem().length;return M?Math.ceil(M/Math.min(rvN(),M)):0};
 const rvDT=n=>n==1?'يوم':n==2?'يومان':n<=10?n+' أيام':n+' يوماً';
-const rvCard=()=>{const n=rvDue().length;return n?`<div class="c" onclick="go('rv')" style="cursor:pointer;border-color:var(--pri)"><div class="row sp"><b>🗓 جدول المراجعة</b><span class="ch">${svg('chev')}</span></div><div class="m">${n==1?'جزء واحد':n==2?'جزءان':n<=10?n+' أجزاء':n+' جزءاً'} للمراجعة اليوم${(()=>{const w=rvSm()?rvWeak(1)[0]:null;return w&&w.p<80?' • أضعفها ثباتاً الجزء '+w.j+' ('+w.p+'%)':''})()}</div></div>`:''};
-function rvApply(j,r){const J=(S.juz=S.juz||{})[j]||(S.juz[j]={n:0,h:[]}),p=rvIv(j),raw=+J.iv>=1?+J.iv:0;let n=p;
- if(r=='mastered')n=Math.min(60,Math.max(3,Math.round(p*1.8)));else if(r=='hard')n=Math.max(1,Math.round(p*.5));else n=Math.max(2,p);
- J.iv=n;J.rh=[...(J.rh||[]),{t:J.last||new Date().toISOString(),r,p:raw}].slice(-12);save()}
-function rvUnrate(J,t){const a=J.rh||[],q=a[a.length-1];if(q&&q.t===t){a.pop();if(q.p>0)J.iv=q.p;else delete J.iv}}
-function rvAsk(j){$('#sh').innerHTML=shW(`<b>كيف كانت مراجعة الجزء ${j}؟</b><div class="m" style="margin:6px 0">تقييمك يضبط موعد عودته: المتقن يتباعد، والصعب يقترب.</div>
- <button type="button" onclick="rvDo(${j},'mastered')">🟢 أتقنته تماماً</button><button type="button" onclick="rvDo(${j},'light')">🟡 بحاجة لمراجعة خفيفة</button><button type="button" class="r" onclick="rvDo(${j},'hard')">🔴 واجهت صعوبة</button><button type="button" class="g" onclick="rvDo(${j},'')">تسجيل بدون تقييم</button><button type="button" class="g" onclick="$('#sh').innerHTML=''">إلغاء</button>`)}
-function rvDo(j,r){$('#sh').innerHTML='';jAdd(j,1);if(r)rvApply(j,r);toast('سُجّلت مراجعة الجزء '+j);draw()}
-function rvRev(j){rvAsk(j)}
-function rvSmSet(v){S.rvSmart=v?1:0;save();draw()}
-function rvWeak(k){return rvMem().map(j=>({j,p:rvPct(j)})).filter(x=>x.p!==null).sort((a,b)=>a.p-b.p||a.j-b.j).slice(0,k)}
+const rvCard=()=>{const n=rvDue().length;return n?`<div class="c" onclick="go('rv')" style="cursor:pointer;border-color:var(--pri)"><div class="row sp"><b>🗓 جدول المراجعة</b><span class="ch">${svg('chev')}</span></div><div class="m">${n==1?'جزء واحد':n==2?'جزءان':n<=10?n+' أجزاء':n+' جزءاً'} للمراجعة اليوم</div></div>`:''};
+function rvRev(j){jAdd(j,1);toast('سُجّلت مراجعة الجزء '+j);draw()}
 function rvTask(j){if((S.tasks||[]).some(t=>!t.arch&&t.type=='مراجعة'&&t.j==j&&!t.pg&&!t.js&&!t.sur)){toast('المراجعة موجودة في مهامك');return}
  S.tasks.push({id:S.id++,s:'الجزء '+j,j:j,tm:null,a:1,b:1,type:'مراجعة',stage:0,next:new Date().toISOString(),g:1});save();toast('أُضيف الجزء '+j+' إلى مهام اليوم');draw()}
 function rvUndo(j){jSub(j);toast('أُلغيت مراجعة الجزء '+j)}
@@ -109,11 +92,9 @@ function revPage(){
   opts=[...Array(Math.min(10,M))].map((_,i)=>`<option value="${i+1}" ${i+1==N?'selected':''}>${i+1}</option>`).join('');
  return head+`<div class="c"><b>حفظت ${M==1?'جزءاً واحداً':M==2?'جزأين':M<=10?M+' أجزاء':M+' جزءاً'}</b>
  <div class="row" style="flex-wrap:nowrap;gap:8px;align-items:center;margin:8px 0"><span class="m" style="white-space:nowrap">كم جزءاً تراجع في اليوم؟</span><select onchange="rvSetN(this.value)" style="margin:0">${opts}</select></div>
- <div class="m">بهذه الخطة يعود إليك كل جزء كل ${rvDT(cyc)} تقريباً. ${rvSm()?'يُقدَّم الأضعف ثباتاً أولاً، فلا يُنسى جزء.':'تُراجَع الأجزاء كلها بالترتيب، الأقدم مراجعةً أولاً، فلا يُنسى جزء.'}</div>
- <label style="display:flex;gap:10px;align-items:flex-start;margin-top:10px;line-height:1.6"><input type="checkbox" style="width:auto;margin-top:4px" ${rvSm()?'checked':''} onchange="rvSmSet(this.checked)"><span><b>الترتيب الذكي</b><div class="m">يتعلّم من تقييمك بعد كل مراجعة: الجزء المتقن يتباعد والصعب يعود أسرع.</div></span></label></div>
+ <div class="m">بهذه الخطة يعود إليك كل جزء كل ${rvDT(cyc)} تقريباً. تُراجَع الأجزاء كلها بالترتيب، الأقدم مراجعةً أولاً، فلا يُنسى جزء.</div></div>
  <div class="c"><b>مراجعة اليوم</b><div class="m">${T.pend.length?'تبقّى '+T.pend.length+' من '+T.juz.length:'أتممت مراجعة اليوم، بارك الله فيك 🌿'}</div>${T.juz.map(j=>{const dn=T.done.includes(j),ag=jmAge(j);
-  return `<div class="row" style="flex-wrap:nowrap;gap:8px;padding:8px 0;border-top:1px solid var(--bd)"><div style="flex:1"><b>الجزء ${j}</b><div class="m">${exPages(j)} صفحة • ${ag===null?'لم يُراجع بعد':'آخر مراجعة '+(ag==0?'اليوم':'قبل '+ag+' يوم')}${rvSm()&&rvPct(j)!==null?' • '+rvChip(j):''}</div></div>${dn?'<span class="row" style="gap:8px;flex-wrap:nowrap"><span class="m" style="color:var(--pri);font-weight:700">✅ تمت</span><button type="button" class="g" style="padding:6px 12px" onclick="rvUndo('+j+')">↩ تراجع</button></span>':`<span class="row" style="gap:6px;flex-wrap:nowrap"><button type="button" class="g" style="padding:6px 12px" onclick="rvTask(${j})">➕ إضافة إلى المهام</button><button type="button" style="padding:6px 12px" onclick="rvRev(${j})">✅ راجعته</button></span>`}</div>`}).join('')}</div>
- ${(()=>{if(!rvSm())return'';const W=rvWeak(3).filter(x=>x.p<90),H=typeof hpDue=='function'?hpDue().length:0;if(!W.length&&!H)return'';return `<div class="c"><b>قربت تنساها</b><div class="m" style="margin-bottom:4px">نسبة ثبات تقديرية، تنزل مع الوقت وتصعد بالمراجعة والتقييم.</div>${W.map(x=>{const ag=jmAge(x.j);return `<div class="row" style="flex-wrap:nowrap;gap:8px;padding:8px 0;border-top:1px solid var(--bd)"><div style="flex:1"><b>الجزء ${x.j}</b><div class="m">${ag===null?'لم يُراجع بعد':'آخر مراجعة '+(ag==0?'اليوم':'قبل '+ag+' يوم')} • ${rvChip(x.j)}</div></div><button type="button" class="g" style="padding:6px 12px" onclick="rvAsk(${x.j})">✅ راجعته</button></div>`}).join('')}${H?`<div class="row" style="flex-wrap:nowrap;gap:8px;padding:8px 0;border-top:1px solid var(--bd)"><div style="flex:1"><b>صفحات صعبة</b><div class="m">${H} مستحقة للمراجعة اليوم</div></div><button type="button" class="g" style="padding:6px 12px" onclick="go('hp')">فتحها</button></div>`:''}</div>`})()}
+  return `<div class="row" style="flex-wrap:nowrap;gap:8px;padding:8px 0;border-top:1px solid var(--bd)"><div style="flex:1"><b>الجزء ${j}</b><div class="m">${exPages(j)} صفحة • ${ag===null?'لم يُراجع بعد':'آخر مراجعة '+(ag==0?'اليوم':'قبل '+ag+' يوم')}</div></div>${dn?'<span class="row" style="gap:8px;flex-wrap:nowrap"><span class="m" style="color:var(--pri);font-weight:700">✅ تمت</span><button type="button" class="g" style="padding:6px 12px" onclick="rvUndo('+j+')">↩ تراجع</button></span>':`<span class="row" style="gap:6px;flex-wrap:nowrap"><button type="button" class="g" style="padding:6px 12px" onclick="rvTask(${j})">➕ إضافة إلى المهام</button><button type="button" style="padding:6px 12px" onclick="rvRev(${j})">✅ راجعته</button></span>`}</div>`}).join('')}</div>
  <div class="c"><b>الخطة الشهرية</b><div class="m" style="margin-bottom:4px">الأيام الثلاثون القادمة، وتتحدّث تلقائياً كلما سجّلت مراجعة.</div>${P.map((r,i)=>`<div class="row" style="flex-wrap:nowrap;gap:8px;padding:7px 6px;border-top:1px solid var(--bd);${i==0?'background:color-mix(in srgb,var(--pri) 10%,transparent);border-radius:8px':''}"><span class="m" style="width:86px;flex:none">${i==0?'اليوم':D[r.d.getDay()]+' '+ymd(r.d).slice(5)}</span><b style="flex:1;font-size:14px">${r.off?'<span class="m">إجازة</span>':nm(r.juz)}</b></div>`).join('')}</div>`}
 
 /* ---------- الورد اليومي المقترح: يحسب كمية الحفظ اليومية لتنهي هدفك في موعد تحدده ---------- */
@@ -244,9 +225,9 @@ function jmPage(){const st=[...Array(30)].map((_,i)=>jmSt(i+1)),cnt=k=>st.filter
  <div class="m" style="margin:0 16px">اضغط على جزء لتحديد حالته. الأجزاء التي تحددها «محفوظة» تدخل خطة المراجعة الشهرية، وكل مراجعة تسجّلها تُحتسب في جدول الأجزاء.</div>`}
 function jmOpen(j){const k=jmSt(j),m=jmM(j),J=(S.juz||{})[j]||{},d=jmDays(j),b=(v,t)=>`<button type="button" class="${m==v?'':'g'}" style="flex:1;padding:8px 4px" onclick="jmSet(${j},${v})">${t}</button>`;
  let nx='';if(m==2){const P=rvPlan(30),r=P.find((x,i)=>x.juz.includes(j)&&(i>0||!P[0].done.includes(j)));nx=r?' • موعده في الخطة: '+(r===P[0]?'اليوم':ymd(r.d)):''}
- $('#sh').innerHTML=shW(`<b>الجزء ${j}</b><div class="m" style="margin:6px 0">${exPages(j)} صفحة • ${JMC[k][1]}${J.n?' • '+J.n+' مراجعة':''}${d!==null?' • آخر مراجعة '+(d==0?'اليوم':'قبل '+d+' يوم'):''}${nx}${m==2&&rvPct(j)!==null?' • '+rvChip(j):''}</div><div class="row" style="gap:6px;flex-wrap:nowrap">${b(0,'لم يُحفظ')}${b(1,'قيد الحفظ')}${b(2,'محفوظ')}</div>${m==2?`<button type="button" onclick="jmRev(${j})" style="width:100%;margin-top:10px">✅ سجّلت مراجعته اليوم</button>`:''}<button type="button" class="g" onclick="$('#sh').innerHTML=''" style="width:100%;margin-top:6px">إغلاق</button>`)}
+ $('#sh').innerHTML=shW(`<b>الجزء ${j}</b><div class="m" style="margin:6px 0">${exPages(j)} صفحة • ${JMC[k][1]}${J.n?' • '+J.n+' مراجعة':''}${d!==null?' • آخر مراجعة '+(d==0?'اليوم':'قبل '+d+' يوم'):''}${nx}</div><div class="row" style="gap:6px;flex-wrap:nowrap">${b(0,'لم يُحفظ')}${b(1,'قيد الحفظ')}${b(2,'محفوظ')}</div>${m==2?`<button type="button" onclick="jmRev(${j})" style="width:100%;margin-top:10px">✅ سجّلت مراجعته اليوم</button>`:''}<button type="button" class="g" onclick="$('#sh').innerHTML=''" style="width:100%;margin-top:6px">إغلاق</button>`)}
 function jmSet(j,v){S.jm=S.jm||{};S.jm[j]=v;if(v==2&&!(S.jma||{})[j]){S.jma=S.jma||{};S.jma[j]=new Date().toISOString()}save();draw();jmOpen(j)}
-function jmRev(j){rvAsk(j)}
+function jmRev(j){jAdd(j,1);$('#sh').innerHTML='';toast('سُجّلت مراجعة الجزء '+j);draw()}
 
 /* ---------- أيام النشاط (تُستعمل في تقرير المعلم) ---------- */
 const wkAct=()=>{const a=new Set();(S.logs||[]).forEach(l=>l.date&&a.add(l.date));((S.wrd||{}).log||[]).forEach(x=>a.add(x.d));Object.values(S.juz||{}).forEach(j=>(j.h||[]).forEach(h=>a.add(new Date(h).toLocaleDateString('en-CA'))));return a};
@@ -437,7 +418,7 @@ function done(id,r){
  const snap=JSON.parse(JSON.stringify(t));snap.st=null;snap.mk=0;snap.next=new Date().toISOString();if(tm)snap.tm=mkT(mOrig(tm));
  (S.arc=S.arc||[]).push({id:S.id++,tid:id,ty:t.type,name:t.s,sub:isG(t)?jl(t):'',r,st:st.toISOString(),en:n.toISOString(),us,ov:tm?Math.max(mOver(tm),Math.max(0,us-mOrig(tm))):0,og:tm?mOrig(tm):0,mk:t.mk||0,tk:snap,lg:{t:id,date:ymd(n),time:hm(n)}});
  if(tm)mReset(tm);t.mk=0;
- (t.js||(t.j?[t.j]:[])).forEach(u=>{jAdd(u,1);try{rvApply(u,r)}catch(e){dbg(e)}});
+ (t.js||(t.j?[t.j]:[])).forEach(u=>jAdd(u,1));
  if(t.wr&&typeof wrdOnDone=='function')wrdOnDone(t,n);
  if(t.kh&&typeof khOnDone=='function')khOnDone(t);
  const fin=r=='mastered'&&t.type=='مراجعة'&&t.stage==3;
@@ -597,11 +578,10 @@ function taskGroups(){const g={};S.logs.forEach(l=>{const t=S.tasks.find(x=>x.id
 function taskStats(){
  const G=taskGroups(),c={mastered:0,light:0,hard:0};G.forEach(x=>c[x.r]++);
  const a={mastered:0,light:0,hard:0};S.logs.forEach(l=>a[l.r]++);
- const tot=Math.max(1,c.mastered+c.light+c.hard),arch=S.tasks.filter(t=>t.arch).length;
- return `<div class="c"><b>حالة المهام (حسب آخر تقييم)</b>`+
- ['mastered','light','hard'].map(k=>`<div style="margin-top:16px"><div class="row sp" style="line-height:1.7"><span>${BADGE[k][0]} ${BADGE[k][1]}</span><b>${c[k]}</b></div><div style="height:8px;background:var(--bd);border-radius:6px;margin:8px 0 6px"><div style="height:8px;width:${c[k]/tot*100}%;background:${k=='hard'?'var(--bad)':k=='light'?'#f9a825':'var(--pri)'};border-radius:6px"></div></div><div class="m" style="line-height:1.7">إجمالي المحاولات: ${a[k]}</div></div>`).join('')+
- `<div style="margin-top:12px">🏆 مهام مؤرشفة: <b>${arch}</b></div>`+
- `<div style="margin-top:14px;border-top:1px solid var(--bd)">`+(G.map(x=>`<div class="row sp" style="padding:8px 0;border-bottom:1px solid var(--bd)"><span>${x.arch?'🏆':BADGE[x.r][0]} ${(x.n||/^(مهمة|الجزء)/.test(x.s))?esc(x.s):'سورة '+esc(x.s)} ${(x.a&&!x.n)?`<span class="m">(${x.a}–${x.b})</span>`:''}</span><button type="button" class="g" style="padding:6px 10px;font-size:13px" onclick="delStat(${x.id})">🗑 حذف من الإحصائيات</button></div>`).join('')||'<div class="m" style="padding-top:8px">لا مهام في الإحصائيات بعد</div>')+`</div></div>`}
+ const tot=Math.max(1,c.mastered+c.light+c.hard),arch=S.tasks.filter(t=>t.arch).length,CL={mastered:'#2e7d32',light:'#f9a825',hard:'#e53935'};
+ const rows=['mastered','light','hard'].map(k=>`<div class="sxr"><div class="row sp"><span><i class="dt" style="background:${CL[k]}"></i>${BADGE[k][1]}</span><span><b>${c[k]}</b> <span class="m">مهمة • ${a[k]} محاولة</span></span></div><div class="sxp"><i style="width:${c[k]/tot*100}%;background:${CL[k]}"></i></div></div>`).join('');
+ const list=G.map(x=>`<div class="sxl"><span class="sxn">${x.arch?`<span class="sxa">${svg('trophy')}</span>`:`<i class="dt" style="background:${CL[x.r]}"></i>`}<span>${(x.n||/^(مهمة|الجزء)/.test(x.s))?esc(x.s):'سورة '+esc(x.s)}${(x.a&&!x.n)?` <span class="m">(${x.a}–${x.b})</span>`:''}</span></span><button type="button" class="sxd" onclick="delStat(${x.id})" aria-label="حذف من الإحصائيات" title="حذف من الإحصائيات">${svg('trash')}</button></div>`).join('');
+ return rows+`<div class="row sp m" style="margin-top:14px"><span>${svg('trophy')} مهام مؤرشفة</span><b>${arch}</b></div>`+(G.length?`<details class="sxdt"><summary><span>قائمة المهام (${G.length})</span>${svg('chev')}</summary>${list}</details>`:'<div class="m" style="margin-top:10px">لا مهام في الإحصائيات بعد</div>')}
 let pf=null;
 function ask(m,f,l,n){pf=f;$('#sh').innerHTML=`<div class="sh"><div><b>${esc(m)}</b><button type="button" class="r" onclick="cf(1)">${l||'نعم، احذف'}</button><button type="button" class="g" onclick="cf(0)">${n||'إلغاء'}</button></div></div>`}
 function cf(y){const f=pf;pf=null;$('#sh').innerHTML='';if(y&&f)f()}
@@ -611,42 +591,47 @@ let prgSel=-1;
 function prgData(){const A=wkAct(),LM=(S.logs||[]).reduce((o,l)=>(o[l.date]=(o[l.date]||0)+1,o),{}),t=new Date();t.setHours(0,0,0,0);const W=[],dy=n=>{const x=new Date(t);x.setDate(x.getDate()-n);return ymd(x)};
  for(let k=11;k>=0;k--){let a=0,n=0;for(let i=0;i<7;i++){const y=dy(k*7+i);if(A.has(y))a++;n+=LM[y]||0}W.push({a,n,end:dy(k*7),beg:dy(k*7+6)})}return W}
 function prgPick(i){prgSel=prgSel==i?-1:i;draw()}
-function prgCard(){const W=prgData(),R=wkRun(),A=wkAct(),t=new Date();t.setHours(0,0,0,0);let a30=0;for(let i=0;i<30;i++){const x=new Date(t);x.setDate(x.getDate()-i);if(A.has(ymd(x)))a30++}
- const mem=rvMem().length,ing=[...Array(30)].filter((_,i)=>jmM(i+1)==1).length,kh=khL().filter(K=>khDone(K)>=K.days).length,
- r4=W.slice(8).reduce((x,w)=>x+w.a,0),p4=W.slice(4,8).reduce((x,w)=>x+w.a,0),sel=prgSel>=0&&W[prgSel]?W[prgSel]:null,
- tr=!A.size?'':r4>p4?`📈 نشاطك في آخر 4 أسابيع أعلى من الأربعة قبلها (${r4} مقابل ${p4} يوم)`:r4<p4?`📉 نشاطك في آخر 4 أسابيع أقل من الأربعة قبلها (${r4} مقابل ${p4} يوم) — ابدأ بخطوة صغيرة اليوم`:`➖ نشاطك ثابت على مدى الأسابيع الثمانية الأخيرة (${r4} يوم لكل 4 أسابيع)`,
- T=(n,l,c)=>`<div style="border:1px solid var(--bd);border-radius:14px;padding:10px 6px;text-align:center"><b style="font-size:22px;display:block;line-height:1.3${c?';color:'+c:''}">${n}</b><span class="m">${l}</span></div>`;
- return `<div class="c"><b>تطوّري عبر الأسابيع</b><div class="m" style="margin:2px 0 4px">أيام النشاط (حفظ أو مراجعة أو ورد) في كل أسبوع، آخر 12 أسبوعاً</div>
- <div class="bar" style="margin-top:12px;height:110px;gap:4px">${W.map((w,i)=>`<div class="${i==11?'tdy':''}" onclick="prgPick(${i})" style="cursor:pointer;height:${w.a/7*100}%;${i==prgSel?'outline:2px solid var(--gold);outline-offset:1px':''}">${w.a||''}</div>`).join('')}</div>
- <div class="row sp m" style="margin-top:6px"><span>قبل 12 أسبوعاً</span><span>هذا الأسبوع</span></div>
- <div class="m" style="margin-top:8px;min-height:20px">${sel?`الأسبوع من <bdi dir="ltr">${sel.beg}</bdi> إلى <bdi dir="ltr">${sel.end}</bdi>: <b>${sel.a}</b> من 7 أيام نشاط • ${sel.n} جلسة`:A.size?'اضغط أي عمود لترى تفاصيل أسبوعه':'ابدأ أول جلسة وسيظهر منحنى تقدمك هنا'}</div>
- ${tr?`<div style="margin-top:8px;line-height:1.7">${tr}</div>`:''}
- <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">${T(R.cur,'يوم متتالٍ بأي نشاط 🔥',R.cur?'var(--gold)':'')}${T(R.best,'أطول سلسلة نشاط 🏆')}${T(a30,'يوم نشاط من آخر 30')}${T(mem,'جزءاً محفوظاً من 30'+(ing?' (+'+ing+' قيد الحفظ)':''))}</div>
- <div class="row sp" style="margin-top:12px;border-top:1px solid var(--bd);padding-top:10px"><span>ختمات مكتملة</span><b>${kh}</b></div></div>`}
+/* ---------- إنجازاتي: ملخص علوي + أقسام تنطوي بسهم (تُحفظ حالة كل قسم) ---------- */
+let stOpen=(()=>{try{return JSON.parse(localStorage.getItem('qmrm_stx')||'{}')||{}}catch(e){return{}}})(),stV='w';
+const stIs=k=>k in stOpen?!!stOpen[k]:k=='act';
+function stT(k){stOpen[k]=!stIs(k);try{localStorage.setItem('qmrm_stx',JSON.stringify(stOpen))}catch(e){}draw()}
+function stSet(v){stV=v;draw()}
+const stSec=(k,ic,t,sub,body)=>{const o=stIs(k);return `<section class="c sx${o?' on':''}"><button type="button" class="sxh" onclick="stT('${k}')" aria-expanded="${o}"><span class="sxi">${svg(ic)}</span><span class="sxt"><b>${t}</b>${sub?`<small>${sub}</small>`:''}</span><span class="sxc">${svg('chev')}</span></button>${o?`<div class="sxb">${body}</div>`:''}</section>`};
 function stats(){
  const en=S.lang=='en',st=streak(),day=i=>new Date(Date.now()-i*864e5),LM=S.logs.reduce((o,l)=>(o[l.date]=(o[l.date]||0)+1,o),{}),cnt=i=>LM[ymd(day(i))]||0,
  wk=[6,5,4,3,2,1,0].map(i=>{const x=day(i);return[(en?['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][x.getDay()]:D[x.getDay()].slice(0,3)),cnt(i),i==0]}),
  tw=wk.reduce((a,w)=>a+w[1],0),lw=[13,12,11,10,9,8,7].reduce((a,i)=>a+cnt(i),0),dl=tw-lw,mx=Math.max(1,...wk.map(w=>w[1])),hr={};
  S.logs.filter(l=>l.r=='mastered').forEach(l=>{const h=l.time.slice(0,2);hr[h]=(hr[h]||0)+1});
  const b=Object.entries(hr).sort((a,b)=>b[1]-a[1])[0],q={mastered:0,light:0,hard:0};S.logs.forEach(l=>{if(q[l.r]!=null)q[l.r]++});
- const CL={mastered:'#2e7d32',light:'#f9a825',hard:'#e53935'};
+ const CL={mastered:'#2e7d32',light:'#f9a825',hard:'#e53935'},qt=q.mastered+q.light+q.hard;
+ const W=prgData(),R=wkRun(),A=wkAct(),t0=new Date();t0.setHours(0,0,0,0);let a30=0;for(let i=0;i<30;i++){const x=new Date(t0);x.setDate(x.getDate()-i);if(A.has(ymd(x)))a30++}
+ const mem=rvMem().length,kh=khL().filter(K=>khDone(K)>=K.days).length,r4=W.slice(8).reduce((x,w)=>x+w.a,0),p4=W.slice(4,8).reduce((x,w)=>x+w.a,0),sel=prgSel>=0&&W[prgSel]?W[prgSel]:null,
+ tr=!A.size?null:r4>p4?{c:'up',ic:'arrowdown',s:'في ارتفاع',t:`نشاطك في آخر 4 أسابيع أعلى من الأربعة قبلها (${r4} مقابل ${p4} يوم)`}:r4<p4?{c:'dn',ic:'arrowdown',s:'أقل من السابق',t:`نشاطك في آخر 4 أسابيع أقل من الأربعة قبلها (${r4} مقابل ${p4} يوم) — ابدأ بخطوة صغيرة اليوم`}:{c:'fl',ic:'minus',s:'ثابت',t:`نشاطك ثابت على مدى الأسابيع الثمانية الأخيرة (${r4} يوم لكل 4 أسابيع)`},
+ K=(n,l)=>`<div class="sk"><b>${n}</b><span>${l}</span></div>`,
+ chart=stV=='w'?`<div class="bar" style="margin-top:6px;height:110px;gap:4px">${W.map((w,i)=>`<div class="${i==11?'tdy':''}" onclick="prgPick(${i})" style="cursor:pointer;height:${w.a/7*100}%;${i==prgSel?'outline:2px solid var(--gold);outline-offset:1px':''}">${w.a||''}</div>`).join('')}</div><div class="row sp m" style="margin-top:6px"><span>قبل 12 أسبوعاً</span><span>هذا الأسبوع</span></div><div class="m" style="margin-top:8px;min-height:20px">${sel?`الأسبوع من <bdi dir="ltr">${sel.beg}</bdi> إلى <bdi dir="ltr">${sel.end}</bdi>: <b>${sel.a}</b> من 7 أيام نشاط • ${sel.n} جلسة`:A.size?'أيام النشاط (حفظ أو مراجعة أو ورد) في كل أسبوع — اضغط عموداً لتفاصيله':'ابدأ أول جلسة وسيظهر منحنى تقدمك هنا'}</div>`
+ :`<div class="bar" style="margin-top:6px">${wk.map(w=>`<div class="${w[2]?'tdy':''}" style="height:${w[1]/mx*100}%">${w[1]||''}</div>`).join('')}</div><div class="row m" style="margin-top:6px">${wk.map(w=>`<span style="flex:1;text-align:center;${w[2]?'color:var(--pri);font-weight:700':''}">${w[0]}</span>`).join('')}</div><div class="m" style="margin-top:8px">عدد الجلسات المنجزة في كل يوم من آخر 7 أيام</div>`,
+ act=`<div class="hqch sxs"><button type="button" class="${stV=='w'?'on':''}" onclick="stSet('w')">12 أسبوعاً</button><button type="button" class="${stV=='d'?'on':''}" onclick="stSet('d')">آخر 7 أيام</button></div>${chart}${tr?`<div class="sxtr ${tr.c}">${svg(tr.ic)}<span>${tr.t}</span></div>`:''}`,
+ qual=`<div class="qbar"><i style="flex:${q.mastered};background:${CL.mastered}"></i><i style="flex:${q.light};background:${CL.light}"></i><i style="flex:${q.hard};background:${CL.hard}"></i></div><div class="row sp m" style="margin-top:8px"><span><i class="dt" style="background:${CL.mastered}"></i>متقنة ${q.mastered}</span><span><i class="dt" style="background:${CL.light}"></i>تحتاج مراجعة ${q.light}</span><span><i class="dt" style="background:${CL.hard}"></i>متعثرة ${q.hard}</span></div>`,
+ lg=S.logs.slice(-10).reverse(),
+ ops=`<div class="tl">${lg.map(l=>`<div><i class="dt" style="background:${CL[l.r]||'var(--mut)'}"></i><div><b>${l.day} • ${l.h}</b><div class="m"><bdi dir="ltr">${l.date} ${l.time}</bdi> • ${l.dur} د</div></div></div>`).join('')||'<div class="m">لا سجلات بعد</div>'}</div>`,
+ G=taskGroups();
  return `<div class="row sp ptl"><b>إنجازاتي</b><button type="button" class="g" onclick="printReport('all')">${qic('doc')} PDF</button></div>
  <section class="hero"><div class="hr-t"><div><div class="hr-g">الاستمرارية</div><div class="hr-d">${st} يوم</div><div class="hr-m">${S.logs.length} جلسة إجمالًا</div></div><div class="flame">${qic('flame')}</div></div><div class="hr-s"><div><b>${tw}</b><span>هذا الأسبوع</span></div><div><b>${dl>0?'+':''}${dl}</b><span>عن الأسبوع الماضي</span></div><div><b>${b?b[0]+':00':'—'}</b><span>أفضل ساعة تركيز</span></div></div></section>
- ${prgCard()}
- ${taskStats()}
- <div class="c"><b>آخر 7 أيام</b><div class="bar" style="margin-top:12px">${wk.map(w=>`<div class="${w[2]?'tdy':''}" style="height:${w[1]/mx*100}%">${w[1]||''}</div>`).join('')}</div><div class="row m" style="margin-top:6px">${wk.map(w=>`<span style="flex:1;text-align:center;${w[2]?'color:var(--pri);font-weight:700':''}">${w[0]}</span>`).join('')}</div></div>
- <div class="c"><b>جودة المراجعات</b><div class="qbar"><i style="flex:${q.mastered};background:${CL.mastered}"></i><i style="flex:${q.light};background:${CL.light}"></i><i style="flex:${q.hard};background:${CL.hard}"></i></div><div class="row sp m" style="margin-top:8px"><span><i class="dt" style="background:${CL.mastered}"></i>متقنة ${q.mastered}</span><span><i class="dt" style="background:${CL.light}"></i>تحتاج مراجعة ${q.light}</span><span><i class="dt" style="background:${CL.hard}"></i>متعثرة ${q.hard}</span></div></div>
- <div class="c"><b>آخر العمليات</b><div class="tl">${S.logs.slice(-10).reverse().map(l=>`<div><i class="dt" style="background:${CL[l.r]||'var(--mut)'}"></i><div><b>${l.day} • ${l.h}</b><div class="m">${l.date} ${l.time} (${l.dur} د)</div></div></div>`).join('')||'<div class="m">لا سجلات بعد</div>'}</div></div>`}
+ <div class="skg">${K(a30,'يوم نشاط من آخر 30')}${K(R.best,'أطول سلسلة نشاط')}${K(mem,'جزء محفوظ')}${K(kh,'ختمة مكتملة')}</div>
+ ${stSec('act','chart','النشاط',tr?tr.s:'آخر 12 أسبوعاً',act)}
+ ${stSec('q','medal','جودة المراجعات',qt?qt+' مراجعة':'',qual)}
+ ${stSec('tk','clipcheck','حالة المهام',G.length?G.length+' مهمة':'',taskStats())}
+ ${stSec('lg','timer','آخر العمليات',lg.length?'آخر '+lg.length:'',ops)}`}
 /* ---------- جدول الأجزاء ---------- */
 function jAdd(i,auto){S.juz=S.juz||{};const j=S.juz[i]||(S.juz[i]={n:0,h:[]});j.n++;j.last=new Date().toISOString();j.h=[...(j.h||[]),j.last].slice(-60);save();if(!auto)draw()}
-function jSub(i){const j=(S.juz||{})[i];if(!j||!j.n)return;j.n--;const lt=(j.h||[])[(j.h||[]).length-1];(j.h=j.h||[]).pop();rvUnrate(j,lt);j.last=j.h.length?j.h[j.h.length-1]:null;save();draw()}
+function jSub(i){const j=(S.juz||{})[i];if(!j||!j.n)return;j.n--;(j.h=j.h||[]).pop();j.last=j.h.length?j.h[j.h.length-1]:null;save();draw()}
 function jSubAsk(i){const n=((S.juz||{})[i]||{}).n||0;if(!n){toast('لا جلسات لإنقاصها');return}$('#sh').innerHTML=shW(`<b>إنقاص جلسات من الجزء ${i}</b><div class="m" style="margin:6px 0">عدد الجلسات الحالي: ${n}. كم جلسة تريد أن تنقص؟</div><input id="jsn" type="number" min="1" max="${n}" value="1" inputmode="numeric"><button type="button" onclick="jSubDo(${i})">تأكيد</button><button type="button" class="g" onclick="$('#sh').innerHTML=''">إلغاء</button>`)}
 const jP2=n=>String(n).padStart(2,'0');
 function jEdAsk(i,k){const j=(S.juz||{})[i],x=j&&j.h&&j.h[k];if(!x){toast('لا يوجد تاريخ لهذه الجلسة');return}const d=new Date(x),ds=d.getFullYear()+'-'+jP2(d.getMonth()+1)+'-'+jP2(d.getDate()),ts=jP2(d.getHours())+':'+jP2(d.getMinutes());
  $('#sh').innerHTML=shW(`<b>تعديل تاريخ جلسة الجزء ${i}</b><div class="m" style="margin:6px 0">سيُعاد ترتيب جدول المراجعة تلقائياً بحسب التاريخ الجديد.</div><label class="m">التاريخ</label><input id="jedd" type="date" value="${ds}" max="${(()=>{const n=new Date();return n.getFullYear()+'-'+jP2(n.getMonth()+1)+'-'+jP2(n.getDate())})()}"><label class="m">الوقت</label><input id="jedt" type="time" value="${ts}"><button type="button" onclick="jEdDo(${i},${k})">حفظ</button><button type="button" class="g" onclick="$('#sh').innerHTML=''">إلغاء</button>`)}
 function jEdDo(i,k){const j=(S.juz||{})[i];if(!j||!j.h||!j.h[k])return;const dv=($('#jedd')||{}).value,tv=($('#jedt')||{}).value||'12:00';if(!dv){toast('اختر التاريخ');return}const [y,m,d]=dv.split('-').map(Number),[hh,mm]=tv.split(':').map(Number),nd=new Date(y,m-1,d,hh||0,mm||0,0,0);if(isNaN(nd)){toast('تاريخ غير صالح');return}if(nd.getTime()>Date.now()+6e4){toast('لا يمكن اختيار تاريخ في المستقبل');return}
  j.h[k]=nd.toISOString();j.h=j.h.slice().sort((a,b)=>new Date(a)-new Date(b));j.last=j.h.length?j.h[j.h.length-1]:null;save();$('#sh').innerHTML='';draw();toast('تم تعديل التاريخ')}
-function jSubDo(i){const j=(S.juz||{})[i],k=Math.max(1,Math.min(j.n,+$('#jsn').value||1));for(let x=0;x<k;x++){j.n--;const lt=(j.h||[])[(j.h||[]).length-1];(j.h=j.h||[]).pop();rvUnrate(j,lt)}j.last=j.h.length?j.h[j.h.length-1]:null;save();$('#sh').innerHTML='';draw()}
+function jSubDo(i){const j=(S.juz||{})[i],k=Math.max(1,Math.min(j.n,+$('#jsn').value||1));for(let x=0;x<k;x++){j.n--;(j.h=j.h||[]).pop()}j.last=j.h.length?j.h[j.h.length-1]:null;save();$('#sh').innerHTML='';draw()}
 /* إضافة جلسة مراجعة يدوية: اختيار جزء أو أكثر + تاريخ الإتمام + وقت البداية والنهاية (قسم قابل للطي) */
 let jAO=0,jQS=new Set(),jFm=null;
 const jNowD=()=>{const n=new Date();return n.getFullYear()+'-'+jP2(n.getMonth()+1)+'-'+jP2(n.getDate())};
@@ -999,7 +984,7 @@ function harden(n){const A=S.lang=='en'?1:0,bs=new Set();
 function initLang(){const en=S.lang=='en',r=document.documentElement;r.lang=en?'en':'ar';r.dir=en?'ltr':'rtl';
  const f=n=>{if(en)trNode(n);icons(n);try{harden(n)}catch(e){dbg(e)}};new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(f))).observe(document.body,{childList:true,subtree:true});f(document.body)}
 /* ---------- الإشعارات ---------- */
-const REM_SRC=[['gl','🎯 تذكير الأهداف',()=>glRemHtml()],['pr','🕌 تذكير الصلاة',()=>prRemHtml()],['wr','📖 الورد اليومي',()=>wrdCard()],['kh','🌙 الختمات',()=>khCard()],['hp','📌 الصفحات الصعبة',()=>hpCard()],['rv','🗓 جدول المراجعة',()=>rvCard()],['ab','👥 غياب الطلاب',()=>hqAbHome()]];
+const REM_SRC=[['gl','🎯 تذكير الأهداف',()=>glRemHtml()],['pr','🕌 تذكير الصلاة',()=>prRemHtml()],['wr','📖 الورد اليومي',()=>wrdCard()],['kh','🌙 الختمات',()=>khCard()],['hp','📌 الصفحات الصعبة',()=>hpCard()],['rv','🗓 جدول المراجعة',()=>rvCard()]];
 function remSrcTg(k){S.remOff=S.remOff||{};S.remOff[k]=S.remOff[k]?0:1;save();draw()}
 function remBody(){const R=(S.rem=S.rem||[]).slice().sort((a,b)=>a.at.localeCompare(b.at)),now=Date.now(),d=new Date(now+3600e3),off=S.remOff||{};
  const rel=ms=>{const m=Math.round(ms/6e4);return m<60?m+' دقيقة':m<1440?Math.round(m/60)+' ساعة':Math.round(m/1440)+' يوم'};
@@ -3090,7 +3075,6 @@ function natBuild(){const out=[],now=Date.now();let id=1;
  if(S.timer&&S.timer.run){const l=tL();if(l>0)out.push({id:id++,kind:'timer',title:'⏰ انتهى المؤقت',body:'انتهى الوقت المحدد',once:true,at:Math.round((now+l*1000)/1000)*1000})}
  /* «افتقدناك»: إشعار واحد بعد 24 ساعة من آخر مرة كان التطبيق فيها مفتوحاً (يتأجّل كلما فتحت التطبيق) — يعمل فقط مع نسخة الأندرويد التي تدعمه */
  if(awayOn()&&natD&&natD.away)out.push({id:id++,kind:'away',title:'لقد افتقدناك، أين أنت؟',body:'وِردك ينتظرك — افتح التطبيق وأكمل من حيث توقفت.',once:true,at:Math.round((now+864e5)/6e4)*6e4});
- if(natD&&natD.away&&typeof hqNat=='function'){try{hqNat(now).forEach(x=>out.push({id:id++,kind:'away',title:x.title,body:x.body,once:true,at:x.at}))}catch(e){dbg(e)}}
  return out}
 function awayOn(){try{return localStorage.getItem('awayOff')!=='1'}catch(e){return true}}
 function awaySet(on){try{localStorage.setItem('awayOff',on?'0':'1')}catch(e){}natSync(true)}
@@ -3471,75 +3455,106 @@ Object.assign(IC,{group:'<circle cx="12" cy="7.5" r="3"/><circle cx="5" cy="10" 
 const HQ_AYC=[7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
 const HQ_CUM=(()=>{const c=[0];HQ_AYC.forEach(n=>c.push(c[c.length-1]+n));return c})();
 const HQ_PER=[['all','كل الفترات'],['30','آخر 30 يوماً'],['7','آخر 7 أيام'],['1','اليوم']];
-let hqV={v:'grp',g:0,s:0,per:'all',cmp:0,cg:0},hqFm=null,hqCr=null,hqEnt=null,HQ_G=null,hqLd=0;
+let hqV={v:'grp',g:0,s:0,per:'all',cmp:0,cg:0},hqFm=null,hqCr=null,hqEnt=null,hqOf=null;
 const hqD=()=>(S.hq=S.hq&&Array.isArray(S.hq.g)?S.hq:{g:[]});
 const hqSn=c=>String(SUR[c-1]||'').replace(/_/g,' ');
 const hqGrp=id=>hqD().g.find(x=>x.id==id);
 const hqStu=(g,id)=>g&&(g.st||[]).find(x=>x.id==id);
-/* ----- جدول الآيات: دقيق عند تحميله من الشبكة مرة واحدة، وإلا تقريبي ويُوسَم بـ≈ ----- */
-const hqOk=a=>Array.isArray(a)&&a.length==606&&a[1]==1&&a[605]==6237&&a.every((x,i)=>i==0||(x>=1&&(i==1||x>=a[i-1])));
-try{const t=localStorage.getItem('qmrm_hqp');if(t){const a=JSON.parse(t);if(hqOk(a))HQ_G=a}}catch(e){}
-function hqGa(p){if(p<=1)return 1;if(p>=605)return 6237;let k=0;for(let i=0;i<114;i++)if(EXS[i]<=p)k=i;const e=k<113?EXS[k+1]:605,f=(p-EXS[k])/Math.max(1,e-EXS[k]);return HQ_CUM[k]+1+Math.round(f*HQ_AYC[k])}
-const hqG=p=>HQ_G?HQ_G[Math.max(1,Math.min(605,p))]:hqGa(p);
-async function hqFetch(){if(HQ_G||hqLd)return;hqLd=1;let tm;try{const c=new AbortController();tm=setTimeout(()=>c.abort(),12000);const r=await fetch('https://api.alquran.cloud/v1/meta',{signal:c.signal});if(!r.ok)throw 0;const j=await r.json(),R=j&&j.data&&j.data.pages&&j.data.pages.references;if(!Array.isArray(R)||R.length!=604)throw 0;const a=[0];let ok=true;R.forEach(x=>{const s=+x.surah,y=+x.ayah;if(!(s>=1&&s<=114&&y>=1&&y<=HQ_AYC[s-1])){ok=false;return}a.push(HQ_CUM[s-1]+y);if(y==1&&EXS[s-1]!=a.length-1)ok=false});if(!ok)throw 0;a.push(6237);if(!hqOk(a))throw 0;HQ_G=a;try{localStorage.setItem('qmrm_hqp',JSON.stringify(a))}catch(e){}if(tab=='hq')draw()}catch(e){setTimeout(()=>{hqLd=0},60000)}finally{clearTimeout(tm)}}
-/* ----- حساب الإنجاز ----- */
+/* ----- حساب الإنجاز: صفحات وأجزاء وسور (بلا عدّ للآيات) ----- */
+/* صفحات الجزء في مصحف المدينة: الأول 1-21 ثم عشرون صفحة لكل جزء والثلاثون 582-604 */
+const HQ_JS=j=>j==1?1:20*(j-1)+2,HQ_JE=j=>j==30?604:20*j+1,HQ_JP=j=>HQ_JE(j)-HQ_JS(j)+1;
+/* طول كل سورة بالصفحات: السور التي تبدأ في الصفحة نفسها تتقاسمها بنسبة عدد آياتها */
+const HQ_SW=(()=>{const w=[];for(let i=0;i<114;){let j=i;while(j+1<114&&EXS[j+1]==EXS[i])j++;const L=(j+1<114?EXS[j+1]:605)-EXS[i];let t=0;for(let k=i;k<=j;k++)t+=HQ_AYC[k];for(let k=i;k<=j;k++)w[k]=L*HQ_AYC[k]/t;i=j+1}return w})();
+const hqJl=e=>[...new Set(((e&&e.js)||[]).map(Number).filter(j=>j>=1&&j<=30))].sort((a,b)=>a-b);
+const hqWhole=x=>Math.abs(x-Math.round(x))<.001;
+/* صفحة بداية آية (تقريبية) لتحويل إنجازات «الآيات» القديمة إلى صفحات */
+const hqAyPg=(c,a)=>{const s0=EXS[c-1]||1,e0=EXS[c]||605;return Math.min(Math.max(s0,e0-1),s0+Math.floor((Math.max(1,a)-1)/HQ_AYC[c-1]*(e0-s0)))};
 function hqEv(e){
- if(e.k=='p'){const a=Math.max(1,Math.min(604,+e.a||1)),b=Math.max(a,Math.min(604,+e.b||a));return{ay:Math.max(0,hqG(b+1)-hqG(a)),pg:b-a+1,sr:0,ap:!HQ_G}}
- if(e.k=='s'){const c=Math.max(1,+e.c||1),d=Math.max(c,Math.min(114,+e.e||c));return{ay:HQ_CUM[d]-HQ_CUM[c-1],pg:0,sr:d-c+1,ap:false}}
- const c=Math.max(1,Math.min(114,+e.c||1)),a=Math.max(1,+e.a||1),b=Math.max(a,Math.min(HQ_AYC[c-1],+e.b||a));return{ay:b-a+1,pg:0,sr:(a==1&&b==HQ_AYC[c-1])?1:0,ap:false}}
+ if(e.k=='p'){const a=Math.max(1,Math.min(604,+e.a||1)),b=Math.max(a,Math.min(604,+e.b||a));return{pg:b-a+1,jz:0,sr:0,ap:false}}
+ if(e.k=='j'){const L=hqJl(e);return{pg:L.reduce((t,j)=>t+HQ_JP(j),0),jz:L.length,sr:0,ap:false}}
+ if(e.k=='s'){const c=Math.max(1,Math.min(114,+e.c||1)),d=Math.max(c,Math.min(114,+e.e||c));let p=0;for(let i=c;i<=d;i++)p+=HQ_SW[i-1];return{pg:p,jz:0,sr:d-c+1,ap:!hqWhole(p)}}
+ const c=Math.max(1,Math.min(114,+e.c||1)),a=Math.max(1,+e.a||1),b=Math.max(a,Math.min(HQ_AYC[c-1],+e.b||a)),p=HQ_SW[c-1]*(b-a+1)/HQ_AYC[c-1];return{pg:p,jz:0,sr:(a==1&&b==HQ_AYC[c-1])?1:0,ap:!hqWhole(p)}}
+/* الأجزاء المتتالية تُختصر: 1 - 3، 7 */
+const hqJT=L=>{const r=[];L.forEach(j=>{const l=r[r.length-1];if(l&&l[1]==j-1)l[1]=j;else r.push([j,j])});return r.map(x=>x[0]==x[1]?String(x[0]):x[1]==x[0]+1?x[0]+'، '+x[1]:x[0]+' - '+x[1]).join('، ')};
 function hqDescT(e){
  if(e.k=='p')return e.a==e.b?`سورة ${hqSn(e.c)} — ص ${e.a}`:`سورة ${hqSn(e.c)} — من ص ${e.a} - ${e.b}`;
  if(e.k=='s')return e.c==e.e?`سورة ${hqSn(e.c)} كاملة`:`من س ${hqSn(e.c)} - ${hqSn(e.e)}`;
+ if(e.k=='j'){const L=hqJl(e);return (L.length==1?'الجزء ':'الأجزاء ')+hqJT(L)}
  return e.a==e.b?`سورة ${hqSn(e.c)} — آية ${e.a}`:`سورة ${hqSn(e.c)} — من آية ${e.a} - ${e.b}`}
 const hqDesc=e=>esc(hqDescT(e));
 function hqIn(e,per){if(per=='all')return true;const n=+per,d=new Date();d.setDate(d.getDate()-(n-1));return e.d>=ymd(d)}
-function hqSum(st,per){const t={ay:0,pg:0,sr:0,n:0,last:'',ap:false},ds=new Set();(st.log||[]).forEach(e=>{if(!hqIn(e,per))return;const v=hqEv(e);t.ay+=v.ay;t.pg+=v.pg;t.sr+=v.sr;t.n++;ds.add(e.d);if(e.d>t.last)t.last=e.d;if(v.ap)t.ap=true});t.nd=ds.size;return t}
-function hqGSum(g,per){const t={ay:0,pg:0,sr:0,n:0,ap:false,k:(g.st||[]).length,act:0};(g.st||[]).forEach(s=>{const x=hqSum(s,per);t.ay+=x.ay;t.pg+=x.pg;t.sr+=x.sr;t.n+=x.n;if(x.ap)t.ap=true;if(x.n)t.act++});t.avg=t.k?Math.round(t.ay/t.k*10)/10:0;return t}
-const hqN=(n,ap)=>(ap?'≈ ':'')+Number(n).toLocaleString('en-US');
+function hqSum(st,per){const t={pg:0,jz:0,sr:0,n:0,last:'',ap:false},ds=new Set();(st.log||[]).forEach(e=>{if(!hqIn(e,per))return;const v=hqEv(e);t.pg+=v.pg;t.jz+=v.jz;t.sr+=v.sr;t.n++;ds.add(e.d);if(e.d>t.last)t.last=e.d;if(v.ap)t.ap=true});t.nd=ds.size;return t}
+function hqGSum(g,per){const t={pg:0,jz:0,sr:0,n:0,ap:false,k:(g.st||[]).length,act:0};(g.st||[]).forEach(s=>{const x=hqSum(s,per);t.pg+=x.pg;t.jz+=x.jz;t.sr+=x.sr;t.n+=x.n;if(x.ap)t.ap=true;if(x.n)t.act++});t.avg=t.k?Math.round(t.pg/t.k*10)/10:0;return t}
+const hqN=(n,ap)=>(ap?'≈ ':'')+(Math.round(Number(n)*10)/10).toLocaleString('en-US');
+/* ----- أيام الدوام: من لم يسمّع اليوم + تعطيل يوم بسبب مكتوب ----- */
+const HQ_DN=['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],HQ_DO=[6,0,1,2,3,4,5];
+const hqDaysClean=a=>[...new Set((Array.isArray(a)?a:[]).map(Number).filter(d=>Number.isInteger(d)&&d>=0&&d<=6))].sort((x,y)=>x-y);
+const hqOffRec=g=>(g.off||[]).find(x=>x&&x.d==ymd(new Date()));
+/* none: لم تُحدَّد الأيام • rest: اليوم ليس دواماً • off: معطّل اليوم • on: يوم دوام */
+function hqDayState(g){const d=hqDaysClean(g.days);if(!d.length)return'none';if(!d.includes(new Date().getDay()))return'rest';return hqOffRec(g)?'off':'on'}
+const hqHasToday=(s,td)=>(s.log||[]).some(e=>e.d==td);
+const hqDaysTxt=g=>{const d=hqDaysClean(g.days);if(d.length==7)return'كل الأيام';if(d.join()=='0,1,2,3,4')return'الأحد - الخميس';return HQ_DO.filter(x=>d.includes(x)).map(x=>HQ_DN[x]).join('، ')};
+const hqBadge=(s,dy,td)=>dy!='on'?'':hqHasToday(s,td)?`<span class="hqck" title="سمّع اليوم">${svg('check')}</span>`:`<span class="hqnb">${svg('hourglass')}<span>لم يسمّع</span></span>`;
+function hqDayChip(g){const dy=hqDayState(g),L=g.st||[];if(dy=='off')return `<div class="hqdc"><span class="hqnb hqoff">${svg('pause')}<span>الدوام معطّل اليوم</span></span></div>`;if(dy!='on'||!L.length)return'';const td=ymd(new Date()),N=L.filter(s=>!hqHasToday(s,td)).length;return `<div class="hqdc">${N?`<span class="hqnb">${svg('hourglass')}<span>لم يسمّع ${N} من ${L.length}</span></span>`:`<span class="hqnb hqdone">${svg('check')}<span>سمّع الجميع</span></span>`}</div>`}
+function hqDayCard(g,dy){const L=g.st||[],td=ymd(new Date());
+ if(dy=='none')return `<div class="c hqdy"><span class="hqdi">${svg('calendar')}</span><span class="hqdt"><b>أيام الدوام</b><div class="m">حدّد أيام دوام المجموعة ليظهر لك من لم يسمّع في كل يوم.</div></span><button type="button" class="g hqrb" onclick="hqGEdit(${g.id})">تحديد</button></div>`;
+ if(dy=='rest')return `<div class="m hqrest">${svg('calendar')}<span>اليوم خارج أيام الدوام • ${hqDaysTxt(g)}</span></div>`;
+ if(dy=='off'){const o=hqOffRec(g);return `<div class="c hqdy hqdo"><span class="hqdi">${svg('pause')}</span><span class="hqdt"><b>الدوام معطّل اليوم</b><div class="m">${esc(o.r||'')}</div></span><button type="button" class="g hqrb" onclick="hqOffUndo(${g.id})">إلغاء التعطيل</button></div>`}
+ const N=L.filter(s=>!hqHasToday(s,td)).length;
+ return `<div class="c hqdy"><span class="hqdi">${svg('calendar')}</span><span class="hqdt"><b>اليوم يوم دوام</b><div class="m">${L.length?(N?`سمّع ${L.length-N} من ${L.length} • لم يسمّع ${N}`:'سمّع جميع الطلاب'):'أضف طلاب المجموعة ليظهر من لم يسمّع'}</div></span><button type="button" class="g hqrb" onclick="hqOffOpen(${g.id})">${svg('pause')} تعطيل</button></div>`}
+function hqOffOpen(gid){const g=hqGrp(gid);if(!g)return;hqOf={gid,r:''};hqOffSheet()}
+function hqOffSheet(){const P=hqOf,g=P&&hqGrp(P.gid);if(!g){$('#sh').innerHTML='';return}
+ $('#sh').innerHTML=shW(`<b>تعطيل دوام اليوم</b><div class="m" style="margin:4px 0 8px">${esc(g.n)} • ${HQ_DN[new Date().getDay()]} ${hqLtr(ymd(new Date()))}</div><div class="m">سبب التعطيل (مطلوب)</div><textarea id="hqor" rows="3" maxlength="200" placeholder="مثال: ظرف طارئ، إجازة رسمية، انشغال المعلم" style="width:100%;box-sizing:border-box;line-height:1.8;font-size:14px" oninput="hqOf.r=this.value">${esc(P.r)}</textarea><div class="m" style="margin:2px 0 6px">لن يظهر «لم يسمّع» لأي طالب في المجموعة اليوم، ويمكنك إلغاء التعطيل متى شئت.</div><button type="button" onclick="hqOffSave()">تعطيل اليوم</button><button type="button" class="g" onclick="hqOf=null;$('#sh').innerHTML=''">إلغاء</button>`)}
+function hqOffSave(){const P=hqOf,g=P&&hqGrp(P.gid);if(!g)return;const ta=$('#hqor');if(ta)P.r=ta.value;const r=(P.r||'').trim();if(!r){toast('اكتب سبب التعطيل');if(ta)ta.focus();return}
+ const td=ymd(new Date()),c=new Date();c.setDate(c.getDate()-120);g.off=(g.off||[]).filter(x=>x&&x.d!=td&&x.d>=ymd(c));g.off.push({d:td,r:r.slice(0,200)});hqOf=null;save();$('#sh').innerHTML='';toast('تم تعطيل دوام اليوم');draw()}
+function hqOffUndo(gid){const g=hqGrp(gid);if(!g)return;const td=ymd(new Date());g.off=(g.off||[]).filter(x=>x&&x.d!=td);save();toast('أُلغي التعطيل');draw()}
 /* ----- مكوّنات العرض ----- */
 const hqAv=(s,c)=>`<span class="hqa ${c||''}">${s&&s.im?`<img src="${esc(s.im)}" alt="">`:esc(((s&&s.n)||'?').trim().charAt(0)||'?')}</span>`;
 const hqGAv=(g,c)=>g&&g.im?`<span class="hqa ${c||''}"><img src="${esc(g.im)}" alt=""></span>`:`<span class="hqgi">${svg('group')}</span>`;
 const hqMedal=i=>i<3?`<span class="hqrk hqmd m${i+1}">${svg('medal')}</span>`:`<span class="hqrk">${i+1}</span>`;
 const hqPerBar=()=>`<div class="hqch">${HQ_PER.map(([k,t])=>`<button type="button" class="${hqV.per==k?'on':''}" onclick="hqV.per='${k}';draw()">${t}</button>`).join('')}</div>`;
 const hqHead=(t,back,act)=>`<div class="row sp" style="padding:4px 14px;flex-wrap:nowrap"><b style="font-size:17px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t}</b><span class="row hqhd" style="gap:8px;flex-wrap:nowrap;flex:none">${act||''}<button type="button" class="g" style="padding:4px 12px" onclick="${back}">رجوع</button></span></div>`;
-function hqPage(){hqFetch();
+function hqPage(){
  if(hqV.v=='s'){const g=hqGrp(hqV.g),s=hqStu(g,hqV.s);if(g&&s)return hqStudent(g,s);hqV.v='g'}
  if(hqV.v=='g'){const g=hqGrp(hqV.g);if(g)return hqGroup(g);hqV.v='grp'}
  return hqHome()}
 function hqBack(){if(tab!='hq')return false;if(hqV.v=='s'){hqV.v='g';draw();return true}if(hqV.v=='g'){hqV.v='grp';draw();return true}if(hqV.cmp&&hqV.cg){hqV.cg=0;draw();return true}if(hqV.cmp){hqV.cmp=0;draw();return true}return false}
 function hqHome(){const D=hqD(),tabs=`<div class="hqch" style="margin:6px 14px"><button type="button" class="${hqV.cmp?'':'on'}" onclick="hqV.cmp=0;draw()">المجموعات</button><button type="button" class="${hqV.cmp?'on':''}" onclick="hqV.cmp=1;hqV.cg=0;draw()">مقارنات</button></div>`;
- return hqHead('متابعة الطلاب',"go('home')",hqV.cmp?'':(D.g.length?hqXIc(0,0):'')+'<button type="button" style="padding:4px 12px" onclick="hqGNew()">+ مجموعة</button>')+tabs+(hqV.cmp?hqCmp():hqAbCard()+hqList(D))}
+ return hqHead('متابعة الطلاب',"go('home')",hqV.cmp?'':(D.g.length?hqXIc(0,0):'')+'<button type="button" style="padding:4px 12px" onclick="hqGNew()">+ مجموعة</button>')+tabs+(hqV.cmp?hqCmp():hqList(D))}
 function hqList(D){if(!D.g.length)return `<div class="c" style="text-align:center"><div class="m" style="margin:6px 0 12px">لا توجد مجموعات بعد. أنشئ مجموعة (مثل «النسور» أو «الصقور») ثم أضف طلابها.</div><button type="button" onclick="hqGNew()">+ إنشاء أول مجموعة</button></div>`;
- return D.g.map(g=>{const t=hqGSum(g,'all');return `<div class="c hqg" onclick="hqV.v='g';hqV.g=${g.id};draw()"><div class="row sp" style="flex-wrap:nowrap"><span class="row" style="gap:10px;flex-wrap:nowrap">${hqGAv(g)}<span><b>${esc(g.n)}</b><div class="m">${t.k} طالب • ${hqN(t.ay,t.ap)} آية</div></span></span><span class="ch">${svg('chev')}</span></div></div>`}).join('')}
+ return D.g.map(g=>{const t=hqGSum(g,'all');return `<div class="c hqg" onclick="hqV.v='g';hqV.g=${g.id};draw()"><div class="row sp" style="flex-wrap:nowrap"><span class="row" style="gap:10px;flex-wrap:nowrap;min-width:0">${hqGAv(g)}<span style="min-width:0"><b>${esc(g.n)}</b><div class="m">${hqSJ(t.k)} • ${hqN(t.pg,t.ap)} صفحة</div>${hqDayChip(g)}</span></span><span class="ch">${svg('chev')}</span></div></div>`}).join('')}
 /* ----- مجموعة ----- */
-function hqGroup(g){const t=hqGSum(g,hqV.per),L=(g.st||[]);
- const rows=L.length?L.map(s=>{const x=hqSum(s,hqV.per);return `<div class="c hqs" onclick="hqV.v='s';hqV.s=${s.id};draw()"><div class="row sp" style="flex-wrap:nowrap">${hqAv(s)}<span style="flex:1;min-width:0"><b>${esc(s.n)}</b><div class="m">${x.n?`${hqN(x.ay,x.ap)} آية • ${x.n} جلسة`:'لا إنجاز في هذه الفترة'}</div></span><span class="ch">${svg('chev')}</span></div></div>`}).join(''):`<div class="c m" style="text-align:center">لا طلاب في هذه المجموعة. اضغط «+ طالب».</div>`;
- return hqHead(esc(g.n),"hqV.v='grp';draw()",`<button type="button" class="g" style="padding:4px 12px" onclick="hqGEdit(${g.id})">تعديل</button><button type="button" style="padding:4px 12px" onclick="hqSNew(${g.id})">+ طالب</button>`)+`<div class="c row" style="gap:12px;flex-wrap:nowrap">${hqGAv(g,'big')}<span><b style="font-size:17px">${esc(g.n)}</b><div class="m">${t.k} طالب</div></span>${L.length?hqIc2(g.id,0):''}</div>`+hqPerBar()
- +`<div class="c hqst"><div><b>${hqN(t.ay,t.ap)}</b><span>آية</span></div><div class="hqlk" onclick="hqLists('s',${g.id},0)"><b>${hqN(t.sr)}</b><span>سورة كاملة</span></div><div class="hqlk" onclick="hqLists('p',${g.id},0)"><b>${hqN(t.pg)}</b><span>صفحة</span></div><div><b>${t.act}/${t.k}</b><span>طلاب أنجزوا</span></div></div>`+rows}
+function hqGroup(g){const t=hqGSum(g,hqV.per),L=(g.st||[]),dy=hqDayState(g),td=ymd(new Date());
+ const rows=L.length?L.map(s=>{const x=hqSum(s,hqV.per);return `<div class="c hqs" onclick="hqV.v='s';hqV.s=${s.id};draw()"><div class="row sp" style="flex-wrap:nowrap">${hqAv(s)}<span style="flex:1;min-width:0"><div class="hqnm"><b>${esc(s.n)}</b>${hqBadge(s,dy,td)}</div><div class="m">${x.n?`${hqN(x.pg,x.ap)} صفحة • ${hqJ(x.n)}`:'لا إنجاز في هذه الفترة'}</div></span><span class="ch">${svg('chev')}</span></div></div>`}).join(''):`<div class="c m" style="text-align:center">لا طلاب في هذه المجموعة. اضغط «+ طالب».</div>`;
+ return hqHead(esc(g.n),"hqV.v='grp';draw()",`<button type="button" class="g" style="padding:4px 12px" onclick="hqGEdit(${g.id})">تعديل</button><button type="button" style="padding:4px 12px" onclick="hqSNew(${g.id})">+ طالب</button>`)+`<div class="c row" style="gap:12px;flex-wrap:nowrap">${hqGAv(g,'big')}<span><b style="font-size:17px">${esc(g.n)}</b><div class="m">${hqSJ(t.k)}</div></span>${L.length?hqIc2(g.id,0):''}</div>`+hqDayCard(g,dy)+hqPerBar()
+ +`<div class="c hqst"><div class="hqlk" onclick="hqLists('p',${g.id},0)"><b>${hqN(t.pg,t.ap)}</b><span>صفحة</span></div><div class="hqlk" onclick="hqLists('j',${g.id},0)"><b>${hqN(t.jz)}</b><span>جزء</span></div><div class="hqlk" onclick="hqLists('s',${g.id},0)"><b>${hqN(t.sr)}</b><span>سورة كاملة</span></div><div><b>${t.act}/${t.k}</b><span>طلاب أنجزوا</span></div></div>`+rows}
 /* ----- طالب ----- */
-function hqStudent(g,s){const x=hqSum(s,hqV.per),L=(s.log||[]).filter(e=>hqIn(e,hqV.per)).slice().sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:b.id-a.id);
- const rows=L.length?L.map(e=>{const v=hqEv(e);return `<div class="c hqe"><div class="row sp" style="flex-wrap:nowrap;align-items:flex-start"><span style="flex:1;min-width:0"><b>${hqDesc(e)}</b><div class="m">${e.d}${e.n?' • '+esc(e.n):''}</div></span><span class="hqbd">${hqN(v.ay,v.ap)}<small>آية</small></span></div><div class="row" style="gap:8px;margin-top:8px"><button type="button" class="g" style="padding:4px 12px" onclick="hqEntOpen(${g.id},${s.id},${e.id})">تعديل</button><button type="button" class="g" style="padding:4px 12px;color:var(--bad)" onclick="hqEntDel(${g.id},${s.id},${e.id})">حذف</button></div></div>`}).join(''):`<div class="c m" style="text-align:center">لا إنجازات مسجّلة في هذه الفترة.</div>`;
+function hqStudent(g,s){const x=hqSum(s,hqV.per),L=(s.log||[]).filter(e=>hqIn(e,hqV.per)).slice().sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:b.id-a.id),dy=hqDayState(g),td=ymd(new Date());
+ const rows=L.length?L.map(e=>{const v=hqEv(e);return `<div class="c hqe"><div class="row sp" style="flex-wrap:nowrap;align-items:flex-start"><span style="flex:1;min-width:0"><b>${hqDesc(e)}</b><div class="m">${e.d}${e.n?' • '+esc(e.n):''}</div></span><span class="hqbd">${hqN(v.pg,v.ap)}<small>صفحة</small></span></div><div class="row" style="gap:8px;margin-top:8px"><button type="button" class="g" style="padding:4px 12px" onclick="hqEntOpen(${g.id},${s.id},${e.id})">تعديل</button><button type="button" class="g" style="padding:4px 12px;color:var(--bad)" onclick="hqEntDel(${g.id},${s.id},${e.id})">حذف</button></div></div>`}).join(''):`<div class="c m" style="text-align:center">لا إنجازات مسجّلة في هذه الفترة.</div>`;
  return hqHead(esc(s.n),"hqV.v='g';draw()",`<button type="button" class="g" style="padding:4px 12px" onclick="hqSEdit(${g.id},${s.id})">تعديل</button><button type="button" style="padding:4px 12px" onclick="hqEntOpen(${g.id},${s.id},0)">+ إنجاز</button>`)
- +`<div class="c row" style="gap:12px;flex-wrap:nowrap">${hqAv(s,'big')}<span><b style="font-size:17px">${esc(s.n)}</b><div class="m">${esc(g.n)}${x.last?' • آخر إنجاز '+hqLtr(x.last):''}</div></span>${hqIc2(g.id,s.id)}</div>`+hqPerBar()
- +`<div class="c hqst"><div><b>${hqN(x.ay,x.ap)}</b><span>آية</span></div><div class="hqlk" onclick="hqLists('s',${g.id},${s.id})"><b>${hqN(x.sr)}</b><span>سورة كاملة</span></div><div class="hqlk" onclick="hqLists('p',${g.id},${s.id})"><b>${hqN(x.pg)}</b><span>صفحة</span></div><div><b>${x.n}</b><span>جلسة</span></div></div>`
- +(x.n?`<div class="m" style="margin:0 18px 4px">${x.nd} يوم • المتوسط ${hqN(Math.round(x.ay/x.n*10)/10)} آية للجلسة</div>`:'')+rows}
+ +`<div class="c row" style="gap:12px;flex-wrap:nowrap">${hqAv(s,'big')}<span style="min-width:0"><div class="hqnm"><b style="font-size:17px">${esc(s.n)}</b>${hqBadge(s,dy,td)}</div><div class="m">${esc(g.n)}${x.last?' • آخر إنجاز '+hqLtr(x.last):''}</div></span>${hqIc2(g.id,s.id)}</div>`+hqPerBar()
+ +`<div class="c hqst"><div class="hqlk" onclick="hqLists('p',${g.id},${s.id})"><b>${hqN(x.pg,x.ap)}</b><span>صفحة</span></div><div class="hqlk" onclick="hqLists('j',${g.id},${s.id})"><b>${hqN(x.jz)}</b><span>جزء</span></div><div class="hqlk" onclick="hqLists('s',${g.id},${s.id})"><b>${hqN(x.sr)}</b><span>سورة كاملة</span></div><div><b>${x.n}</b><span>جلسة</span></div></div>`
+ +(x.n?`<div class="m" style="margin:0 18px 4px">${x.nd} يوم • المتوسط ${hqN(Math.round(x.pg/x.n*10)/10)} صفحة للجلسة</div>`:'')+rows}
 /* ----- مقارنات ----- */
 function hqCmp(){const D=hqD();if(!D.g.length)return `<div class="c m" style="text-align:center">أنشئ مجموعات وسجّل إنجازات لتظهر المقارنات.</div>`;
- const G=D.g.map(g=>({g,t:hqGSum(g,hqV.per)})).sort((a,b)=>b.t.ay-a.t.ay||b.t.avg-a.t.avg),mx=Math.max(1,...G.map(x=>x.t.ay));
+ const G=D.g.map(g=>({g,t:hqGSum(g,hqV.per)})).sort((a,b)=>b.t.pg-a.t.pg||b.t.avg-a.t.avg),mx=Math.max(1,...G.map(x=>x.t.pg));
  const og=hqV.cg&&hqGrp(hqV.cg);
- if(og){const S2=(og.st||[]).map(s=>({s,t:hqSum(s,hqV.per)})).sort((a,b)=>b.t.ay-a.t.ay||b.t.n-a.t.n),m2=Math.max(1,...S2.map(x=>x.t.ay));
-  return hqPerBar()+`<div class="c"><div class="row sp"><b>ترتيب طلاب «${esc(og.n)}»</b><button type="button" class="g" style="padding:4px 12px" onclick="hqV.cg=0;draw()">كل المجموعات</button></div></div>`+(S2.length?S2.map((x,i)=>`<div class="c hqr" onclick="hqV.v='s';hqV.g=${og.id};hqV.s=${x.s.id};draw()"><div class="row" style="flex-wrap:nowrap;gap:10px">${hqMedal(i)}${hqAv(x.s)}<span style="flex:1;min-width:0"><b>${esc(x.s.n)}</b><div class="hqbar"><i style="width:${Math.round(x.t.ay/m2*100)}%"></i></div></span><span class="hqbd">${hqN(x.t.ay,x.t.ap)}<small>آية</small></span></div></div>`).join(''):`<div class="c m" style="text-align:center">لا طلاب في هذه المجموعة.</div>`)}
- const ALL=[];D.g.forEach(g=>(g.st||[]).forEach(s=>ALL.push({g,s,t:hqSum(s,hqV.per)})));ALL.sort((a,b)=>b.t.ay-a.t.ay||b.t.n-a.t.n);const top=ALL.filter(x=>x.t.ay>0).slice(0,15);
- return hqPerBar()+`<div class="c"><b>ترتيب المجموعات</b><div class="m">حسب مجموع الآيات • اضغط مجموعة لترتيب طلابها</div></div>`
- +G.map((x,i)=>`<div class="c hqr" onclick="hqV.cg=${x.g.id};draw()"><div class="row" style="flex-wrap:nowrap;gap:10px">${hqMedal(i)}<span style="flex:1;min-width:0"><b>${esc(x.g.n)}</b><div class="hqbar"><i style="width:${Math.round(x.t.ay/mx*100)}%"></i></div><div class="m">${x.t.k} طالب • متوسط ${hqN(x.t.avg)} آية للطالب</div></span><span class="hqbd">${hqN(x.t.ay,x.t.ap)}<small>آية</small></span></div></div>`).join('')
+ if(og){const S2=(og.st||[]).map(s=>({s,t:hqSum(s,hqV.per)})).sort((a,b)=>b.t.pg-a.t.pg||b.t.n-a.t.n),m2=Math.max(1,...S2.map(x=>x.t.pg));
+  return hqPerBar()+`<div class="c"><div class="row sp"><b>ترتيب طلاب «${esc(og.n)}»</b><button type="button" class="g" style="padding:4px 12px" onclick="hqV.cg=0;draw()">كل المجموعات</button></div></div>`+(S2.length?S2.map((x,i)=>`<div class="c hqr" onclick="hqV.v='s';hqV.g=${og.id};hqV.s=${x.s.id};draw()"><div class="row" style="flex-wrap:nowrap;gap:10px">${hqMedal(i)}${hqAv(x.s)}<span style="flex:1;min-width:0"><b>${esc(x.s.n)}</b><div class="hqbar"><i style="width:${Math.round(x.t.pg/m2*100)}%"></i></div></span><span class="hqbd">${hqN(x.t.pg,x.t.ap)}<small>صفحة</small></span></div></div>`).join(''):`<div class="c m" style="text-align:center">لا طلاب في هذه المجموعة.</div>`)}
+ const ALL=[];D.g.forEach(g=>(g.st||[]).forEach(s=>ALL.push({g,s,t:hqSum(s,hqV.per)})));ALL.sort((a,b)=>b.t.pg-a.t.pg||b.t.n-a.t.n);const top=ALL.filter(x=>x.t.pg>0).slice(0,15);
+ return hqPerBar()+`<div class="c"><b>ترتيب المجموعات</b><div class="m">حسب مجموع الصفحات • اضغط مجموعة لترتيب طلابها</div></div>`
+ +G.map((x,i)=>`<div class="c hqr" onclick="hqV.cg=${x.g.id};draw()"><div class="row" style="flex-wrap:nowrap;gap:10px">${hqMedal(i)}<span style="flex:1;min-width:0"><b>${esc(x.g.n)}</b><div class="hqbar"><i style="width:${Math.round(x.t.pg/mx*100)}%"></i></div><div class="m">${hqSJ(x.t.k)} • متوسط ${hqN(x.t.avg)} صفحة للطالب</div></span><span class="hqbd">${hqN(x.t.pg,x.t.ap)}<small>صفحة</small></span></div></div>`).join('')
  +`<div class="c"><b>أعلى الطلاب إنجازاً</b><div class="m">من كل المجموعات</div></div>`
- +(top.length?top.map((x,i)=>`<div class="c hqr" onclick="hqV.v='s';hqV.g=${x.g.id};hqV.s=${x.s.id};draw()"><div class="row" style="flex-wrap:nowrap;gap:10px">${hqMedal(i)}${hqAv(x.s)}<span style="flex:1;min-width:0"><b>${esc(x.s.n)}</b><div class="m">${esc(x.g.n)}</div></span><span class="hqbd">${hqN(x.t.ay,x.t.ap)}<small>آية</small></span></div></div>`).join(''):`<div class="c m" style="text-align:center">لا إنجازات في هذه الفترة.</div>`)}
+ +(top.length?top.map((x,i)=>`<div class="c hqr" onclick="hqV.v='s';hqV.g=${x.g.id};hqV.s=${x.s.id};draw()"><div class="row" style="flex-wrap:nowrap;gap:10px">${hqMedal(i)}${hqAv(x.s)}<span style="flex:1;min-width:0"><b>${esc(x.s.n)}</b><div class="m">${esc(x.g.n)}</div></span><span class="hqbd">${hqN(x.t.pg,x.t.ap)}<small>صفحة</small></span></div></div>`).join(''):`<div class="c m" style="text-align:center">لا إنجازات في هذه الفترة.</div>`)}
 /* ----- مجموعات: إضافة وتعديل ----- */
-function hqGNew(){hqFm={grp:1,id:0,n:'',im:''};hqGSheet()}
-function hqGEdit(id){const g=hqGrp(id);if(!g)return;hqFm={grp:1,id,n:g.n,im:g.im||''};hqGSheet()}
+function hqGNew(){hqFm={grp:1,id:0,n:'',im:'',days:[]};hqGSheet()}
+function hqGEdit(id){const g=hqGrp(id);if(!g)return;hqFm={grp:1,id,n:g.n,im:g.im||'',days:hqDaysClean(g.days)};hqGSheet()}
 function hqShBack(){if(hqFm&&hqFm.grp)hqGSheet();else hqSSheet()}
-function hqGSheet(){const F=hqFm;$('#sh').innerHTML=shW(`<b>${F.id?'تعديل المجموعة':'مجموعة جديدة'}</b><div class="row" style="gap:12px;flex-wrap:nowrap;margin:8px 0">${F.im?hqAv({n:F.n,im:F.im},'big'):`<span class="hqgi" style="width:72px;height:72px;border-radius:50%">${svg('group')}</span>`}<span class="row" style="gap:8px"><button type="button" class="g" style="padding:6px 12px" onclick="$('#hqf').click()">${F.im?'تغيير الصورة':'إضافة صورة'}</button>${F.im?`<button type="button" class="g" style="padding:6px 12px" onclick="hqCropOpen(hqFm.im)">قص/تعديل</button><button type="button" class="g" style="padding:6px 12px;color:var(--bad)" onclick="hqFm.im='';hqGSheet()">إزالة</button>`:''}</span></div><input id="hqf" type="file" accept="image/*" style="display:none" onchange="hqPick(this)"><input id="hqgn" value="${esc(F.n)}" placeholder="اسم المجموعة (مثل: النسور)" maxlength="40" oninput="hqFm.n=this.value"><button type="button" onclick="hqGSave()">حفظ</button>${F.id?`<button type="button" class="r" onclick="hqGDel(${F.id})">حذف المجموعة</button>`:''}<button type="button" class="g" onclick="hqFm=null;$('#sh').innerHTML=''">إلغاء</button>`)}
-function hqGSave(){const F=hqFm;if(!F)return;const n=(F.n||'').trim();if(!n){toast('اكتب اسم المجموعة');return}const D=hqD();if(F.id){const g=hqGrp(F.id);if(g){g.n=n;g.im=F.im||''}}else D.g.push({id:S.id++,n,im:F.im||'',st:[]});hqFm=null;save();$('#sh').innerHTML='';draw()}
+function hqGSheet(){const F=hqFm;$('#sh').innerHTML=shW(`<b>${F.id?'تعديل المجموعة':'مجموعة جديدة'}</b><div class="row" style="gap:12px;flex-wrap:nowrap;margin:8px 0">${F.im?hqAv({n:F.n,im:F.im},'big'):`<span class="hqgi" style="width:72px;height:72px;border-radius:50%">${svg('group')}</span>`}<span class="row" style="gap:8px"><button type="button" class="g" style="padding:6px 12px" onclick="$('#hqf').click()">${F.im?'تغيير الصورة':'إضافة صورة'}</button>${F.im?`<button type="button" class="g" style="padding:6px 12px" onclick="hqCropOpen(hqFm.im)">قص/تعديل</button><button type="button" class="g" style="padding:6px 12px;color:var(--bad)" onclick="hqFm.im='';hqGSheet()">إزالة</button>`:''}</span></div><input id="hqf" type="file" accept="image/*" style="display:none" onchange="hqPick(this)"><input id="hqgn" value="${esc(F.n)}" placeholder="اسم المجموعة (مثل: النسور)" maxlength="40" oninput="hqFm.n=this.value"><div class="m" style="margin-top:10px">أيام الدوام (اختياري)</div><div class="m" style="font-size:12px">في هذه الأيام يظهر بجانب كل طالب لم يسمّع «لم يسمّع».</div><div class="hqdg">${HQ_DO.map(d=>`<button type="button" class="${(F.days||[]).includes(d)?'on':'g'}" data-d="${d}" onclick="hqDayT(${d})">${HQ_DN[d]}</button>`).join('')}</div><div class="row" style="gap:8px;margin-bottom:6px"><button type="button" class="g hqrb" onclick="hqDaySet([0,1,2,3,4])">الأحد - الخميس</button><button type="button" class="g hqrb" onclick="hqDaySet([])">مسح الأيام</button></div><button type="button" onclick="hqGSave()">حفظ</button>${F.id?`<button type="button" class="r" onclick="hqGDel(${F.id})">حذف المجموعة</button>`:''}<button type="button" class="g" onclick="hqFm=null;$('#sh').innerHTML=''">إلغاء</button>`)}
+function hqGSave(){const F=hqFm;if(!F)return;const n=(F.n||'').trim();if(!n){toast('اكتب اسم المجموعة');return}const D=hqD();const dys=hqDaysClean(F.days);if(F.id){const g=hqGrp(F.id);if(g){g.n=n;g.im=F.im||'';g.days=dys}}else D.g.push({id:S.id++,n,im:F.im||'',st:[],days:dys});hqFm=null;save();$('#sh').innerHTML='';draw()}
+function hqDayT(d){const F=hqFm;if(!F)return;const a=hqDaysClean(F.days),i=a.indexOf(d);if(i<0)a.push(d);else a.splice(i,1);F.days=hqDaysClean(a);hqDayUi()}
+function hqDaySet(a){const F=hqFm;if(!F)return;F.days=hqDaysClean(a);hqDayUi()}
+function hqDayUi(){const a=hqDaysClean(hqFm&&hqFm.days);document.querySelectorAll('.hqdg button').forEach(b=>{b.className=a.includes(+b.dataset.d)?'on':'g'})}
 function hqGDel(id){const g=hqGrp(id);if(!g)return;ask(`حذف مجموعة «${g.n}» مع كل طلابها وإنجازاتهم؟`,()=>{const D=hqD();D.g=D.g.filter(x=>x.id!=id);hqV.v='grp';save();$('#sh').innerHTML='';draw()},'نعم، احذف')}
 /* ----- طلاب: إضافة وتعديل مع صورة ----- */
 function hqSNew(gid){hqFm={gid,id:0,n:'',im:'',f:0,ph:''};hqSSheet()}
@@ -3557,20 +3572,24 @@ function hqZoom(m){const C=hqCr;if(!C)return;const z=C.mn*m,c=C.V/2,r=z/C.z;C.x=
 function hqCropOk(){const C=hqCr;if(!C||!hqFm)return;const o=document.createElement('canvas'),Z=256;o.width=o.height=Z;const k=Z/C.V;o.getContext('2d').drawImage(C.im,C.x*k,C.y*k,C.im.width*C.z*k,C.im.height*C.z*k);hqFm.im=o.toDataURL('image/jpeg',.82);hqCr=null;hqShBack()}
 /* ----- تسجيل الإنجاز ----- */
 function hqEntOpen(gid,sid,id){const s=hqStu(hqGrp(gid),sid);if(!s)return;const e=id?(s.log||[]).find(x=>x.id==id):null;
- hqEnt=e?{gid,sid,id,k:e.k,d:e.d,c:e.c||1,a:e.a||1,b:e.b||1,e:e.e||e.c||1,n:e.n||''}:{gid,sid,id:0,k:'p',d:ymd(new Date()),c:1,a:1,b:1,e:1,n:''};hqEntSheet()}
+ if(e&&e.k=='a'){const c=Math.max(1,Math.min(114,+e.c||1)),a=hqAyPg(c,+e.a||1),b=Math.max(a,hqAyPg(c,+e.b||1));hqEnt={gid,sid,id,k:'p',d:e.d,c,a,b,e:c,js:[],n:e.n||'',cv:1}}
+ else hqEnt=e?{gid,sid,id,k:e.k,d:e.d,c:e.c||1,a:e.a||1,b:e.b||1,e:e.e||e.c||1,js:hqJl(e),n:e.n||''}:{gid,sid,id:0,k:'p',d:ymd(new Date()),c:1,a:1,b:1,e:1,js:[],n:''};hqEntSheet()}
 function hqEntSheet(){const E=hqEnt,so=(v)=>SUR.map((n,i)=>`<option value="${i+1}" ${v==i+1?'selected':''}>${i+1}. ${esc(hqSn(i+1))}</option>`).join(''),num=(f,mn,mx,l)=>`<div style="flex:1;min-width:110px"><div class="m">${l}</div><input type="number" inputmode="numeric" min="${mn}" max="${mx}" value="${E[f]}" oninput="hqEf('${f}',this.value)"></div>`;
  let body='';
  if(E.k=='p')body=`<div class="m">السورة</div><select onchange="hqEs(+this.value)">${so(E.c)}</select><div class="row" style="gap:8px;flex-wrap:nowrap">${num('a',1,604,'من صفحة')}${num('b',1,604,'إلى صفحة')}</div>`;
  else if(E.k=='s')body=`<div class="row" style="gap:8px;flex-wrap:nowrap"><div style="flex:1;min-width:0"><div class="m">من سورة</div><select onchange="hqEf('c',this.value);hqPrev()">${so(E.c)}</select></div><div style="flex:1;min-width:0"><div class="m">إلى سورة</div><select onchange="hqEf('e',this.value);hqPrev()">${so(E.e)}</select></div></div>`;
- else body=`<div class="m">السورة</div><select onchange="hqEf('c',this.value);hqEntSheet()">${so(E.c)}</select><div class="row" style="gap:8px;flex-wrap:nowrap">${num('a',1,HQ_AYC[E.c-1],'من آية')}${num('b',1,HQ_AYC[E.c-1],'إلى آية')}</div><div class="m">عدد آيات السورة: ${HQ_AYC[E.c-1]}</div>`;
+ else body=`<div class="m">اختر الجزء أو الأجزاء</div><div class="hqjg">${[...Array(30)].map((_,i)=>`<button type="button" class="${hqJl(E).includes(i+1)?'':'g'}" onclick="hqJt(${i+1})">${i+1}</button>`).join('')}</div><div class="row" style="gap:8px"><button type="button" class="g hqrb" id="hqja" onclick="hqJall()">${hqJl(E).length==30?'إلغاء تحديد الكل':'تحديد كل الأجزاء'}</button></div>`;
  const seg=([k,t])=>`<button type="button" class="${E.k==k?'on':'g'}" onclick="hqEk('${k}')">${t}</button>`;
- $('#sh').innerHTML=shW(`<b>${E.id?'تعديل الإنجاز':'إنجاز جديد'}</b><div class="hqch" style="margin:8px 0">${[['p','صفحات'],['s','سور'],['a','آيات']].map(seg).join('')}</div><div class="m">التاريخ</div><input type="date" value="${esc(E.d)}" onchange="hqEnt.d=this.value||ymd(new Date())">${body}<div id="hqpv" class="c hqpv"></div><input placeholder="ملاحظة (اختياري)" maxlength="120" value="${esc(E.n)}" oninput="hqEnt.n=this.value"><button type="button" onclick="hqEntSave()">حفظ</button><button type="button" class="g" onclick="$('#sh').innerHTML=''">إلغاء</button>`);hqPrev()}
-function hqEk(k){const E=hqEnt;E.k=k;if(k=='p'){E.a=EXS[E.c-1]||1;E.b=Math.max(E.a,+E.b||E.a)}if(k=='a'){E.a=1;E.b=Math.min(HQ_AYC[E.c-1],+E.b||1)}if(k=='s'){E.e=Math.max(E.c,E.e)}hqEntSheet()}
+ $('#sh').innerHTML=shW(`<b>${E.id?'تعديل الإنجاز':'إنجاز جديد'}</b><div class="hqch" style="margin:8px 0">${[['p','صفحات'],['s','سور'],['j','أجزاء']].map(seg).join('')}</div>${E.cv?`<div class="m" style="margin-bottom:6px">هذا إنجاز قديم بالآيات، حُوّل إلى صفحات تقريبية — راجع الأرقام قبل الحفظ.</div>`:''}<div class="m">التاريخ</div><input type="date" value="${esc(E.d)}" onchange="hqEnt.d=this.value||ymd(new Date())">${body}<div id="hqpv" class="c hqpv"></div><input placeholder="ملاحظة (اختياري)" maxlength="120" value="${esc(E.n)}" oninput="hqEnt.n=this.value"><button type="button" onclick="hqEntSave()">حفظ</button><button type="button" class="g" onclick="$('#sh').innerHTML=''">إلغاء</button>`);hqPrev()}
+function hqEk(k){const E=hqEnt;E.k=k;if(k=='p'){E.a=EXS[E.c-1]||1;E.b=Math.max(E.a,+E.b||E.a)}if(k=='s'){E.e=Math.max(E.c,E.e)}if(k=='j')E.js=hqJl(E);hqEntSheet()}
 function hqEs(c){hqEnt.c=c;if(hqEnt.k=='p'){hqEnt.a=EXS[c-1]||1;hqEnt.b=Math.max(hqEnt.a,Math.min(604,(EXS[c]||605)-1))}hqEntSheet()}
 function hqEf(f,v){hqEnt[f]=Math.floor(+v)||0;hqPrev()}
-function hqEntOkv(E){if(E.k=='p')return E.a>=1&&E.b<=604&&E.a<=E.b;if(E.k=='s')return E.c>=1&&E.e<=114&&E.c<=E.e;return E.a>=1&&E.b<=HQ_AYC[E.c-1]&&E.a<=E.b}
-function hqPrev(){const E=hqEnt,p=$('#hqpv');if(!p)return;if(!hqEntOkv(E)){p.innerHTML=`<span style="color:var(--bad)">تحقق من الأرقام (من ≤ إلى، وضمن حدود المصحف)</span>`;return}const v=hqEv(E);p.innerHTML=`<b>${hqDesc(E)}</b><div class="m">${hqN(v.ay,v.ap)} آية${v.pg?' • '+v.pg+' صفحة':''}${v.sr?' • '+v.sr+' سورة كاملة':''}${v.ap?' (تقريبي حتى يُحمَّل جدول الصفحات)':''}</div>`}
-function hqEntSave(){const E=hqEnt;if(!hqEntOkv(E)){toast('تحقق من الأرقام');return}const s=hqStu(hqGrp(E.gid),E.sid);if(!s)return;const o={id:E.id||S.id++,d:E.d,k:E.k,c:E.c,a:E.k=='s'?0:E.a,b:E.k=='s'?0:E.b,e:E.k=='s'?E.e:0,n:(E.n||'').trim()};s.log=s.log||[];if(E.id){const i=s.log.findIndex(x=>x.id==E.id);if(i>=0)s.log[i]=o;else s.log.push(o)}else s.log.push(o);hqEnt=null;save();$('#sh').innerHTML='';toast('تم حفظ الإنجاز');draw()}
+function hqEntOkv(E){if(E.k=='p')return E.a>=1&&E.b<=604&&E.a<=E.b;if(E.k=='s')return E.c>=1&&E.e<=114&&E.c<=E.e;return hqJl(E).length>0}
+function hqJt(j){const E=hqEnt;if(!E)return;const a=hqJl(E),i=a.indexOf(j);if(i<0)a.push(j);else a.splice(i,1);E.js=a.sort((x,y)=>x-y);hqJUi()}
+function hqJall(){const E=hqEnt;if(!E)return;E.js=hqJl(E).length==30?[]:[...Array(30)].map((_,i)=>i+1);hqJUi()}
+function hqJUi(){const E=hqEnt,a=hqJl(E);document.querySelectorAll('.hqjg button').forEach((b,i)=>{b.className=a.includes(i+1)?'':'g'});const t=$('#hqja');if(t)t.textContent=a.length==30?'إلغاء تحديد الكل':'تحديد كل الأجزاء';hqPrev()}
+function hqPrev(){const E=hqEnt,p=$('#hqpv');if(!p)return;if(!hqEntOkv(E)){p.innerHTML=`<span style="color:var(--bad)">${E.k=='j'?'اختر جزءاً واحداً على الأقل':'تحقق من الأرقام (من ≤ إلى، وضمن حدود المصحف)'}</span>`;return}const v=hqEv(E);p.innerHTML=`<b>${hqDesc(E)}</b><div class="m">${hqN(v.pg,v.ap)} صفحة${v.jz?' • '+v.jz+(v.jz==1?' جزء':' أجزاء'):''}${v.sr?' • '+v.sr+' سورة كاملة':''}</div>${v.ap?`<div class="m">عدد الصفحات تقريبي لأن بعض السور تشترك في الصفحة نفسها.</div>`:''}`}
+function hqEntSave(){const E=hqEnt;if(!hqEntOkv(E)){toast('تحقق من الأرقام');return}const s=hqStu(hqGrp(E.gid),E.sid);if(!s)return;const o=E.k=='j'?{id:E.id||S.id++,d:E.d,k:'j',js:hqJl(E),n:(E.n||'').trim()}:{id:E.id||S.id++,d:E.d,k:E.k,c:E.c,a:E.k=='s'?0:E.a,b:E.k=='s'?0:E.b,e:E.k=='s'?E.e:0,n:(E.n||'').trim()};s.log=s.log||[];if(E.id){const i=s.log.findIndex(x=>x.id==E.id);if(i>=0)s.log[i]=o;else s.log.push(o)}else s.log.push(o);hqEnt=null;save();$('#sh').innerHTML='';toast('تم حفظ الإنجاز');draw()}
 function hqEntDel(gid,sid,id){const s=hqStu(hqGrp(gid),sid);if(!s)return;ask('حذف هذا الإنجاز؟',()=>{s.log=(s.log||[]).filter(x=>x.id!=id);save();$('#sh').innerHTML='';draw()},'نعم، احذف')}
 
 /* ----- تفاصيل السور الكاملة / الصفحات المنجزة ----- */
@@ -3578,27 +3597,28 @@ function hqLists(kind,gid,sid){const g=hqGrp(gid);if(!g)return;const sts=sid?[hq
  const secs=sts.map(s=>{const L=(s.log||[]).filter(e=>hqIn(e,hqV.per));
   if(kind=='s'){const m={};L.forEach(e=>{if(e.k=='s'){for(let c=e.c;c<=e.e;c++)m[c]=(m[c]||0)+1}else if(e.k=='a'&&e.a==1&&e.b==HQ_AYC[e.c-1])m[e.c]=(m[e.c]||0)+1});
    const ks=Object.keys(m).map(Number).sort((a,b)=>a-b);return{n:s.n,c:ks.length,h:ks.map(c=>`<span class="hqtg">${esc(hqSn(c))}${m[c]>1?' ×'+m[c]:''}</span>`).join('')}}
-  const st=new Set();L.forEach(e=>{if(e.k=='p'){const a=Math.max(1,+e.a||1),b=Math.min(604,+e.b||a);for(let p=a;p<=b;p++)st.add(p)}});
+  if(kind=='j'){const m={};L.forEach(e=>{if(e.k=='j')hqJl(e).forEach(j=>m[j]=(m[j]||0)+1)});const ks=Object.keys(m).map(Number).sort((a,b)=>a-b);return{n:s.n,c:ks.length,h:ks.map(j=>`<span class="hqtg">الجزء ${j}${m[j]>1?' ×'+m[j]:''}</span>`).join('')}}
+  const st=new Set();L.forEach(e=>{if(e.k=='p'){const a=Math.max(1,+e.a||1),b=Math.min(604,+e.b||a);for(let p=a;p<=b;p++)st.add(p)}else if(e.k=='j')hqJl(e).forEach(j=>{for(let p=HQ_JS(j);p<=HQ_JE(j);p++)st.add(p)})});
   const ps=[...st].sort((a,b)=>a-b),r=[];ps.forEach(p=>{const l=r[r.length-1];if(l&&l[1]==p-1)l[1]=p;else r.push([p,p])});
   return{n:s.n,c:ps.length,h:r.map(x=>`<span class="hqtg">${x[0]==x[1]?'ص '+x[0]:'ص '+x[0]+' - '+x[1]}</span>`).join('')}});
- const nm=kind=='s'?'السور الكاملة':'الصفحات المنجزة',one=!!sid,any=secs.some(x=>x.c);
+ const nm=kind=='s'?'السور الكاملة':kind=='j'?'الأجزاء المنجزة':'الصفحات المنجزة',one=!!sid,any=secs.some(x=>x.c);
  const body=any?secs.filter(x=>x.c).map(x=>`<div class="hqsec">${one?'':`<b>${esc(x.n)}</b> <span class="m">(${x.c})</span><div></div>`}${x.h}</div>`).join(''):'<div class="m" style="padding:10px 0;text-align:center">لا شيء في هذه الفترة</div>';
- $('#sh').innerHTML=shW(`<b>${nm}</b><div class="m" style="margin:2px 0 6px">${kind=='s'?'تُحسب من إنجازات «سور»، ومن «آيات» إذا شملت السورة كلها':'تُحسب من إنجازات «صفحات» فقط'}</div><div style="max-height:55vh;overflow:auto">${body}</div><button type="button" class="g" onclick="$('#sh').innerHTML=''">إغلاق</button>`)}
+ $('#sh').innerHTML=shW(`<b>${nm}</b><div class="m" style="margin:2px 0 6px">${kind=='s'?'تُحسب من إنجازات «سور»':kind=='j'?'تُحسب من إنجازات «أجزاء»':'الصفحات المسجّلة بأرقامها أو بالأجزاء، بدون تكرار'}</div><div style="max-height:55vh;overflow:auto">${body}</div><button type="button" class="g" onclick="$('#sh').innerHTML=''">إغلاق</button>`)}
 
 /* ----- تصدير تقرير الطلاب: نص أو PDF، لمجموعة كاملة أو طالب، بعدد أيام يحدّده المعلم ----- */
 const HQ_XD=[[1,'اليوم'],[2,'يومان'],[7,'أسبوع'],[14,'أسبوعان'],[30,'شهر']];
 let hqX=null;
-const hqLtr=d=>`<bdi dir="ltr">${d}</bdi>`,hqJ=n=>n==1?'جلسة واحدة':n==2?'جلستان':n<=10?n+' جلسات':n+' جلسة',hqGJ=n=>n==1?'مجموعة واحدة':n==2?'مجموعتان':n<=10?n+' مجموعات':n+' مجموعة',hqSJ=n=>n==1?'طالب واحد':n==2?'طالبان':n<=10?n+' طلاب':n+' طالباً';
+const hqLtr=d=>`<bdi dir="ltr">${d}</bdi>`,hqJ=n=>n==1?'جلسة واحدة':n==2?'جلستان':n<=10?n+' جلسات':n+' جلسة',hqGJ=n=>n==1?'مجموعة واحدة':n==2?'مجموعتان':n<=10?n+' مجموعات':n+' مجموعة',hqZ=n=>n==1?'جزء واحد':n==2?'جزءان':n<=10?n+' أجزاء':n+' جزءاً',hqSJ=n=>n==1?'طالب واحد':n==2?'طالبان':n<=10?n+' طلاب':n+' طالباً';
 /* زر التصدير: أيقونة صغيرة هادئة داخل بطاقة التعريف (لا زر عريض) */
 const hqXIc=(gid,sid)=>`<button type="button" class="hqxi" onclick="hqXOpen(${gid||0},${sid||0})" aria-label="تصدير تقرير" title="تصدير تقرير">${svg('download')}</button>`;
 function hqXOpen(gid,sid){const p=+hqV.per;hqX={gid:gid||0,sid:sid||0,days:p>0?p:7,cu:0};hqXSheet()}
 const hqXN=()=>Math.max(1,Math.min(3650,Math.floor(+hqX.days)||1));
 const hqXLbl=n=>n==1?'اليوم':n==2?'آخر يومين':n==7?'آخر أسبوع':n==14?'آخر أسبوعين':n==30?'آخر شهر':'آخر '+n+' يوماً';
 function hqXData(){const X=hqX;if(!X)return null;const n=hqXN(),d0=new Date();d0.setDate(d0.getDate()-(n-1));const from=ymd(d0),to=ymd(new Date());
- const mk=(g,sid)=>{const sts=(sid?[hqStu(g,sid)].filter(Boolean):(g.st||[])).map(s=>({s,L:(s.log||[]).filter(e=>hqIn(e,n)).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.id-b.id),t:hqSum(s,n)})),T={ay:0,pg:0,sr:0,n:0,ap:false,act:0};
-  sts.forEach(x=>{T.ay+=x.t.ay;T.pg+=x.t.pg;T.sr+=x.t.sr;T.n+=x.t.n;if(x.t.ap)T.ap=true;if(x.t.n)T.act++});
+ const mk=(g,sid)=>{const sts=(sid?[hqStu(g,sid)].filter(Boolean):(g.st||[])).map(s=>({s,L:(s.log||[]).filter(e=>hqIn(e,n)).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.id-b.id),t:hqSum(s,n)})),T={jz:0,pg:0,sr:0,n:0,ap:false,act:0};
+  sts.forEach(x=>{T.jz+=x.t.jz;T.pg+=x.t.pg;T.sr+=x.t.sr;T.n+=x.t.n;if(x.t.ap)T.ap=true;if(x.t.n)T.act++});
   return{g,n,from,to,sts,T,one:!!sid}};
- if(!X.gid){const G=hqD().g.map(g=>mk(g,0));if(!G.length)return null;const T={ay:0,pg:0,sr:0,n:0,ap:false,act:0};G.forEach(x=>{T.ay+=x.T.ay;T.pg+=x.T.pg;T.sr+=x.T.sr;T.n+=x.T.n;T.act+=x.T.act;if(x.T.ap)T.ap=true});
+ if(!X.gid){const G=hqD().g.map(g=>mk(g,0));if(!G.length)return null;const T={jz:0,pg:0,sr:0,n:0,ap:false,act:0};G.forEach(x=>{T.jz+=x.T.jz;T.pg+=x.T.pg;T.sr+=x.T.sr;T.n+=x.T.n;T.act+=x.T.act;if(x.T.ap)T.ap=true});
   return{all:true,G,g:{n:'كل المجموعات'},n,from,to,sts:G.reduce((a,x)=>a.concat(x.sts),[]),T,one:false}}
  const g=hqGrp(X.gid);return g?mk(g,X.sid):null}
 function hqXSheet(){const X=hqX,all=!X.gid,g=all?null:hqGrp(X.gid);if(!all&&!g){$('#sh').innerHTML='';return}const G=hqD().g,n=hqXN(),pre=HQ_XD.some(x=>x[0]==n),
@@ -3612,27 +3632,27 @@ ${X.cu||!pre?`<div class="row" style="gap:8px;flex-wrap:nowrap;align-items:cente
 <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:4px"><button type="button" style="flex:1;min-width:120px" onclick="hqXGo('pdf')">${svg('file')} PDF</button><button type="button" class="g" style="flex:1;min-width:120px" onclick="hqXGo('copy')">${svg('copy')} نسخ كنص</button><button type="button" class="g" style="flex:1;min-width:120px" onclick="hqXGo('txt')">${svg('share')} مشاركة ملف نصي</button></div>
 <button type="button" class="g" onclick="$('#sh').innerHTML=''">إغلاق</button>`);hqXPrev()}
 function hqXPrev(){const p=$('#hqxp'),D=hqXData();if(!p||!D)return;const k=D.sts.length;
- p.innerHTML=`<b>${hqXLbl(D.n)}</b><div class="m">من ${hqLtr(D.from)} إلى ${hqLtr(D.to)}</div><div class="m">${D.all?hqGJ(D.G.length)+' • ':''}${D.one?esc(D.sts[0]?D.sts[0].s.n:''):hqSJ(k)} • ${D.T.n} إنجاز • ${hqN(D.T.ay,D.T.ap)} آية</div>${D.T.n?'':'<div class="m" style="color:var(--bad)">لا توجد إنجازات مسجّلة في هذه الفترة (سيُصدَّر التقرير فارغاً).</div>'}`}
+ p.innerHTML=`<b>${hqXLbl(D.n)}</b><div class="m">من ${hqLtr(D.from)} إلى ${hqLtr(D.to)}</div><div class="m">${D.all?hqGJ(D.G.length)+' • ':''}${D.one?esc(D.sts[0]?D.sts[0].s.n:''):hqSJ(k)} • ${D.T.n} إنجاز • ${hqN(D.T.pg,D.T.ap)} صفحة</div>${D.T.n?'':'<div class="m" style="color:var(--bad)">لا توجد إنجازات مسجّلة في هذه الفترة (سيُصدَّر التقرير فارغاً).</div>'}`}
 function hqXBodyT(D,L){const one=D.one&&D.sts[0],none=[];
  D.sts.forEach((x,i)=>{if(!x.L.length){none.push(x.s.n);return}
-  L.push('','────────────');L.push((one?'':(i+1)+') ')+x.s.n+' — '+hqN(x.t.ay,x.t.ap)+' آية • '+hqJ(x.t.n));
-  x.L.forEach(e=>{const v=hqEv(e);L.push('  - '+e.d+': '+hqDescT(e)+' ('+hqN(v.ay,v.ap)+' آية)'+(e.n?' — '+e.n:''))})});
+  L.push('','────────────');L.push((one?'':(i+1)+') ')+x.s.n+' — '+hqN(x.t.pg,x.t.ap)+' صفحة • '+hqJ(x.t.n));
+  x.L.forEach(e=>{const v=hqEv(e);L.push('  - '+e.d+': '+hqDescT(e)+' ('+hqN(v.pg,v.ap)+' صفحة)'+(e.n?' — '+e.n:''))})});
  if(none.length)L.push('','────────────','لم يسجّلوا إنجازاً: '+none.join('، '))}
 function hqXText(D){const L=[],T=D.T,one=D.one&&D.sts[0];
  if(D.all){L.push('تقرير متابعة الطلاب — كل المجموعات','الفترة: '+hqXLbl(D.n)+' (من ‎'+D.from+' إلى ‎'+D.to+')');
-  L.push('المجموع: '+hqN(T.ay,T.ap)+' آية • '+hqN(T.pg)+' صفحة • '+hqN(T.sr)+' سورة كاملة • أنجز '+T.act+' من '+hqSJ(D.sts.length)+' في '+hqGJ(D.G.length));
-  D.G.forEach((x,i)=>{L.push('','════════════════════','المجموعة '+(i+1)+': '+x.g.n+' — '+hqN(x.T.ay,x.T.ap)+' آية • أنجز '+x.T.act+' من '+x.sts.length);if(!x.sts.length)L.push('لا طلاب في هذه المجموعة.');else if(!x.T.n)L.push('لا إنجازات مسجّلة في هذه الفترة.');else hqXBodyT(x,L)})}
+  L.push('المجموع: '+hqN(T.pg,T.ap)+' صفحة • '+hqZ(T.jz)+' • '+hqN(T.sr)+' سورة كاملة • أنجز '+T.act+' من '+D.sts.length+' • '+hqGJ(D.G.length));
+  D.G.forEach((x,i)=>{L.push('','════════════════════','المجموعة '+(i+1)+': '+x.g.n+' — '+hqN(x.T.pg,x.T.ap)+' صفحة • أنجز '+x.T.act+' من '+x.sts.length);if(!x.sts.length)L.push('لا طلاب في هذه المجموعة.');else if(!x.T.n)L.push('لا إنجازات مسجّلة في هذه الفترة.');else hqXBodyT(x,L)})}
  else{L.push(one?'تقرير الطالب: '+one.s.n:'تقرير متابعة الطلاب');L.push('المجموعة: '+D.g.n);
   L.push('الفترة: '+hqXLbl(D.n)+' (من ‎'+D.from+' إلى ‎'+D.to+')');
-  L.push('المجموع: '+hqN(T.ay,T.ap)+' آية • '+hqN(T.pg)+' صفحة • '+hqN(T.sr)+' سورة كاملة'+(one?'':' • أنجز '+T.act+' من '+D.sts.length+' طلاب'));
+  L.push('المجموع: '+hqN(T.pg,T.ap)+' صفحة • '+hqZ(T.jz)+' • '+hqN(T.sr)+' سورة كاملة'+(one?'':' • أنجز '+T.act+' من '+D.sts.length+' طلاب'));
   hqXBodyT(D,L)}
- if(T.ap)L.push('','ملاحظة: الأرقام المسبوقة بـ ≈ تقريبية لأن جدول الصفحات لم يُحمَّل.');
+ if(T.ap)L.push('','ملاحظة: الأرقام المسبوقة بـ ≈ تقريبية لأن بعض السور تشترك في الصفحة نفسها.');
  return L.join('\n')}
 const HQ_TH=x=>`style="text-align:right;padding:6px 8px;background:#e8efe9;border:1px solid #c5d3c8;font-size:12px${x||''}"`,HQ_TD='style="padding:6px 8px;border:1px solid #d8e0da;font-size:12.5px;vertical-align:top"',
  HQ_BX=(n,l)=>`<td style="text-align:center;padding:10px 6px;border:1px solid #c5d3c8;background:#f6faf7"><div style="font-size:20px;font-weight:700;color:#1b5e20">${n}</div><div style="font-size:11.5px;color:#555">${l}</div></td>`;
 function hqXBodyH(D){const e=esc,one=D.one&&D.sts[0],T=D.T,th=HQ_TH,td=HQ_TD;let h='';
- if(!one&&D.sts.length>1){h+=`<h2 style="font-size:15px;margin:6px 0">ملخص الطلاب</h2><table style="width:100%;border-collapse:collapse;margin-bottom:14px"><thead><tr><th ${th()}>الطالب</th><th ${th()}>الآيات</th><th ${th()}>الصفحات</th><th ${th()}>السور الكاملة</th><th ${th()}>الجلسات</th></tr></thead><tbody>${D.sts.map(x=>`<tr style="page-break-inside:avoid"><td ${td}>${e(x.s.n)}</td><td ${td}>${hqN(x.t.ay,x.t.ap)}</td><td ${td}>${hqN(x.t.pg)}</td><td ${td}>${hqN(x.t.sr)}</td><td ${td}>${x.t.n}</td></tr>`).join('')}</tbody></table>`}
- D.sts.forEach(x=>{if(!x.L.length)return;h+=`<h2 style="font-size:15px;margin:14px 0 6px;page-break-after:avoid">${e(x.s.n)} <span style="font-weight:400;color:#555;font-size:12.5px">— ${hqN(x.t.ay,x.t.ap)} آية • ${hqJ(x.t.n)}</span></h2><table style="width:100%;border-collapse:collapse"><thead><tr><th ${th(';width:92px')}>التاريخ</th><th ${th()}>الإنجاز</th><th ${th(';width:64px')}>الآيات</th><th ${th()}>ملاحظة</th></tr></thead><tbody>${x.L.map(q=>{const v=hqEv(q);return `<tr style="page-break-inside:avoid"><td ${td}>${q.d}</td><td ${td}>${e(hqDescT(q))}</td><td ${td}>${hqN(v.ay,v.ap)}</td><td ${td}>${e(q.n||'')}</td></tr>`}).join('')}</tbody></table>`});
+ if(!one&&D.sts.length>1){h+=`<h2 style="font-size:15px;margin:6px 0">ملخص الطلاب</h2><table style="width:100%;border-collapse:collapse;margin-bottom:14px"><thead><tr><th ${th()}>الطالب</th><th ${th()}>الصفحات</th><th ${th()}>الأجزاء</th><th ${th()}>السور الكاملة</th><th ${th()}>الجلسات</th></tr></thead><tbody>${D.sts.map(x=>`<tr style="page-break-inside:avoid"><td ${td}>${e(x.s.n)}</td><td ${td}>${hqN(x.t.pg,x.t.ap)}</td><td ${td}>${hqN(x.t.jz)}</td><td ${td}>${hqN(x.t.sr)}</td><td ${td}>${x.t.n}</td></tr>`).join('')}</tbody></table>`}
+ D.sts.forEach(x=>{if(!x.L.length)return;h+=`<h2 style="font-size:15px;margin:14px 0 6px;page-break-after:avoid">${e(x.s.n)} <span style="font-weight:400;color:#555;font-size:12.5px">— ${hqN(x.t.pg,x.t.ap)} صفحة • ${hqJ(x.t.n)}</span></h2><table style="width:100%;border-collapse:collapse"><thead><tr><th ${th(';width:92px')}>التاريخ</th><th ${th()}>الإنجاز</th><th ${th(';width:64px')}>الصفحات</th><th ${th()}>ملاحظة</th></tr></thead><tbody>${x.L.map(q=>{const v=hqEv(q);return `<tr style="page-break-inside:avoid"><td ${td}>${q.d}</td><td ${td}>${e(hqDescT(q))}</td><td ${td}>${hqN(v.pg,v.ap)}</td><td ${td}>${e(q.n||'')}</td></tr>`}).join('')}</tbody></table>`});
  const none=D.sts.filter(x=>!x.L.length).map(x=>e(x.s.n));if(none.length)h+=`<p style="margin-top:14px;font-size:13px;color:#444"><b>لم يسجّلوا إنجازاً:</b> ${none.join('، ')}</p>`;
  if(!T.n)h+=`<p style="margin-top:14px;font-size:13px;color:#777">لا توجد إنجازات مسجّلة في هذه الفترة.</p>`;
  return h}
@@ -3640,12 +3660,12 @@ function hqXHtml(D){const e=esc,T=D.T,one=D.one&&D.sts[0],th=HQ_TH,td=HQ_TD,per=
  let h=`<div dir="rtl" style="font-family:sans-serif;color:#111">`;
  if(D.all){
   h+=`<h1 style="font-size:22px;margin:0 0 4px">تقرير متابعة الطلاب — كل المجموعات</h1><div style="color:#555;font-size:13px;margin-bottom:12px">${hqGJ(D.G.length)} • ${hqSJ(D.sts.length)} • ${per}</div>
-<table style="width:100%;border-collapse:collapse;margin-bottom:14px"><tr>${HQ_BX(hqN(T.ay,T.ap),'آية')}${HQ_BX(hqN(T.pg),'صفحة')}${HQ_BX(hqN(T.sr),'سورة كاملة')}${HQ_BX(T.act+'/'+D.sts.length,'طلاب أنجزوا')}</tr></table>
-<h2 style="font-size:15px;margin:6px 0">ملخص المجموعات</h2><table style="width:100%;border-collapse:collapse;margin-bottom:14px"><thead><tr><th ${th()}>المجموعة</th><th ${th()}>الطلاب</th><th ${th()}>أنجزوا</th><th ${th()}>الآيات</th><th ${th()}>الصفحات</th><th ${th()}>الجلسات</th></tr></thead><tbody>${D.G.map(x=>`<tr style="page-break-inside:avoid"><td ${td}>${e(x.g.n)}</td><td ${td}>${x.sts.length}</td><td ${td}>${x.T.act}</td><td ${td}>${hqN(x.T.ay,x.T.ap)}</td><td ${td}>${hqN(x.T.pg)}</td><td ${td}>${x.T.n}</td></tr>`).join('')}</tbody></table>`;
-  D.G.forEach(x=>{h+=`<div style="page-break-before:always"><h1 style="font-size:20px;margin:0 0 4px">المجموعة: ${e(x.g.n)}</h1><div style="color:#555;font-size:13px;margin-bottom:12px">${hqSJ(x.sts.length)} • ${per}</div>`+(x.sts.length?`<table style="width:100%;border-collapse:collapse;margin-bottom:14px"><tr>${HQ_BX(hqN(x.T.ay,x.T.ap),'آية')}${HQ_BX(hqN(x.T.pg),'صفحة')}${HQ_BX(hqN(x.T.sr),'سورة كاملة')}${HQ_BX(x.T.act+'/'+x.sts.length,'طلاب أنجزوا')}</tr></table>`+hqXBodyH(x):`<p style="font-size:13px;color:#777">لا طلاب في هذه المجموعة.</p>`)+`</div>`})}
+<table style="width:100%;border-collapse:collapse;margin-bottom:14px"><tr>${HQ_BX(hqN(T.pg,T.ap),'صفحة')}${HQ_BX(hqN(T.jz),'جزء')}${HQ_BX(hqN(T.sr),'سورة كاملة')}${HQ_BX(T.act+'/'+D.sts.length,'طلاب أنجزوا')}</tr></table>
+<h2 style="font-size:15px;margin:6px 0">ملخص المجموعات</h2><table style="width:100%;border-collapse:collapse;margin-bottom:14px"><thead><tr><th ${th()}>المجموعة</th><th ${th()}>الطلاب</th><th ${th()}>أنجزوا</th><th ${th()}>الصفحات</th><th ${th()}>الأجزاء</th><th ${th()}>الجلسات</th></tr></thead><tbody>${D.G.map(x=>`<tr style="page-break-inside:avoid"><td ${td}>${e(x.g.n)}</td><td ${td}>${x.sts.length}</td><td ${td}>${x.T.act}</td><td ${td}>${hqN(x.T.pg,x.T.ap)}</td><td ${td}>${hqN(x.T.jz)}</td><td ${td}>${x.T.n}</td></tr>`).join('')}</tbody></table>`;
+  D.G.forEach(x=>{h+=`<div style="page-break-before:always"><h1 style="font-size:20px;margin:0 0 4px">المجموعة: ${e(x.g.n)}</h1><div style="color:#555;font-size:13px;margin-bottom:12px">${hqSJ(x.sts.length)} • ${per}</div>`+(x.sts.length?`<table style="width:100%;border-collapse:collapse;margin-bottom:14px"><tr>${HQ_BX(hqN(x.T.pg,x.T.ap),'صفحة')}${HQ_BX(hqN(x.T.jz),'جزء')}${HQ_BX(hqN(x.T.sr),'سورة كاملة')}${HQ_BX(x.T.act+'/'+x.sts.length,'طلاب أنجزوا')}</tr></table>`+hqXBodyH(x):`<p style="font-size:13px;color:#777">لا طلاب في هذه المجموعة.</p>`)+`</div>`})}
  else{
   h+=`<h1 style="font-size:22px;margin:0 0 4px">${one?'تقرير الطالب: '+e(one.s.n):'تقرير متابعة الطلاب'}</h1><div style="color:#555;font-size:13px;margin-bottom:12px">المجموعة: ${e(D.g.n)} • ${per}</div>
-<table style="width:100%;border-collapse:collapse;margin-bottom:14px"><tr>${HQ_BX(hqN(T.ay,T.ap),'آية')}${HQ_BX(hqN(T.pg),'صفحة')}${HQ_BX(hqN(T.sr),'سورة كاملة')}${HQ_BX(one?T.n:T.act+'/'+D.sts.length,one?'جلسة':'طلاب أنجزوا')}</tr></table>`+hqXBodyH(D)}
+<table style="width:100%;border-collapse:collapse;margin-bottom:14px"><tr>${HQ_BX(hqN(T.pg,T.ap),'صفحة')}${HQ_BX(hqN(T.jz),'جزء')}${HQ_BX(hqN(T.sr),'سورة كاملة')}${HQ_BX(one?T.n:T.act+'/'+D.sts.length,one?'جلسة':'طلاب أنجزوا')}</tr></table>`+hqXBodyH(D)}
  return h+`<div style="margin-top:18px;font-size:10.5px;color:#888;border-top:1px solid #ddd;padding-top:6px">أُنشئ بواسطة تطبيق مُثبِّت القرآن • ${hqLtr(ymd(new Date()))}</div></div>`}
 async function hqCopyTxt(t){try{await navigator.clipboard.writeText(t);return true}catch(e){}try{const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;opacity:0';document.body.appendChild(ta);ta.select();const ok=document.execCommand('copy');ta.remove();return ok}catch(e){return false}}
 async function hqShareTxt(t,name){const N=typeof libNat=='function'?libNat():null;
@@ -3662,43 +3682,16 @@ async function hqXGo(kind){const D=hqXData();if(!D){toast('تعذّر تجهيز
   const v=$('#pv');v.innerHTML=html;window.addEventListener('afterprint',()=>{v.innerHTML=''},{once:true});setTimeout(()=>window.print(),80)
  }catch(e){dbg(e);toast('تعذّر التصدير')}}
 
-/* ---------- تقرير ولي الأمر + تنبيه غياب الطلاب ---------- */
+/* ---------- تقرير ولي الأمر ---------- */
 const hqDy=n=>n==1?'يوم':n==2?'يومين':n<=10?n+' أيام':n+' يوماً';
-const hqDaysAgo=d=>Math.round((new Date(ymd(new Date())+'T00:00:00')-new Date(d+'T00:00:00'))/864e5);
-const hqLast=s=>{let m='';(s.log||[]).forEach(e=>{if(e.d>m)m=e.d});return m};
 const hqPhone=v=>{let d=String(v||'').replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[^\d]/g,'');if(d.startsWith('00'))d=d.slice(2);else if(/^07\d{8}$/.test(d))d='962'+d.slice(1);return d};
 const hqGn=s=>{const f=!!(s&&s.f);return{t:f?'الطالبة':'الطالب',tl:f?'للطالبة':'للطالب',b:f?'ابنتكم':'ابنكم',h:f?'ها':'ه',j:f?'ويجعلها':'ويجعله',l:f?'لها':'له',fy:f?'فيها':'فيه'}};
-const HQ_AB=[0,3,5,7,10,14];
-const hqAbTh=()=>{try{const v=localStorage.getItem('hqAb');return v===null?7:(HQ_AB.includes(+v)?+v:7)}catch(e){return 7}};
-const hqThuOn=()=>{try{return localStorage.getItem('hqThu')==='1'}catch(e){return false}};
-function hqAbSet(v){try{localStorage.setItem('hqAb',String(v))}catch(e){}if(typeof natOn=='function'&&natOn())natSync(true);draw()}
-function hqThuSet(on){try{localStorage.setItem('hqThu',on?'1':'0')}catch(e){}if(typeof natOn=='function'&&natOn())natSync(true);draw()}
-/* الطلاب الذين مرّ على آخر إنجاز لهم th يوماً فأكثر (من لم يسجَّل له أي إنجاز بعد لا يُحتسب غائباً) */
-function hqAbs(th){const o=[];if(!th)return o;hqD().g.forEach(g=>(g.st||[]).forEach(s=>{const l=hqLast(s);if(!l)return;const d=hqDaysAgo(l);if(d>=th)o.push({g,s,last:l,days:d})}));return o.sort((a,b)=>b.days-a.days||String(a.s.n).localeCompare(String(b.s.n)))}
-const hqAbHome=()=>{const th=hqAbTh(),A=hqAbs(th);if(!A.length)return '';return `<div class="c" onclick="hqV.v='grp';hqV.cmp=0;go('hq')" style="cursor:pointer;border-color:var(--bad)"><div class="row sp"><b>👥 غياب الطلاب</b><span class="ch">${svg('chev')}</span></div><div class="m">${hqSJ(A.length)} لم يسجّلوا إنجازاً منذ ${hqDy(th)} أو أكثر</div><div class="m">${A.slice(0,3).map(x=>esc(x.s.n)).join('، ')}${A.length>3?' …':''}</div></div>`};
-function hqAbCard(){const D=hqD();if(!D.g.some(g=>(g.st||[]).length))return '';const th=hqAbTh(),A=hqAbs(th),nat=typeof natOn=='function'&&natOn()&&natD&&natD.away;
- const sel=`<select onchange="hqAbSet(+this.value)" style="width:auto;margin:0;padding:6px 10px">${HQ_AB.map(v=>`<option value="${v}" ${v==th?'selected':''}>${v?hqDy(v):'متوقف'}</option>`).join('')}</select>`;
- const rows=A.slice(0,8).map(x=>`<div class="row" style="flex-wrap:nowrap;gap:8px;padding:8px 0;border-top:1px solid var(--bd)">${hqAv(x.s)}<div style="flex:1;min-width:0"><b>${esc(x.s.n)}</b><div class="m">${esc(x.g.n)} • آخر إنجاز قبل ${hqDy(x.days)}</div></div><button type="button" class="g hqrb" onclick="hqPrOpen(${x.g.id},${x.s.id},'ab')">رسالة</button></div>`).join('');
- return `<div class="c"><div class="row sp" style="flex-wrap:nowrap"><b>🔔 تنبيه الغياب</b>${sel}</div>
- <div class="m" style="margin:6px 0;line-height:1.7">${th?`ينبّهك حين لا يسجّل الطالب إنجازاً لمدة ${hqDy(th)} أو أكثر.${nat?' ويصلك إشعار على الجوال في التاسعة صباحاً.':''}`:'التنبيه متوقف.'}</div>
- ${th?(A.length?rows+(A.length>8?`<div class="m" style="padding-top:8px;border-top:1px solid var(--bd)">و${A.length-8} آخرون…</div>`:''):'<div class="m">✓ لا يوجد طالب غائب حالياً.</div>'):''}
- ${nat?`<label class="row" style="gap:8px;margin-top:10px;font-size:14px;flex-wrap:nowrap"><input type="checkbox" style="width:auto;margin:0" ${hqThuOn()?'checked':''} onchange="hqThuSet(this.checked)"><span>ذكّرني كل خميس مساءً بإرسال تقارير أولياء الأمور</span></label>`:''}</div>`}
-/* إشعارات الجوال: عند عبور كل طالب حدّ الغياب (التاسعة صباحاً) + تذكير الخميس الاختياري — تُجمَّع في إشعار واحد لكل يوم */
-function hqNat(now){const o=[],th=hqAbTh();
- if(th){const R=[];hqD().g.forEach(g=>(g.st||[]).forEach(s=>{const l=hqLast(s);if(!l)return;const c=new Date(l+'T09:00:00');c.setDate(c.getDate()+th);if(c.getTime()>now+6e4&&c.getTime()<now+14*864e5)R.push({n:s.n,at:c.getTime()})}));
-  const by={};R.forEach(r=>(by[r.at]=by[r.at]||[]).push(r.n));
-  Object.keys(by).sort((a,b)=>a-b).forEach(k=>{const N=by[k],sh=N.slice(0,4).join('، ')+(N.length>4?' و'+(N.length-4)+' آخرون':'');o.push({title:'👥 طلاب لم يسجّلوا إنجازاً',body:sh+' — منذ '+hqDy(th)+'. افتح متابعة الطلاب وتواصل مع أولياء أمورهم.',at:+k})})}
- if(hqThuOn()&&hqD().g.some(g=>(g.st||[]).length)){const d=new Date(now);d.setHours(18,0,0,0);d.setDate(d.getDate()+((4-d.getDay()+7)%7));if(d.getTime()<=now+6e4)d.setDate(d.getDate()+7);
-  for(let i=0;i<4;i++){o.push({title:'📨 تقارير أولياء الأمور',body:'حان وقت إرسال التقرير الأسبوعي لأولياء الأمور — افتح متابعة الطلاب.',at:d.getTime()});d.setDate(d.getDate()+7)}}
- return o}
 /* ---------- نص تقرير ولي الأمر ---------- */
 function hqPrData(g,s,n){const d0=new Date();d0.setDate(d0.getDate()-(n-1));return{from:ymd(d0),to:ymd(new Date()),L:(s.log||[]).filter(e=>hqIn(e,n)).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.id-b.id),t:hqSum(s,n)}}
 function hqPrText(g,s,n,mode){const w=hqGn(s),nm=s.n,sal=['السلام عليكم ورحمة الله وبركاته','ولي أمر '+w.t+': '+nm,''],end=['والسلام عليكم ورحمة الله وبركاته','— '+g.n];
- if(mode=='ab'){const l=hqLast(s),dd=l?hqDaysAgo(l):0;
-  return sal.concat(['نفتقد '+w.t+' '+nm+' في الحلقة'+(l?'، وآخر إنجاز مسجّل '+w.l+' كان بتاريخ ‎'+l+' ('+(dd>0?'منذ '+hqDy(dd):'اليوم')+').':'.'),'نرجو الاطمئنان على '+w.b+' وتشجيع'+w.h+' على الانتظام، وإبلاغنا إن كان هناك عذر أو أمر نستطيع المساعدة فيه.','','جزاكم الله خيراً'],end).join('\n')}
  const D=hqPrData(g,s,n),t=D.t,L=D.L,hd=n==7?'تقرير أسبوعي':n==14?'تقرير لآخر أسبوعين':n==30?'تقرير شهري':'تقرير لآخر '+hqDy(n),o=sal.concat([hd+' — '+g.n,'الفترة: من ‎'+D.from+' إلى ‎'+D.to,'']);
  if(!t.n){o.push('لم يُسجَّل '+w.tl+' '+nm+' أي إنجاز في هذه الفترة.','نرجو متابعة '+w.b+' في البيت، وإبلاغنا إن كان هناك عذر.')}
- else{o.push('• أيام الإنجاز: '+t.nd+' من '+n,'• عدد الجلسات: '+t.n,'• المحفوظ والمراجَع: '+hqN(t.ay,t.ap)+' آية'+(t.pg?' ('+hqN(t.pg)+' صفحة)':''));if(t.sr)o.push('• سور كاملة: '+t.sr);
+ else{o.push('• أيام الإنجاز: '+t.nd+' من '+n,'• عدد الجلسات: '+t.n,'• المحفوظ والمراجَع: '+hqN(t.pg,t.ap)+' صفحة');if(t.jz)o.push('• أجزاء كاملة: '+t.jz);if(t.sr)o.push('• سور كاملة: '+t.sr);
   o.push('','أبرز ما أُنجز:');L.slice(-6).forEach(e=>o.push('- '+e.d.slice(8)+'/'+e.d.slice(5,7)+': '+hqDescT(e)));if(L.length>6)o.push('… وإنجازات أخرى في هذه الفترة');
   const r=t.nd/n;o.push('',r>=.7?'ما شاء الله، أداء مميّز وانتظام جميل، بارك الله '+w.fy+'.':r>=.4?'أداء جيد، ونرجو مزيداً من الانتظام لتثبيت الحفظ.':'نرجو مزيداً من الاهتمام والمتابعة في البيت، ونحن معكم لأي مساعدة.','','نسأل الله أن يبارك في '+w.b+' '+w.j+' من أهل القرآن.')}
  return o.concat(['',...end]).join('\n')}
@@ -3706,7 +3699,7 @@ function hqPrHtml(L){const e=esc,th=HQ_TH,td=HQ_TD;
  return `<div dir="rtl" style="font-family:sans-serif;color:#111">`+L.map((x,i)=>{const D=hqPrData(x.g,x.s,x.n);
   return `<div style="${i?'page-break-before:always;':''}"><h1 style="font-size:21px;margin:0 0 4px">تقرير ${hqGn(x.s).t}: ${e(x.s.n)}</h1><div style="color:#555;font-size:13px;margin-bottom:14px">${e(x.g.n)} • الفترة من ${hqLtr(D.from)} إلى ${hqLtr(D.to)}</div>
 <div style="white-space:pre-wrap;line-height:2;font-size:14.5px;border:1px solid #c5d3c8;border-radius:10px;padding:14px 18px;background:#f9fbf9">${e(x.t)}</div>`
-  +(D.L.length?`<h2 style="font-size:15px;margin:18px 0 6px">تفاصيل الإنجازات</h2><table style="width:100%;border-collapse:collapse"><thead><tr><th ${th(';width:92px')}>التاريخ</th><th ${th()}>الإنجاز</th><th ${th(';width:64px')}>الآيات</th></tr></thead><tbody>${D.L.map(q=>{const v=hqEv(q);return `<tr style="page-break-inside:avoid"><td ${td}>${q.d}</td><td ${td}>${e(hqDescT(q))}</td><td ${td}>${hqN(v.ay,v.ap)}</td></tr>`}).join('')}</tbody></table>`:'')
+  +(D.L.length?`<h2 style="font-size:15px;margin:18px 0 6px">تفاصيل الإنجازات</h2><table style="width:100%;border-collapse:collapse"><thead><tr><th ${th(';width:92px')}>التاريخ</th><th ${th()}>الإنجاز</th><th ${th(';width:64px')}>الصفحات</th></tr></thead><tbody>${D.L.map(q=>{const v=hqEv(q);return `<tr style="page-break-inside:avoid"><td ${td}>${q.d}</td><td ${td}>${e(hqDescT(q))}</td><td ${td}>${hqN(v.pg,v.ap)}</td></tr>`}).join('')}</tbody></table>`:'')
   +`<div style="margin-top:18px;font-size:10.5px;color:#888;border-top:1px solid #ddd;padding-top:6px">أُنشئ بواسطة تطبيق مُثبِّت القرآن • ${hqLtr(ymd(new Date()))}</div></div>`}).join('')+`</div>`}
 async function hqPrint(html,base){toast('جارٍ تجهيز الملف...');try{if(await qPrintHtml(html,base))return;const v=$('#pv');v.innerHTML=html;window.addEventListener('afterprint',()=>{v.innerHTML=''},{once:true});setTimeout(()=>window.print(),80)}catch(e){dbg(e);toast('تعذّر التصدير')}}
 const hqPrIc=(gid,sid)=>`<button type="button" class="hqxi" onclick="${sid?`hqPrOpen(${gid},${sid},'wk')`:`hqPrAllOpen(${gid})`}" aria-label="تقرير ولي الأمر" title="تقرير ولي الأمر">${svg('mail')}</button>`;
@@ -3716,7 +3709,7 @@ let hqPr=null,hqPa=null;
 function hqPrOpen(gid,sid,mode,days,fromAll){const g=hqGrp(gid),s=hqStu(g,sid);if(!s)return;const d=days>0?days:7;hqPr={gid,sid,days:d,mode:mode||'wk',t:'',all:!!fromAll};hqPr.t=hqPrText(g,s,d,hqPr.mode);hqPrSheet()}
 function hqPrSheet(){const P=hqPr,g=P&&hqGrp(P.gid),s=g&&hqStu(g,P.sid);if(!s){$('#sh').innerHTML='';return}const wk=P.mode=='wk',
  ch=wk?`<div class="m" style="margin-top:8px">الفترة</div><div class="hqch hqxc" style="padding:4px 0">${[[7,'أسبوع'],[14,'أسبوعان'],[30,'شهر']].map(([d,t])=>`<button type="button" class="${P.days==d?'on':'g'}" onclick="hqPrDays(${d})">${t}</button>`).join('')}</div>`:'';
- $('#sh').innerHTML=shW(`<b>${wk?'تقرير ولي الأمر':'رسالة اطمئنان لولي الأمر'}</b><div class="m" style="margin-top:4px">${esc(s.n)} • ${esc(g.n)}</div>${ch}
+ $('#sh').innerHTML=shW(`<b>تقرير ولي الأمر</b><div class="m" style="margin-top:4px">${esc(s.n)} • ${esc(g.n)}</div>${ch}
 <div class="m" style="margin-top:8px">نص الرسالة (يمكنك تعديله قبل الإرسال)</div><textarea id="hqpt" rows="11" style="width:100%;box-sizing:border-box;line-height:1.8;font-size:14px" oninput="hqPr.t=this.value">${esc(P.t)}</textarea>
 <div class="m" style="margin-top:8px">رقم ولي الأمر (واتساب) — يُحفظ للمرة القادمة</div><input id="hqpp" type="tel" inputmode="tel" dir="ltr" value="${esc(s.ph||'')}" placeholder="962791234567 أو 0791234567" onchange="hqPrPh(this.value)">
 <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" style="flex:1;min-width:110px" onclick="hqPrGo('wa')">واتساب</button><button type="button" class="g" style="flex:1;min-width:90px" onclick="hqPrGo('copy')">${svg('copy')} نسخ</button>${wk?`<button type="button" class="g" style="flex:1;min-width:90px" onclick="hqPrGo('pdf')">${svg('file')} PDF</button>`:''}</div>
@@ -3730,7 +3723,7 @@ async function hqPrGo(k){const P=hqPr,g=P&&hqGrp(P.gid),s=g&&hqStu(g,P.sid);if(!
 /* ----- كل طلاب المجموعة: قائمة سريعة + PDF لكل الطلاب (صفحة لكل طالب) ----- */
 function hqPrAllOpen(gid){const g=hqGrp(gid);if(!g||!(g.st||[]).length){toast('لا طلاب في هذه المجموعة');return}hqPa={gid,days:7};hqPrAllSheet()}
 function hqPrAllSheet(){const P=hqPa,g=P&&hqGrp(P.gid);if(!g){$('#sh').innerHTML='';return}
- const rows=(g.st||[]).map(s=>{const t=hqSum(s,P.days);return `<div class="row" style="flex-wrap:nowrap;gap:8px;padding:8px 0;border-top:1px solid var(--bd)">${hqAv(s)}<div style="flex:1;min-width:0"><b>${esc(s.n)}</b><div class="m">${t.n?hqN(t.ay,t.ap)+' آية • '+t.nd+' من '+P.days+' أيام':'لا إنجاز في الفترة'}${s.ph?'':' • بلا رقم'}</div></div><button type="button" class="g hqrb" onclick="hqPrOpen(${g.id},${s.id},'wk',${P.days},1)">إرسال</button></div>`}).join('');
+ const rows=(g.st||[]).map(s=>{const t=hqSum(s,P.days);return `<div class="row" style="flex-wrap:nowrap;gap:8px;padding:8px 0;border-top:1px solid var(--bd)">${hqAv(s)}<div style="flex:1;min-width:0"><b>${esc(s.n)}</b><div class="m">${t.n?hqN(t.pg,t.ap)+' صفحة • '+t.nd+' من '+P.days+' أيام':'لا إنجاز في الفترة'}${s.ph?'':' • بلا رقم'}</div></div><button type="button" class="g hqrb" onclick="hqPrOpen(${g.id},${s.id},'wk',${P.days},1)">إرسال</button></div>`}).join('');
  $('#sh').innerHTML=shW(`<b>تقارير أولياء الأمور — ${esc(g.n)}</b><div class="hqch hqxc" style="padding:8px 0 4px">${[[7,'أسبوع'],[14,'أسبوعان'],[30,'شهر']].map(([d,t])=>`<button type="button" class="${P.days==d?'on':'g'}" onclick="hqPa.days=${d};hqPrAllSheet()">${t}</button>`).join('')}</div>${rows}
 <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" style="flex:1;min-width:130px" onclick="hqPrAllGo('pdf')">${svg('file')} PDF لكل الطلاب</button><button type="button" class="g" style="flex:1;min-width:110px" onclick="hqPrAllGo('copy')">${svg('copy')} نسخ الكل</button></div><button type="button" class="g" onclick="$('#sh').innerHTML=''">إغلاق</button>`)}
 async function hqPrAllGo(k){const P=hqPa,g=P&&hqGrp(P.gid);if(!g)return;const L=(g.st||[]).map(s=>({g,s,n:P.days,t:hqPrText(g,s,P.days,'wk')}));if(!L.length)return;

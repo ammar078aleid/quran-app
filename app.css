@@ -1017,3 +1017,37 @@ header{z-index:3}
 /* تقرير ولي الأمر: أيقونتان هادئتان متجاورتان */
 .hqxw{display:inline-flex;gap:6px;margin-inline-start:auto;flex:none}.hqxw .hqxi,.hqxw>button.hqxi,.c>.hqxw>button.hqxi{margin-inline-start:0!important}
 .hqhd button{white-space:nowrap}.hqrb,.sh .hqrb{width:auto!important;flex:none!important;margin:0!important;padding:6px 14px!important;min-height:0!important}
+/* متابعة الطلاب: أيام الدوام و«لم يسمّع» + اختيار الأجزاء */
+.hqnm{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:nowrap}.hqnm b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hqnb{display:inline-flex;align-items:center;gap:4px;flex:none;padding:2px 9px 2px 7px;border-radius:999px;font-size:12px;line-height:1.6;font-weight:600;color:var(--tx);background:color-mix(in srgb,#f9a825 20%,transparent);border:1px solid color-mix(in srgb,#f9a825 55%,transparent)}
+.hqnb .ic{width:13px;height:13px;color:#e08e00}
+.hqnb.hqoff{background:color-mix(in srgb,var(--mut) 16%,transparent);border-color:color-mix(in srgb,var(--mut) 45%,transparent)}.hqnb.hqoff .ic{color:var(--mut)}
+.hqnb.hqdone{background:color-mix(in srgb,#2e7d32 16%,transparent);border-color:color-mix(in srgb,#2e7d32 50%,transparent)}.hqnb.hqdone .ic{color:#2e7d32}
+.hqck{display:inline-flex;flex:none;color:#2e7d32}.hqck .ic{width:17px;height:17px}
+.hqdc{margin-top:5px}
+.hqdy{display:flex;align-items:center;gap:12px;flex-wrap:nowrap}
+.hqdi{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:none;background:color-mix(in srgb,var(--pri) 13%,transparent);color:var(--pri)}.hqdi .ic{width:20px;height:20px}
+.hqdt{flex:1;min-width:0}.hqdt b{display:block}.hqdt .m{margin-top:2px;word-break:break-word}
+.hqdy.hqdo{border-color:color-mix(in srgb,#f9a825 60%,var(--bd))}.hqdo .hqdi{background:color-mix(in srgb,#f9a825 22%,transparent);color:#e08e00}
+.hqrest{display:flex;align-items:center;gap:6px;margin:2px 16px 6px}.hqrest .ic{width:15px;height:15px;flex:none}
+.hqdg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0}
+.hqdg button,.sh .hqdg button{width:auto;min-width:0;margin:0;min-height:0;padding:8px 2px;font-size:13px;border-radius:99px;box-shadow:none;background:transparent;color:var(--pri);border:1px solid color-mix(in srgb,var(--pri) 40%,transparent)}
+.hqdg button.on,.sh .hqdg button.on{background:var(--pri);color:var(--on);border-color:var(--pri)}
+.hqjg{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:8px 0}.hqjg button,.sh .hqjg button{width:auto;min-width:0;margin:0;padding:8px 0;min-height:0;box-shadow:none}
+/* إنجازاتي: ملخص علوي + أقسام تنطوي بسهم */
+.skg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 14px 2px}
+.sk{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:10px 4px;text-align:center;min-width:0}.sk b{display:block;font-size:20px;line-height:1.3;font-variant-numeric:tabular-nums}.sk span{display:block;font-size:11.5px;color:var(--mut);line-height:1.4;margin-top:2px}
+.sx{padding:0!important;overflow:hidden}
+.sxh,.c>button.sxh{display:flex!important;align-items:center;gap:12px;width:100%!important;margin:0!important;padding:14px 16px!important;min-height:0!important;background:transparent!important;color:var(--tx)!important;border:0!important;border-radius:0!important;box-shadow:none!important;text-align:start}
+.sxi{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex:none;background:color-mix(in srgb,var(--pri) 13%,transparent);color:var(--pri)}.sxi .ic{width:19px;height:19px}
+.sxt{flex:1;min-width:0;display:block;text-align:start}.sxt b{display:block;font-size:15.5px}.sxt small{display:block;font-size:12px;color:var(--mut);margin-top:1px}
+.sxc{color:var(--mut);display:flex;flex:none}.sxc .ic{width:20px;height:20px;transition:transform .2s}.sx.on .sxc .ic{transform:rotate(-90deg)}
+html[dir=ltr] .sx:not(.on) .sxc .ic{transform:scaleX(-1)}
+.sxb{padding:4px 16px 16px;border-top:1px solid var(--bd)}
+.sxs{padding:10px 0 4px!important}.sxs button{flex:1}
+.sxtr{display:flex;align-items:flex-start;gap:8px;margin-top:12px;line-height:1.7;font-size:14px}.sxtr .ic{width:18px;height:18px;flex:none;margin-top:3px}.sxtr.up .ic{color:#2e7d32;transform:rotate(180deg)}.sxtr.dn .ic{color:#e53935}.sxtr.fl .ic{color:var(--mut)}
+.sxr{margin-top:14px}.sxr:first-child{margin-top:8px}.sxp{height:8px;background:var(--bd);border-radius:6px;margin-top:8px;overflow:hidden}.sxp i{display:block;height:100%;border-radius:6px}
+.sxdt{margin-top:14px;border-top:1px solid var(--bd)}.sxdt summary{display:flex;align-items:center;justify-content:space-between;padding:12px 0 4px;cursor:pointer;list-style:none;font-weight:600}.sxdt summary::-webkit-details-marker{display:none}.sxdt summary .ic{width:18px;height:18px;color:var(--mut);transition:transform .2s}.sxdt[open] summary .ic{transform:rotate(-90deg)}
+.sxl{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--bd)}.sxn{display:flex;align-items:center;gap:6px;min-width:0}
+.sxd,.c .sxd{flex:none;width:34px!important;height:34px;padding:0!important;margin:0!important;background:transparent;color:var(--mut);border:1px solid var(--bd);border-radius:50%;display:inline-flex;align-items:center;justify-content:center}.sxd .ic{width:17px;height:17px}
+.sxa{color:var(--gold);display:inline-flex}.sxa .ic{width:16px;height:16px}
