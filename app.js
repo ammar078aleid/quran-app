@@ -513,7 +513,7 @@ function alarms(){
  ${perm!='granted'&&perm!='unsupported'?'<div class="c"><button type="button" onclick="'+(nat?'natAsk()':'Notification.requestPermission().then(draw)')+'">🔔 السماح بالإشعارات</button></div>':''}
  ${nat&&natD?natDiagHtml():(nat&&natBat===false?'<div class="c"><button type="button" onclick="natBatAsk()">🔋 السماح بالعمل في الخلفية (لضمان وصول المنبّه بعد إغلاق التطبيق)</button></div>':'')}
  ${nat&&natD&&natD.away?`<div class="c"><label style="display:flex;gap:10px;align-items:flex-start;line-height:1.6"><input type="checkbox" style="width:auto;margin-top:4px" ${awayOn()?'checked':''} onchange="awaySet(this.checked)"><span><b>تذكير الغياب</b><div class="m">إن لم تفتح التطبيق يوماً كاملاً يصلك إشعار «لقد افتقدناك، أين أنت؟» (مرة واحدة فقط).</div></span></label></div>`:''}
- ${nat&&natD&&natD.widget?`<div class="c"><b>ودجت الشاشة الرئيسية</b><div class="m" style="margin-top:4px;line-height:1.7">أضف «وِرد اليوم» لشاشة هاتفك: اضغط مطولاً على مكان فارغ في الشاشة الرئيسية ← الأدوات (Widgets) ← «مثبّت القرآن». يعرض المهام المتبقية ونسبة الإنجاز، وتفتح التطبيق بلمسة.</div></div>`:''}
+ ${nat&&natD&&natD.widget?`<div class="c"><b>ودجت الشاشة الرئيسية</b><div class="m" style="margin-top:4px;line-height:1.7">اضغط مطولاً على مكان فارغ في الشاشة الرئيسية ← الأدوات (Widgets) ← «مثبّت القرآن»، واختر:<br>• <b>وِرد اليوم</b>: المهام المتبقية ونسبة الإنجاز.<br>• <b>قائمة المهام</b>: ضع علامة الإنجاز على المهمة من الشاشة الرئيسية.${natD.widget2?'':' <span style="color:var(--mut)">(يلزم تحديث التطبيق)</span>'}<br>• <b>متابعة الصلاة</b>: سجّل صلاتك (جامع/بيت) بلمسة.<br>• <b>التذكيرات</b>: تذكيرات اليوم كما تظهر في الواجهة.<br>ما تسجّله من الودجت يُحفظ في تطبيقك عند فتحه، وتغيير صلاة مسجّلة يكون من التطبيق.</div></div>`:''}
  <div class="c"><button type="button" onclick="ringStart();setTimeout(ringStop,3500)" style="width:100%">🔊 تجربة صوت المنبّه</button></div>
  <div class="c m">${nat?'🔔 المنبّهات تعمل حتى والتطبيق مغلق، بشرط السماح بالإشعارات.':'⚠️ المنبّهات تعمل ما دامت هذه الصفحة مفتوحة على الشاشة. للتنبيه وهي مغلقة استعمل منبّه الهاتف بجانبها.'}</div>`+
  S.alarms.map(a=>`<div class="c"><div class="row sp"><b style="font-size:22px">${a.time} • ${a.k}</b><button type="button" class="g" onclick="S.alarms=S.alarms.filter(x=>x.id!=${a.id});save();draw()">🗑</button></div>
@@ -3030,7 +3030,7 @@ async function natRefresh(){const N=libNat();if(!N)return false;const a=natPerm,
  try{const s=await N.notifState();natPerm=s.state}catch(e){dbg(e)}
  try{const x=await N.batteryState();natBat=!!x.ignoring}catch(e){}
  const d0=JSON.stringify(natD);try{if(N.diag)natD=await N.diag()}catch(e){dbg(e)}
- try{if(natD&&natD.widget)widQ()}catch(e){dbg(e)}
+ try{if(natD&&natD.widget)widQ();if(natD&&natD.widget2)widPull()}catch(e){dbg(e)}
  return a!==natPerm||b!==natBat||d0!==JSON.stringify(natD)}
 async function natInit(){const N=libNat();if(!N)return;await natRefresh();
  if(natPerm=='prompt'){try{await N.requestNotif()}catch(e){dbg(e)}setTimeout(async()=>{await natRefresh();natSync(true);try{draw()}catch(e){}},1500)}
@@ -3060,7 +3060,9 @@ async function natBatAsk(){const N=libNat();if(!N)return;try{await N.batteryOpen
 /* ودجت «وِرد اليوم» على الشاشة الرئيسية (أندرويد، يحتاج نسخة تدعمه) */
 let widSig='',widT=0;
 function widData(){const n=new Date(),d=due(),td=S.logs.filter(l=>l.date==ymd(n)).length,tot=td+d.length,st=typeof streak=='function'?streak():0;
- return{t:'وِرد اليوم',s:(d.length?'متبقٍّ '+d.length+' من '+tot:tot?'أنجزت كل مهام اليوم ✓':'لا مهام لليوم')+(st>0?' • '+st+' يوم متواصل':''),p:tot?Math.round(td/tot*100):0,l:d.slice(0,3).map(t=>String(t.s||'').replace(/\s+/g,' ').trim().slice(0,48)).filter(Boolean),d:ymd(n)}}
+ const w={t:'وِرد اليوم',s:(d.length?'متبقٍّ '+d.length+' من '+tot:tot?'أنجزت كل مهام اليوم ✓':'لا مهام لليوم')+(st>0?' • '+st+' يوم متواصل':''),p:tot?Math.round(td/tot*100):0,l:d.slice(0,3).map(t=>String(t.s||'').replace(/\s+/g,' ').trim().slice(0,48)).filter(Boolean),d:ymd(n)};
+ try{w.x=JSON.stringify(widExtra())}catch(e){dbg(e)}
+ return w}
 async function widSync(force){const N=libNat();if(!N||!N.setWidget||!(natD&&natD.widget))return;try{const w=widData(),sg=JSON.stringify(w);if(!force&&sg==widSig)return;widSig=sg;await N.setWidget(w)}catch(e){widSig='';dbg(e)}}
 function widQ(){clearTimeout(widT);widT=setTimeout(()=>widSync(),2000)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)widSync()});
@@ -3729,6 +3731,54 @@ function hqPrAllSheet(){const P=hqPa,g=P&&hqGrp(P.gid);if(!g){$('#sh').innerHTML
 async function hqPrAllGo(k){const P=hqPa,g=P&&hqGrp(P.gid);if(!g)return;const L=(g.st||[]).map(s=>({g,s,n:P.days,t:hqPrText(g,s,P.days,'wk')}));if(!L.length)return;
  if(k=='copy'){toast(await hqCopyTxt(L.map(x=>x.t).join('\n\n════════════\n\n'))?'تم نسخ تقارير كل الطلاب':'تعذّر النسخ');return}
  await hqPrint(hqPrHtml(L),'تقارير-أولياء-الأمور-'+g.n+'-'+ymd(new Date()))}
+
+/* ---------- ودجت الشاشة الرئيسية: المهام • متابعة الصلاة • التذكيرات (أندرويد، يحتاج نسخة تدعمه) ----------
+   التطبيق يرسل لقطة بيانات صغيرة (widData ← widExtra) إلى الودجت الأصلي. ضغطات الودجت (إنجاز مهمة / تسجيل صلاة)
+   تُحفظ في طابور داخل الهاتف، وحين يُفتح التطبيق يسحبها widPull() ويطبّقها على بياناتك بنفس قواعد التطبيق. */
+const WID_TABS=['home','td','pr','re','wr','kh','hp','rv','gl'];
+/* أي لون CSS ← #rrggbb (يحتاج الودجت الأصلي لوناً صريحاً) */
+function widCol(v,fb){try{const c=document.createElement('canvas').getContext('2d');c.fillStyle='#000000';c.fillStyle=String(v||'').trim();const s=String(c.fillStyle);if(/^#[0-9a-f]{6}$/i.test(s))return s.toLowerCase();const m=/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i.exec(s);if(m)return '#'+[m[1],m[2],m[3]].map(n=>Math.max(0,Math.min(255,+n)).toString(16).padStart(2,'0')).join('')}catch(e){dbg(e)}return fb}
+/* ألوان الثيم الحالي (فاتح/داكن/الألوان المخصّصة) كما هي في التطبيق */
+function widTheme(){const cs=getComputedStyle(document.documentElement),g=(k,f)=>widCol(cs.getPropertyValue(k),f);
+ return{bg:g('--card','#ffffff'),fg:g('--tx','#1a1f4d'),mu:g('--mut','#6b7090'),ac:g('--pri','#1a237e'),bd:g('--bd','#dfe2f0'),bad:g('--bad','#c62828')}}
+/* نص للودجت: سطر واحد، وللعناوين الجاهزة تُحذف الإيموجي (أيقونات الودجت من أيقونات التطبيق نفسها) */
+function widClean(s,n,noEmoji){let t=String(s==null?'':s);if(noEmoji)t=t.replace(/[\u{1F000}-\u{1FFFF}☀-➿️‍]/gu,'');return t.replace(/\s+/g,' ').trim().slice(0,n)}
+function widTasks(){const T=(typeof tdL=='function'?tdL():(S.td||[])).filter(x=>!x.s);return{n:T.length,o:T.slice(0,12).map(x=>({i:x.id,t:widClean(x.t,60)})).filter(x=>x.t)}}
+function widPray(){const P=S.pr||{start:'',days:{}},k=ymd(new Date()),r=P.days[k]||{},s={};PK.forEach(p=>{s[p]=(r[p]&&r[p].s)||''});let st=0;try{st=prStreak(P)}catch(e){dbg(e)}return{d:k,s,st}}
+function widRem(){const out=[],off=S.remOff||{};
+ (S.rem||[]).filter(r=>r.hm&&!r.done).slice().sort((a,b)=>String(a.at).localeCompare(String(b.at))).forEach(r=>{const t=new Date(r.at);if(isNaN(t))return;out.push({k:'rem',t:widClean(r.t,60),s:D[t.getDay()]+' • '+hm(t),g:'re'})});
+ REM_SRC.filter(x=>!off[x[0]]).forEach(([k,n,f])=>{let h='';try{h=f()}catch(e){dbg(e)}if(!h)return;const box=document.createElement('div');box.innerHTML=h;
+  box.querySelectorAll(':scope>.c').forEach(c=>{const b=c.querySelector('b'),ms=[...c.querySelectorAll('.m')].map(m=>widClean(m.textContent,80,1)).filter(Boolean);
+   out.push({k,t:widClean(b?b.textContent:n,48,1),s:widClean(ms.join(' • '),90,1),g:k})})});
+ return out.filter(x=>x.t).slice(0,8)}
+function widExtra(){const x={th:widTheme(),d:ymd(new Date())};
+ try{x.tk=widTasks()}catch(e){dbg(e)}
+ try{x.pr=widPray()}catch(e){dbg(e)}
+ try{x.rm=widRem()}catch(e){dbg(e)}
+ return x}
+/* تطبيق ضغطة واحدة من الودجت؛ يرجع 1 إن غيّرت شيئاً */
+function widDo(a){if(!a)return 0;
+ if(a.k=='td'){const L=tdL(),x=L.find(y=>y.id==a.i);if(!x||x.s)return 0;x.s=1;x.at=Date.now();S.td=L.filter(y=>y.id!=a.i);(S.tda=S.tda||[]).push(x);return 1}
+ /* الصلاة: يُسجَّل فقط ما كان فارغاً (حماية من اللمس بالخطأ كما في «هل تريد التغيير؟»)؛ التعديل يكون من التطبيق */
+ if(a.k=='pr'){if(!/^\d{4}-\d{2}-\d{2}$/.test(String(a.day))||PK.indexOf(a.p)<0||(a.v!='m'&&a.v!='h'))return 0;
+  const P=prP(),d=P.days[a.day]||{};if(d[a.p]&&d[a.p].s)return 0;d[a.p]={s:a.v};P.days[a.day]=d;return 1}
+ return 0}
+/* فتح الصفحة المطلوبة من الودجت */
+function widGo(t){t=String(t||'');if(t=='rb'){remOpen=1;go('home');return}const add=t=='td+';if(add)t='td';if(WID_TABS.indexOf(t)<0)return;if(t=='pr')prY=0;go(t);if(add)setTimeout(()=>{const e=document.getElementById('tdi');if(e)try{e.focus()}catch(x){}},250)}
+var widBusy=false;
+/* يسحب ضغطات الودجت المخزّنة ويطبّقها ثم يحدّث الودجت؛ يُستدعى عند فتح التطبيق/عودته */
+async function widPull(){const N=libNat();if(!N||!N.takeWidgetActions||!(natD&&natD.widget2)||widBusy)return;widBusy=true;
+ try{try{if(typeof idbReady!='undefined')await idbReady}catch(e){dbg(e)}
+  const r=await N.takeWidgetActions(),A=(r&&r.a)||[];let n=0,td=0,pr=0;
+  A.forEach(a=>{try{if(widDo(a)){n++;if(a.k=='td')td++;else pr++}}catch(e){dbg(e)}});
+  if(n){save();try{draw()}catch(e){dbg(e)}
+   toast('طُبّق من الودجت: '+[td?td+(td==1?' مهمة منجزة':' مهام منجزة'):'',pr?pr+(pr==1?' صلاة مسجّلة':' صلوات مسجّلة'):''].filter(Boolean).join(' • '))}
+  await widSync(A.length>0);
+  if(r&&r.go)widGo(r.go)}catch(e){dbg(e)}finally{widBusy=false}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible')setTimeout(widPull,350)});
+window.addEventListener('resume',()=>setTimeout(widPull,350));
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>setTimeout(widQ,600))}catch(e){dbg(e)}
+setTimeout(()=>{try{const N=libNat();if(N&&N.addListener)N.addListener('widgetGo',()=>setTimeout(widPull,200))}catch(e){dbg(e)}},3000);
 
 /* ---------- شريط التاريخ ---------- */
 function tickDate(){const d=new Date(),en=S.lang=='en';$('#dd').textContent=d.toLocaleDateString(en?'en-US':'ar-SY-u-nu-latn',{weekday:'short',day:'numeric',month:'short'});$('#dtm').textContent=d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'});const an=$('#dan');if(an){let nm='';try{if(fu)nm=accName(accList().find(x=>x.uid==fu.uid)||{uid:fu.uid,name:fu.displayName,email:fu.email})}catch(e){dbg(e)}if(an.textContent!==nm)an.textContent=nm}}

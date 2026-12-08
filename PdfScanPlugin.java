@@ -78,11 +78,24 @@ public class PdfScanPlugin extends Plugin {
   protected void handleOnNewIntent(Intent intent) {
     super.handleOnNewIntent(intent);
     collect(intent);
+    try {
+      if (wkGo.length() > 0) notifyListeners("widgetGo", new JSObject());
+    } catch (Throwable t) {
+    }
   }
 
   @SuppressWarnings("deprecation")
   private void collect(Intent i) {
-    if (i == null || i.getAction() == null) return;
+    if (i == null) return;
+    try {
+      String go = i.getStringExtra("qm_go");
+      if (go != null && go.length() > 0 && go.length() <= 8) {
+        wkGo = go;
+        i.removeExtra("qm_go");
+      }
+    } catch (Throwable t) {
+    }
+    if (i.getAction() == null) return;
     String a = i.getAction();
     synchronized (pending) {
       if (Intent.ACTION_SEND.equals(a)) {
@@ -704,9 +717,33 @@ public class PdfScanPlugin extends Plugin {
           .putInt("p", call.getInt("p", 0))
           .putString("l", l == null ? "[]" : l.toString())
           .putString("d", call.getString("d", ""))
+          .putString("x", call.getString("x", "{}"))
           .apply();
       WidgetProvider.updateAll(c);
+      WKBase.updateAll(c);
       call.resolve();
+    } catch (Throwable e) {
+      call.reject("widget");
+    }
+  }
+
+  /** يسلّم للتطبيق ضغطات الودجت المخزّنة (مرة واحدة) والصفحة التي طلبها الودجت. */
+  @PluginMethod
+  public void takeWidgetActions(PluginCall call) {
+    try {
+      Context c = getContext();
+      JSONArray q;
+      String go;
+      synchronized (WK_LOCK) {
+        q = wkQueue(c);
+        go = wkGo;
+        wkGo = "";
+        wkPrefs(c).edit().putString("q", "[]").commit();
+      }
+      JSObject o = new JSObject();
+      o.put("a", q);
+      o.put("go", go);
+      call.resolve(o);
     } catch (Throwable e) {
       call.reject("widget");
     }
@@ -743,6 +780,7 @@ public class PdfScanPlugin extends Plugin {
       o.put("battery", ign);
       o.put("away", true);
       o.put("widget", true);
+      o.put("widget2", true);
       o.put("brand", Build.MANUFACTURER == null ? "" : Build.MANUFACTURER);
       JSONArray a = loadItems(c);
       long now = System.currentTimeMillis(), next = 0;
@@ -1077,6 +1115,379 @@ public class PdfScanPlugin extends Plugin {
       return rv;
     }
   }
+
+  // ===== WK-BEGIN: ودجت المهام • متابعة الصلاة • التذكيرات =====
+  /** قفل واحد لطابور الضغطات (الودجت يكتب والتطبيق يقرأ). */
+  static final Object WK_LOCK = new Object();
+  /** الصفحة التي طلبها الودجت عند فتح التطبيق (تُسلَّم مرة واحدة). */
+  static volatile String wkGo = "";
+
+  static SharedPreferences wkPrefs(Context c) {
+    return c.getSharedPreferences("qm_widget", Context.MODE_PRIVATE);
+  }
+
+  static JSONArray wkQueue(Context c) {
+    try {
+      return new JSONArray(wkPrefs(c).getString("q", "[]"));
+    } catch (Throwable t) {
+      return new JSONArray();
+    }
+  }
+
+  static JSONObject wkData(Context c) {
+    try {
+      return new JSONObject(wkPrefs(c).getString("x", "{}"));
+    } catch (Throwable t) {
+      return new JSONObject();
+    }
+  }
+
+  /** الودجت الثلاثة تقرأ من SharedPreferences فقط (لقطة بيانات + طابور ضغطات)، بلا شبكة. */
+  public abstract static class WKBase extends android.appwidget.AppWidgetProvider {
+    static final String[] TABS = {"home", "td", "td+", "pr", "re", "wr", "kh", "hp", "rv", "gl", "rb"};
+
+    @Override
+    public void onUpdate(Context c, android.appwidget.AppWidgetManager m, int[] ids) {
+      for (int id : ids) refresh(c, m, id, getClass());
+    }
+
+    @Override
+    public void onAppWidgetOptionsChanged(
+        Context c, android.appwidget.AppWidgetManager m, int id, android.os.Bundle o) {
+      refresh(c, m, id, getClass());
+    }
+
+    static int height(android.appwidget.AppWidgetManager m, int id) {
+      try {
+        android.os.Bundle o = m.getAppWidgetOptions(id);
+        int h = o == null ? 0 : o.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
+        return h > 0 ? h : 160;
+      } catch (Throwable t) {
+        return 160;
+      }
+    }
+
+    static void refresh(Context c, android.appwidget.AppWidgetManager m, int id, Class<?> k) {
+      try {
+        int h = height(m, id);
+        android.widget.RemoteViews rv = null;
+        if (k == TaskWidget.class) rv = TaskWidget.build(c, h);
+        else if (k == PrayerWidget.class) rv = PrayerWidget.build(c, h);
+        else if (k == RemindWidget.class) rv = RemindWidget.build(c, h);
+        if (rv != null) m.updateAppWidget(id, rv);
+      } catch (Throwable t) {
+      }
+    }
+
+    static void updateAll(Context c) {
+      try {
+        android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(c);
+        Class<?>[] ks = {TaskWidget.class, PrayerWidget.class, RemindWidget.class};
+        for (Class<?> k : ks) {
+          int[] ids = m.getAppWidgetIds(new android.content.ComponentName(c, k));
+          if (ids == null) continue;
+          for (int id : ids) refresh(c, m, id, k);
+        }
+      } catch (Throwable t) {
+      }
+    }
+
+    static int rid(Context c, String name, String type) {
+      return WidgetProvider.rid(c, name, type);
+    }
+
+    /** لون الثيم من التطبيق (#rrggbb) أو لوناً افتراضياً. */
+    static int col(JSONObject th, String k, int def) {
+      try {
+        String s = th == null ? "" : th.optString(k, "");
+        if (s.length() == 7 && s.charAt(0) == '#') return android.graphics.Color.parseColor(s);
+      } catch (Throwable t) {
+      }
+      return def;
+    }
+
+    static void card(Context c, android.widget.RemoteViews rv, JSONObject th) {
+      rv.setInt(rid(c, "qmx_bg", "id"), "setColorFilter", col(th, "bg", 0xFFFFFFFF));
+      rv.setInt(rid(c, "qmx_bd", "id"), "setColorFilter", col(th, "bd", 0xFFDFE2F0));
+    }
+
+    static void txt(Context c, android.widget.RemoteViews rv, String id, String s, int color) {
+      int v = rid(c, id, "id");
+      rv.setTextViewText(v, s);
+      rv.setTextColor(v, color);
+    }
+
+    static void ico(Context c, android.widget.RemoteViews rv, String id, String drawable, int color) {
+      int v = rid(c, id, "id");
+      int d = rid(c, drawable, "drawable");
+      if (d != 0) rv.setImageViewResource(v, d);
+      rv.setInt(v, "setColorFilter", color);
+    }
+
+    static void show(Context c, android.widget.RemoteViews rv, String id, boolean on) {
+      rv.setViewVisibility(rid(c, id, "id"), on ? android.view.View.VISIBLE : android.view.View.GONE);
+    }
+
+    static void tap(Context c, android.widget.RemoteViews rv, String id, PendingIntent pi) {
+      if (pi != null) rv.setOnClickPendingIntent(rid(c, id, "id"), pi);
+    }
+
+    static int piFlags() {
+      int fl = PendingIntent.FLAG_UPDATE_CURRENT;
+      if (Build.VERSION.SDK_INT >= 23) fl |= PendingIntent.FLAG_IMMUTABLE;
+      return fl;
+    }
+
+    /** يفتح التطبيق على صفحة معيّنة (qm_go). نية صريحة بإجراء خاص كي تصل onNewIntent دائماً. */
+    static PendingIntent open(Context c, String tab) {
+      try {
+        Intent li = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+        if (li == null || li.getComponent() == null) return null;
+        int ix = -1;
+        for (int i = 0; i < TABS.length; i++) if (TABS[i].equals(tab)) ix = i;
+        if (ix < 0) {
+          tab = "rb";
+          ix = TABS.length - 1;
+        }
+        Intent in = new Intent("qm.widget.open");
+        in.setComponent(li.getComponent());
+        in.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        in.putExtra("qm_go", tab);
+        return PendingIntent.getActivity(c, 7100 + ix, in, piFlags());
+      } catch (Throwable t) {
+        return null;
+      }
+    }
+
+    /** ضغطة تُخزَّن في الطابور بلا فتح التطبيق (إنجاز مهمة / تسجيل صلاة). */
+    static PendingIntent act(Context c, String k, String a, String b) {
+      try {
+        Intent in = new Intent(c, WKActReceiver.class);
+        in.setAction("qm.widget.act");
+        in.setData(Uri.parse("qm://act/" + k + "/" + a + "/" + b));
+        in.putExtra("k", k);
+        in.putExtra("a", a);
+        in.putExtra("b", b);
+        return PendingIntent.getBroadcast(c, ("act" + k + "/" + a + "/" + b).hashCode(), in, piFlags());
+      } catch (Throwable t) {
+        return null;
+      }
+    }
+  }
+
+  /** ودجت «قائمة المهام»: علامة الإنجاز تُسجَّل في الطابور وتختفي المهمة فوراً. */
+  public static class TaskWidget extends WKBase {
+    static final int MAXR = 7;
+
+    static android.widget.RemoteViews build(Context c, int h) {
+      android.widget.RemoteViews rv =
+          new android.widget.RemoteViews(c.getPackageName(), rid(c, "qm_wk_tasks", "layout"));
+      JSONObject x = wkData(c);
+      JSONArray q = wkQueue(c);
+      JSONObject th = x.optJSONObject("th");
+      int fg = col(th, "fg", 0xFF1A1F4D), mu = col(th, "mu", 0xFF6B7090), ac = col(th, "ac", 0xFF1A237E);
+      card(c, rv, th);
+      ico(c, rv, "qmt_hi", "qmx_ic_td", ac);
+      ico(c, rv, "qmt_add", "qmx_ic_plus", ac);
+      txt(c, rv, "qmt_ht", "قائمة المهام", fg);
+      tap(c, rv, "qmt_hd", open(c, "td"));
+      tap(c, rv, "qmt_add", open(c, "td+"));
+      JSONObject tk = x.optJSONObject("tk");
+      java.util.HashSet<Long> gone = new java.util.HashSet<>();
+      for (int i = 0; i < q.length(); i++) {
+        JSONObject e = q.optJSONObject(i);
+        if (e != null && "td".equals(e.optString("k"))) gone.add(e.optLong("i", -1L));
+      }
+      ArrayList<Long> ids = new ArrayList<>();
+      ArrayList<String> txs = new ArrayList<>();
+      JSONArray o = tk == null ? null : tk.optJSONArray("o");
+      if (o != null) {
+        for (int i = 0; i < o.length(); i++) {
+          JSONObject it = o.optJSONObject(i);
+          if (it == null) continue;
+          long id = it.optLong("i", -1L);
+          String t = it.optString("t", "");
+          if (t.length() == 0 || gone.contains(id)) continue;
+          ids.add(id);
+          txs.add(t);
+        }
+      }
+      boolean has = tk != null;
+      int total = has ? Math.max(ids.size(), tk.optInt("n", 0) - gone.size()) : 0;
+      int room = Math.max(1, Math.min(MAXR, (h - 56) / 36));
+      if (total > room) room = Math.max(1, Math.min(MAXR, (h - 74) / 36));
+      int shown = Math.min(room, ids.size());
+      txt(c, rv, "qmt_hc", has && total > 0 ? total + " متبقية" : "", mu);
+      for (int i = 1; i <= MAXR; i++) {
+        boolean on = i <= shown;
+        show(c, rv, "qmt_r" + i, on);
+        if (!on) continue;
+        txt(c, rv, "qmt_t" + i, txs.get(i - 1), fg);
+        ico(c, rv, "qmt_c" + i, "qmx_ic_circle", ac);
+        tap(c, rv, "qmt_c" + i, act(c, "td", String.valueOf(ids.get(i - 1)), ""));
+        PendingIntent op = open(c, "td");
+        tap(c, rv, "qmt_t" + i, op);
+        tap(c, rv, "qmt_r" + i, op);
+      }
+      int rest = total - shown;
+      txt(c, rv, "qmt_more", "وغيرها (" + rest + ")", mu);
+      show(c, rv, "qmt_more", rest > 0 && shown > 0);
+      show(c, rv, "qmt_em", shown == 0);
+      if (shown == 0) txt(c, rv, "qmt_em", has ? "لا مهام متبقية" : "افتح التطبيق لعرض مهامك", mu);
+      return rv;
+    }
+  }
+
+  /** ودجت «متابعة الصلاة»: جامع/بيت لكل صلاة؛ التسجيل فقط على الفارغ، وتعديل المسجَّل من التطبيق. */
+  public static class PrayerWidget extends WKBase {
+    static final String[] K = {"f", "d", "a", "m", "i"};
+    static final String[] N = {"الفجر", "الظهر", "العصر", "المغرب", "العشاء"};
+
+    /** حالة الصلاة اليوم: من اللقطة، ثم ما سُجّل من الودجت ولم يسحبه التطبيق بعد. */
+    static String state(JSONObject x, JSONArray q, String p) {
+      String today = WidgetProvider.today(), s = "";
+      JSONObject pr = x.optJSONObject("pr");
+      if (pr != null && today.equals(pr.optString("d", ""))) {
+        JSONObject m = pr.optJSONObject("s");
+        if (m != null) s = m.optString(p, "");
+      }
+      for (int i = 0; i < q.length(); i++) {
+        JSONObject e = q.optJSONObject(i);
+        if (e == null || s.length() > 0) continue;
+        if ("pr".equals(e.optString("k")) && today.equals(e.optString("day")) && p.equals(e.optString("p"))) {
+          s = e.optString("v", "");
+        }
+      }
+      return s;
+    }
+
+    static void pill(
+        Context c, android.widget.RemoteViews rv, String bgId, String txId, String label, boolean on, int ac, int mu, int bg) {
+      ico(c, rv, bgId, on ? "qmx_pill_on" : "qmx_pill_off", on ? ac : mu);
+      txt(c, rv, txId, label, on ? bg : mu);
+    }
+
+    static android.widget.RemoteViews build(Context c, int h) {
+      android.widget.RemoteViews rv =
+          new android.widget.RemoteViews(c.getPackageName(), rid(c, "qm_wk_pray", "layout"));
+      JSONObject x = wkData(c);
+      JSONArray q = wkQueue(c);
+      JSONObject th = x.optJSONObject("th");
+      int fg = col(th, "fg", 0xFF1A1F4D), mu = col(th, "mu", 0xFF6B7090), ac = col(th, "ac", 0xFF1A237E);
+      int bg = col(th, "bg", 0xFFFFFFFF), bad = col(th, "bad", 0xFFC62828);
+      card(c, rv, th);
+      ico(c, rv, "qmp_hi", "qmx_ic_pr", ac);
+      txt(c, rv, "qmp_ht", "متابعة الصلاة", fg);
+      tap(c, rv, "qmp_hd", open(c, "pr"));
+      int done = 0;
+      for (int i = 0; i < 5; i++) {
+        String k = K[i], s = state(x, q, k);
+        boolean m = "m".equals(s), b = "h".equals(s);
+        if (m || b) done++;
+        txt(c, rv, "qmp_n" + i, N[i], "x".equals(s) ? bad : fg);
+        pill(c, rv, "qmp_ab" + i, "qmp_at" + i, "جامع", m, ac, mu, bg);
+        pill(c, rv, "qmp_bb" + i, "qmp_bt" + i, "بيت", b, ac, mu, bg);
+        boolean free = s.length() == 0;
+        tap(c, rv, "qmp_a" + i, free ? act(c, "pr", k, "m") : open(c, "pr"));
+        tap(c, rv, "qmp_b" + i, free ? act(c, "pr", k, "h") : open(c, "pr"));
+      }
+      JSONObject pr = x.optJSONObject("pr");
+      int st = (pr != null && WidgetProvider.today().equals(pr.optString("d", ""))) ? pr.optInt("st", 0) : 0;
+      txt(c, rv, "qmp_hs", st > 0 ? st + " يوم متتالٍ" : "", mu);
+      txt(c, rv, "qmp_hc", done + "/5", done == 5 ? ac : mu);
+      return rv;
+    }
+  }
+
+  /** ودجت «التذكيرات»: تذكيرات اليوم كما تظهر في واجهة التطبيق؛ اللمس يفتح الصفحة المعنية. */
+  public static class RemindWidget extends WKBase {
+    static final int MAXR = 6;
+
+    static android.widget.RemoteViews build(Context c, int h) {
+      android.widget.RemoteViews rv =
+          new android.widget.RemoteViews(c.getPackageName(), rid(c, "qm_wk_rem", "layout"));
+      JSONObject x = wkData(c);
+      JSONObject th = x.optJSONObject("th");
+      int fg = col(th, "fg", 0xFF1A1F4D), mu = col(th, "mu", 0xFF6B7090), ac = col(th, "ac", 0xFF1A237E);
+      card(c, rv, th);
+      ico(c, rv, "qmr_hi", "qmx_ic_rem", ac);
+      txt(c, rv, "qmr_ht", "التذكيرات", fg);
+      tap(c, rv, "qmr_hd", open(c, "rb"));
+      JSONArray rm = x.optJSONArray("rm");
+      boolean fresh = WidgetProvider.today().equals(x.optString("d", ""));
+      int n = (fresh && rm != null) ? rm.length() : 0;
+      int room = Math.max(1, Math.min(MAXR, (h - 56) / 46));
+      if (n > room) room = Math.max(1, Math.min(MAXR, (h - 74) / 46));
+      int shown = Math.min(room, n);
+      txt(c, rv, "qmr_hc", n > 0 ? String.valueOf(n) : "", mu);
+      for (int i = 1; i <= MAXR; i++) {
+        boolean on = i <= shown;
+        show(c, rv, "qmr_r" + i, on);
+        if (!on) continue;
+        JSONObject it = rm.optJSONObject(i - 1);
+        if (it == null) it = new JSONObject();
+        String k = it.optString("k", "rem");
+        String ic = "qmx_ic_" + k;
+        if (rid(c, ic, "drawable") == 0) ic = "qmx_ic_rem";
+        ico(c, rv, "qmr_i" + i, ic, ac);
+        txt(c, rv, "qmr_t" + i, it.optString("t", ""), fg);
+        String s = it.optString("s", "");
+        txt(c, rv, "qmr_s" + i, s, mu);
+        show(c, rv, "qmr_s" + i, s.length() > 0);
+        tap(c, rv, "qmr_r" + i, open(c, it.optString("g", "rb")));
+      }
+      int rest = n - shown;
+      txt(c, rv, "qmr_more", "وغيرها (" + rest + ")", mu);
+      show(c, rv, "qmr_more", rest > 0 && shown > 0);
+      show(c, rv, "qmr_em", shown == 0);
+      if (shown == 0) {
+        txt(c, rv, "qmr_em", (rm == null || !fresh) ? "افتح التطبيق لتحديث تذكيرات اليوم" : "لا تذكيرات الآن", mu);
+      }
+      return rv;
+    }
+  }
+
+  /** يستقبل ضغطة الودجت ويخزّنها في الطابور ثم يحدّث الودجت فوراً (بلا فتح التطبيق). */
+  public static class WKActReceiver extends BroadcastReceiver {
+    @Override
+    public void onReceive(Context c, Intent in) {
+      try {
+        String k = in.getStringExtra("k"), a = in.getStringExtra("a"), b = in.getStringExtra("b");
+        if (k == null || a == null) return;
+        synchronized (WK_LOCK) {
+          JSONArray q = wkQueue(c);
+          if (q.length() >= 200) return;
+          JSONObject e = new JSONObject();
+          if ("td".equals(k)) {
+            long id = Long.parseLong(a);
+            for (int i = 0; i < q.length(); i++) {
+              JSONObject o = q.optJSONObject(i);
+              if (o != null && "td".equals(o.optString("k")) && o.optLong("i", -1L) == id) return;
+            }
+            e.put("k", "td");
+            e.put("i", id);
+          } else if ("pr".equals(k)) {
+            boolean okK = false;
+            for (String p : PrayerWidget.K) if (p.equals(a)) okK = true;
+            if (!okK || !("m".equals(b) || "h".equals(b))) return;
+            if (PrayerWidget.state(wkData(c), q, a).length() > 0) return;
+            e.put("k", "pr");
+            e.put("p", a);
+            e.put("v", b);
+            e.put("day", WidgetProvider.today());
+          } else {
+            return;
+          }
+          e.put("t", System.currentTimeMillis());
+          q.put(e);
+          wkPrefs(c).edit().putString("q", q.toString()).commit();
+        }
+        WKBase.updateAll(c);
+      } catch (Throwable t) {
+      }
+    }
+  }
+  // ===== WK-END =====
 
   public static class AlarmReceiver extends BroadcastReceiver {
     @Override
