@@ -683,6 +683,112 @@ public class PdfScanPlugin extends Plugin {
     }
   }
 
+  /* مشاركة عدة ملفات دفعة واحدة: files = [{path,name,mime}] (المسارات ملفات على الجهاز أو في الكاش) */
+  @PluginMethod
+  public void shareFiles(PluginCall call) {
+    try {
+      JSArray arr = call.getArray("files");
+      if (arr == null || arr.length() == 0) { call.reject("bad args"); return; }
+      java.io.File dir = new java.io.File(getContext().getCacheDir(), "qshare");
+      if (!dir.exists()) dir.mkdirs();
+      java.io.File[] old = dir.listFiles();
+      if (old != null) for (java.io.File o : old) o.delete();
+      final java.util.ArrayList<Uri> uris = new java.util.ArrayList<Uri>();
+      java.util.HashSet<String> used = new java.util.HashSet<String>();
+      String mime0 = null;
+      boolean same = true;
+      for (int i = 0; i < arr.length(); i++) {
+        JSONObject o = arr.getJSONObject(i);
+        String p = o.optString("path", "");
+        String name = o.optString("name", "file");
+        String mime = o.optString("mime", "application/octet-stream");
+        if (p.length() == 0) continue;
+        java.io.File src = new java.io.File(p);
+        if (!src.exists()) continue;
+        String safe = name.replaceAll("[\\\\/:*?\"<>|]", "_");
+        if (safe.length() == 0) safe = "file";
+        String base = safe, ext = "";
+        int dot = safe.lastIndexOf('.');
+        if (dot > 0) { base = safe.substring(0, dot); ext = safe.substring(dot); }
+        int n = 1;
+        while (!used.add(safe.toLowerCase())) { n++; safe = base + " (" + n + ")" + ext; }
+        java.io.File dst = new java.io.File(dir, safe);
+        java.io.InputStream in = new java.io.FileInputStream(src);
+        java.io.FileOutputStream out = new java.io.FileOutputStream(dst, false);
+        try {
+          byte[] buf = new byte[65536];
+          int r;
+          while ((r = in.read(buf)) > 0) out.write(buf, 0, r);
+        } finally { in.close(); out.close(); }
+        uris.add(androidx.core.content.FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", dst));
+        if (mime0 == null) mime0 = mime; else if (!mime0.equals(mime)) same = false;
+      }
+      if (uris.isEmpty()) { call.reject("missing"); return; }
+      final Intent it = new Intent(uris.size() == 1 ? Intent.ACTION_SEND : Intent.ACTION_SEND_MULTIPLE);
+      it.setType(same && mime0 != null ? mime0 : "*/*");
+      if (uris.size() == 1) it.putExtra(Intent.EXTRA_STREAM, uris.get(0));
+      else it.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+      it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      final Intent ch = Intent.createChooser(it, "share");
+      getActivity().runOnUiThread(() -> {
+        try { getActivity().startActivity(ch); call.resolve(); }
+        catch (Throwable e) { call.reject("share: " + e); }
+      });
+    } catch (Throwable e) {
+      call.reject("share: " + e);
+    }
+  }
+
+  /* حفظ نسخة من ملف في مجلد التنزيلات (Downloads) عبر MediaStore — أندرويد 10 وما فوق بلا صلاحيات */
+  @PluginMethod
+  public void saveFile(PluginCall call) {
+    final String p = call.getString("path");
+    final String name = call.getString("name", "file");
+    final String mime = call.getString("mime", "application/octet-stream");
+    if (p == null || p.length() == 0) { call.reject("bad args"); return; }
+    if (Build.VERSION.SDK_INT < 29) { call.reject("legacy"); return; }
+    Uri u = null;
+    android.content.ContentResolver cr = getContext().getContentResolver();
+    try {
+      java.io.File src = new java.io.File(p);
+      if (!src.exists()) { call.reject("missing"); return; }
+      String safe = name.replaceAll("[\\\\/:*?\"<>|]", "_");
+      if (safe.length() == 0) safe = "file";
+      android.content.ContentValues cv = new android.content.ContentValues();
+      cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, safe);
+      cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime);
+      cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+      cv.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+      u = cr.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+      if (u == null) { call.reject("insert"); return; }
+      java.io.InputStream in = new java.io.FileInputStream(src);
+      java.io.OutputStream out = cr.openOutputStream(u);
+      if (out == null) { in.close(); throw new java.io.IOException("no stream"); }
+      try {
+        byte[] buf = new byte[65536];
+        int r;
+        while ((r = in.read(buf)) > 0) out.write(buf, 0, r);
+        out.flush();
+      } finally { in.close(); out.close(); }
+      android.content.ContentValues done = new android.content.ContentValues();
+      done.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+      cr.update(u, done, null, null);
+      String shown = safe;
+      Cursor c = null;
+      try {
+        c = cr.query(u, new String[]{ android.provider.MediaStore.MediaColumns.DISPLAY_NAME }, null, null, null);
+        if (c != null && c.moveToFirst()) shown = c.getString(0);
+      } catch (Throwable ignore) {
+      } finally { if (c != null) c.close(); }
+      JSObject res = new JSObject();
+      res.put("name", shown);
+      call.resolve(res);
+    } catch (Throwable e) {
+      if (u != null) { try { cr.delete(u, null, null); } catch (Throwable ignore) {} }
+      call.reject("save: " + e);
+    }
+  }
+
   /* شعار التطبيق كصورة كبيرة في الإشعار (الأيقونة الصغيرة يفرض أندرويد أن تكون صورة ظلّية أحادية اللون) */
   private static android.graphics.Bitmap appIcon(Context c) {
     try {
