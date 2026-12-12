@@ -33,6 +33,7 @@ function draw(){
  $('#nav').innerHTML=tabs.map(([k,i,n])=>`<button type="button" class="${k==tab||(k=='td'&&tab=='gl')?'on':''}" onclick="go('${k}')">${i}<br>${n}</button>`).join('');
  const vm=$('#v'),chg=tab!==drawnTab,y0=window.scrollY;drawnTab=tab;try{sessionStorage.setItem('qmTab',tab)}catch(e){}vm.classList.toggle('na',!chg);
  vm.innerHTML={home:home,jz:jz,al:alarms,st:stats,ar:archive,nb:notebook,se:settings,ap:appearance,re:reminders,ct:conts,bk:backup,pr:prayer,td:todos,pv:privPage,gl:goalsPage,ex:examPage,rv:revPage,wr:wrdPage,jm:jmPage,hp:hpPage,kh:khPage,tc:tcPage,lb:libPage,hq:hqPage}[tab]();
+ remBellUi();
  if(!chg&&Math.abs(window.scrollY-y0)>1){try{window.scrollTo({top:y0,behavior:'instant'})}catch(e){window.scrollTo(0,y0)}}
 }
 /* ---------- المهام ---------- */
@@ -336,8 +337,18 @@ let remOpen=0,remY=null;
 function remHomeHtml(){const L=(S.rem||[]).filter(r=>r.hm).sort((a,b)=>a.at.localeCompare(b.at));if(!L.length)return '';
  return `<div class="c"><b>🔔 تذكيراتي</b>${L.map(r=>{const t=new Date(r.at);return `<div class="row" style="flex-wrap:nowrap;gap:8px;padding:7px 0;border-top:1px solid var(--bd)"><div style="flex:1;min-width:0"><div style="${r.done?'color:var(--mut)':''}">${esc(r.t)}</div><div class="m">${D[t.getDay()]} • ${ymd(t)} • ${hm(t)}${r.done?' • ✅':''}</div></div><button type="button" class="g" style="padding:2px 9px" onclick="remHm(${r.id})">×</button></div>`}).join('')}</div>`}
 function remHm(id){const r=(S.rem||[]).find(x=>x.id==id);if(!r)return;r.hm=r.hm?0:1;save();draw();toast(r.hm?'أُضيف لتذكيرات الواجهة (اسحب الواجهة لتحت لتراه)':'أُزيل من تذكيرات الواجهة')}
+/* عدد التذكيرات التي تحتاج تنفيذاً: «تذكيراتي» = كل تذكير لم يُنجز، وكل بطاقة أخرى (أهداف، صلاة، ورد، ختمة، صفحات صعبة، مراجعة) = واحد لكل بطاقة */
+function remCount(){const off=S.remOff||{};let n=(S.rem||[]).filter(r=>r.hm&&!r.done).length;
+ REM_SRC.filter(x=>!off[x[0]]).forEach(x=>{const h=x[2]();if(h)n+=Math.max(1,(String(h).match(/<div class="c[ "]/g)||[]).length)});return n}
+/* جرس صغير بجانب اسم التطبيق بالرقم: يُحدَّث بعد كل رسم (مؤجّلاً ومجمّعاً) وكل دقيقة */
+let remBT=0;
+function remBellUi(){if(remBT)return;remBT=setTimeout(()=>{remBT=0;try{const br=document.querySelector('header .brand');if(!br)return;let b=$('#hdBell');
+  if(!b){b=document.createElement('button');b.id='hdBell';b.type='button';b.className='hdbell';b.onclick=remBell;br.appendChild(b)}
+  const n=remCount(),k=n+'|'+S.lang;if(b._k!==k){b._k=k;b.innerHTML=svg('bell')+(n?`<i>${n>9?'9+':n}</i>`:'');b.classList.toggle('z',!n);b.setAttribute('aria-label',trL('التذكيرات')+(n?' ('+n+')':''))}}catch(e){dbg(e)}},120)}
+function remBell(){if(!remCount()){toast('لا توجد تذكيرات تحتاج تنفيذاً الآن');return}remOpen=1;if(tab=='home'){draw();window.scrollTo(0,0)}else go('home')}
+setInterval(()=>{if(!document.hidden)remBellUi()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)remBellUi()});
 function remBox(){const off=S.remOff||{},cs=[remHomeHtml(),...REM_SRC.filter(x=>!off[x[0]]).map(x=>x[2]())].filter(Boolean);if(!cs.length)return '';
- if(!remOpen)return `<div id="remP" style="position:relative;height:0"><div id="remS" style="position:absolute;left:0;right:0;bottom:12px;height:56px;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:0 14px;border-radius:16px;background:color-mix(in srgb,var(--bd) 38%,transparent);border:1px solid color-mix(in srgb,var(--bd) 55%,transparent);opacity:0;pointer-events:none"><span id="remA" style="width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,var(--pri) 45%,transparent);color:var(--tx);display:flex;align-items:center;justify-content:center;flex:none;font-size:14px;transition:transform .2s">⬇</span><span id="remT" style="flex:1;text-align:center;font-weight:600;font-size:14px;opacity:.8">اسحب لعرض التذكيرات (${cs.length})</span></div></div>`;
+ if(!remOpen)return `<div id="remP" style="position:relative;height:0"><div id="remS" style="position:absolute;left:0;right:0;bottom:12px;height:56px;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:0 14px;border-radius:16px;background:color-mix(in srgb,var(--bd) 38%,transparent);border:1px solid color-mix(in srgb,var(--bd) 55%,transparent);opacity:0;pointer-events:none"><span id="remA" style="width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,var(--pri) 45%,transparent);color:var(--tx);display:flex;align-items:center;justify-content:center;flex:none;font-size:14px;transition:transform .2s">⬇</span><span id="remT" style="flex:1;text-align:center;font-weight:600;font-size:14px;opacity:.8">اسحب لعرض التذكيرات (${remCount()||cs.length})</span></div></div>`;
  return `<div id="remC" style="display:flow-root">${cs.join('')}<button type="button" class="g" onclick="remHide()" style="width:100%;margin:0 0 10px;padding:8px">إخفاء التذكيرات</button></div>`}
 /* سحب الواجهة لتحت يُظهر التذكيرات: الحركة بـ transform فقط (سلسة)، والتحديث يتعطل حتى تُفتح */
 let remD=null,remRaf=0;const REM_T=60,REM_MAX=84;
@@ -1240,15 +1251,16 @@ const meas=(ff,t)=>{c.font=fs+'px '+(ff||base);return c.measureText(t).width};le
   let x=rtl?(al=='center'?(xl+xr+tw)/2:al=='end'?xl+tw:xr):(al=='center'?(xl+xr-tw)/2:al=='end'?xr-tw:xl);
   ln.forEach(sg=>{c.font=fs+'px '+(sg.f||base);c.fillStyle=sg.c||fg;c.direction=rtl?'rtl':'ltr';c.textAlign='left';if(rtl){x-=sg.w;c.fillText(sg.t,x,y)}else{c.fillText(sg.t,x,y);x+=sg.w}})});row=L.next})}
 async function nbDrawObj(c,o,W){const im=new Image();await new Promise(r=>{im.onload=r;im.onerror=r;im.src=o.src});if(!im.width)return;const k=o.c||{l:0,t:0,r:0,b:0},cw=1-k.l-k.r,ch=1-k.t-k.b,vis=o.ar*cw/ch,w=o.w*W;c.drawImage(im,k.l*im.width,k.t*im.height,cw*im.width,ch*im.height,o.x*W,o.y*W,w,w/vis)}
-async function nbRenderPage(b,n){const f=nbF(b,n),lh=Math.round(f.fs*1.9),H=lh*17,W=b.pw||330,sc=2,pp=nbPP(b,n),dk=pp.pc&&lum(pp.pc)<.4,fg=pp.pc?(dk?'#eceff1':'#222'):'#222',ln=pp.pc?(dk?'rgba(255,255,255,.22)':'rgba(0,0,0,.16)'):'#cfd8d2';
+let nbExpSc=4;/* دقة التصدير بحسب عدد الصفحات (5 أو 4 أو 3 أضعاف) حتى لا تتشبّع الذاكرة */
+async function nbRenderPage(b,n){const f=nbF(b,n),lh=Math.round(f.fs*1.9),H=lh*17,W=b.pw||330,sc=nbExpSc,pp=nbPP(b,n),dk=pp.pc&&lum(pp.pc)<.4,fg=pp.pc?(dk?'#eceff1':'#222'):'#222',ln=pp.pc?(dk?'rgba(255,255,255,.22)':'rgba(0,0,0,.16)'):'#cfd8d2';
  const cv=document.createElement('canvas');cv.width=W*sc;cv.height=H*sc;const c=cv.getContext('2d');c.scale(sc,sc);c.fillStyle=pp.pc||'#ffffff';c.fillRect(0,0,W,H);nbRule(c,pp.paper,W,H,lh,ln);
  const hs=(n.sk||[]).filter(s=>s.k=='h');if(hs.length){const t=document.createElement('canvas');t.width=W*sc;t.height=H*sc;const g=t.getContext('2d');g.scale(sc,sc);hs.forEach(s=>nbStroke(g,s,W));c.globalAlpha=.42;c.drawImage(t,0,0,W,H);c.globalAlpha=1}
  await nbDrawText(c,b,n,f,lh,W,H,fg);for(const o of(n.im||[]))await nbDrawObj(c,o,W);(n.sk||[]).filter(s=>s.k!='h').forEach(s=>nbStroke(c,s,W));
  c.strokeStyle='#b7c2ba';c.lineWidth=1;c.strokeRect(.5,.5,W-1,H-1);return cv}
 async function nbExport(){const b=nbK();toast('جارٍ تجهيز الملف...');try{await document.fonts.ready}catch(e){dbg(e)}
- const cvs=[];for(const n of b.notes)cvs.push(await nbRenderPage(b,n));
+ nbExpSc=b.notes.length<=6?5:b.notes.length<=16?4:3;const cvs=[];for(const n of b.notes){const cv=await nbRenderPage(b,n);cvs.push(cv.toDataURL('image/png'));cv.width=cv.height=0}
  const cvImg=await nbCoverImg(b);
- {const v=$('#pv');v.innerHTML=`<div dir="${S.lang=='en'?'ltr':'rtl'}" style="font-family:system-ui,Tahoma,sans-serif"><div style="page-break-after:always;display:flex;flex-direction:column;align-items:center;padding-top:70px"><div style="width:300px">${cvImg?`<img alt="" src="${cvImg}" style="width:100%;border-radius:14px">`:''}</div><div style="font-size:22px;font-weight:700;margin-top:24px">${esc(b.name)}</div><div style="color:#666;margin-top:6px">${esc(b.desc||'')} • ${ymd(new Date())}</div></div>${cvs.map((c,i)=>`<div style="${i?'page-break-before:always;':''}text-align:center;padding-top:10px"><img alt="" src="${c.toDataURL('image/png')}" style="width:100%;max-width:720px;border-radius:4px"><div style="font-size:11px;color:#777;margin-top:6px">${trL('صفحة '+(i+1)+' / '+cvs.length)}</div></div>`).join('')}</div>`;
+ {const v=$('#pv');v.innerHTML=`<div dir="${S.lang=='en'?'ltr':'rtl'}" style="font-family:system-ui,Tahoma,sans-serif"><div style="page-break-after:always;display:flex;flex-direction:column;align-items:center;padding-top:70px"><div style="width:300px">${cvImg?`<img alt="" src="${cvImg}" style="width:100%;border-radius:14px">`:''}</div><div style="font-size:22px;font-weight:700;margin-top:24px">${esc(b.name)}</div><div style="color:#666;margin-top:6px">${esc(b.desc||'')} • ${ymd(new Date())}</div></div>${cvs.map((c,i)=>`<div style="${i?'page-break-before:always;':''}text-align:center;padding-top:10px"><img alt="" src="${c}" style="width:100%;max-width:720px;border-radius:4px"><div style="font-size:11px;color:#777;margin-top:6px">${trL('صفحة '+(i+1)+' / '+cvs.length)}</div></div>`).join('')}</div>`;
   if(await qPrintHtml((()=>{const t=document.createElement('div');t.innerHTML=v.innerHTML;return t.innerHTML})(),b.name||'notebook')){v.innerHTML='';return}
   window.addEventListener('afterprint',()=>{v.innerHTML=''},{once:true});setTimeout(()=>window.print(),120)}}
 /* طباعة/حفظ PDF: داخل التطبيق عبر نافذة الطباعة الأصلية في أندرويد (window.print لا تعمل في WebView) */
@@ -1262,18 +1274,21 @@ const dkey=(y,m,d)=>y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'
 const prQ=k=>{const d=prP().days[k]||{};return PK.every(p=>!d[p]||!d[p].s)};
 function prStreak(P){const ok=r=>r&&r.s&&r.s!='x';let fs=0;for(let i=0;i<90;i++){const k=ymd(new Date(Date.now()-i*864e5)),r=P.days[k]||{};if(PK.every(p=>ok(r[p])))fs++;else if(i>0)break;else continue}return fs}
 let prTab='p',prNoteOpen=false;
-let qyOpen=false,qyCalOpen=false,qY=0,qM=0,qD=1;
+let qyOpen=false,qyCalOpen=false,qyNoteOpen=false,qY=0,qM=0,qD=1;
 const qy0=()=>{if(!qY){const n=new Date();qY=prY||n.getFullYear();qM=prY?prM:n.getMonth();qD=prY?prD:n.getDate()}};
 function qyPage(P,today,MN,WD,ys){qy0();const dim=new Date(qY,qM+1,0).getDate(),fd=new Date(qY,qM,1).getDay();if(qD>dim)qD=dim;
- const ks=dkey(qY,qM,qD),q=(P.days[ks]||{}).q||{},s=q.s||'';let y=0,n=0,u=0,r=0,cells='<div></div>'.repeat(fd);
+ const ks=dkey(qY,qM,qD),q=(P.days[ks]||{}).q||{},s=q.s||'',qn=(P.days[ks]||{}).qn||'';let y=0,n=0,u=0,r=0,cells='<div></div>'.repeat(fd);
  for(let d=1;d<=dim;d++){const k=dkey(qY,qM,d),e=(P.days[k]||{}).q,tr=P.qs&&k>=P.qs&&k<=today;if(e&&e.s=='y'){y++;r+=+e.r||0}else if(e&&e.s=='n')n++;else if(tr)u++;
-  cells+=`<div class="pd${P.qs===k?' qs':''}${e&&e.s=='y'?' qy':''}${e&&e.s=='n'?' qn':''}${d===qD?' sel':''}${k>today?' fu':''}" onclick="qD=${d};draw()">${d}${(tr&&!e)?'<span class="pq">?</span>':''}</div>`}
+  cells+=`<div class="pd${P.qs===k?' qs':''}${e&&e.s=='y'?' qy':''}${e&&e.s=='n'?' qn':''}${(P.days[k]||{}).qn?' pn':''}${d===qD?' sel':''}${k>today?' fu':''}" onclick="qD=${d};draw()">${d}${(tr&&!e)?'<span class="pq">?</span>':''}</div>`}
  return `<div class="c"><div class="row sp" style="flex-wrap:nowrap"><button type="button" class="pbtn bk" onclick="qyNav(-1)">${svg('chev')}</button><div class="row" style="flex-wrap:nowrap;gap:6px"><select onchange="qM=+this.value;draw()" style="margin:0">${MN.map((n,i)=>`<option value="${i}" ${i==qM?'selected':''}>${n}</option>`).join('')}</select><select onchange="qY=+this.value;draw()" style="margin:0">${ys.map(y=>`<option ${y==qY?'selected':''}>${y}</option>`).join('')}</select></div><button type="button" class="pbtn" onclick="qyNav(1)">${svg('chev')}</button></div>
  <div class="row sp" style="margin-top:10px;cursor:pointer" onclick="qyCalOpen=!qyCalOpen;draw()"><span class="m">${qyCalOpen?'▴':'▾'} الأيام</span><span class="m">اليوم المحدد: ${qD}</span></div>${qyCalOpen?`<div class="pcal m" style="margin:6px 0 4px">${WD.map(x=>`<div>${x}</div>`).join('')}</div><div class="pcal">${cells}</div>`:''}
  <div class="row" style="margin-top:10px"><button type="button" style="flex:1" onclick="qyStart()">${P.qs===ks?'هذا يوم البداية':'تعيين هذا اليوم كيوم بداية'}</button></div><div class="m" style="margin-top:6px">${P.qs?'يوم البداية: '+P.qs:'اختر يوماً ثم اضغط «تعيين هذا اليوم كيوم بداية» ليبدأ التتبع.'}</div></div>
  <div class="c"><b>🌙 قيام الليل • ${D[new Date(qY,qM,qD).getDay()]} • ${ks}</b><table class="pt" style="margin-top:6px"><tr><th>قيام الليل</th><th>قمت ✓</th><th>لم أقم ✗</th></tr><tr><td><b>${D[new Date(qY,qM,qD).getDay()]} ${qD}</b></td><td class="pc ${s=='y'?'g':''}" onclick="qySet('y')">${s=='y'?svg('check'):''}</td><td class="pc ${s=='n'?'r':''}" onclick="qySet('n')">${s=='n'?svg('check'):''}</td></tr></table>
  ${s=='y'?`<div class="row sp" style="margin-top:10px;cursor:pointer;flex-wrap:nowrap" onclick="qyOpen=!qyOpen;draw()"><span class="m">${qyOpen?'▴':'▾'} عدد الركعات</span><span class="m">${q.r||0} ركعة</span></div>${qyOpen?`<input type="number" inputmode="numeric" min="0" max="99" id="qyr" value="${q.r||''}" placeholder="اكتب عدد الركعات" oninput="qyRak(this.value)" style="width:100%;margin:6px 0 0;text-align:center">`:''}`:''}
+ <div class="row sp" style="margin-top:12px;cursor:pointer;flex-wrap:nowrap" onclick="qyNoteOpen=!qyNoteOpen;draw()"><span class="m">📝 ملاحظة قيام هذا اليوم${qn&&!qyNoteOpen?' ●':''}</span><span class="m">${qyNoteOpen?'▴':'▾'}</span></div>${qyNoteOpen?`<textarea id="qyn" class="prn" placeholder="اكتب ملاحظتك عن قيام هذا اليوم (مثلاً: ما قرأت به، أو سبب الترك...)" oninput="qyNote(this.value)">${esc(qn)}</textarea>`:''}
  <div class="row" style="margin-top:10px"><span class="chip" style="background:#2e7d32;color:#fff">قمت ${y}</span><span class="chip" style="background:#e53935;color:#fff">لم أقم ${n}</span><span class="chip">غير مسجّل ${u}</span></div><div class="m" style="margin-top:6px">مجموع ركعات ${MN[qM]} ${qY}: ${r}</div></div>`}
+function qyNote(v){const P=prP(),k=dkey(qY,qM,qD),d=P.days[k]=P.days[k]||{};if(String(v).trim())d.qn=String(v).slice(0,2000);else{delete d.qn;if(!Object.keys(d).length)delete P.days[k]}
+ try{const el=document.querySelector('.pd.sel');if(el&&el.classList)el.classList.toggle('pn',!!d.qn)}catch(e){dbg(e)}nbSv()}
 function qyNav(d){qM+=d;if(qM<0){qM=11;qY--}else if(qM>11){qM=0;qY++}qD=1;draw()}
 function qyStart(){const P=prP(),k=dkey(qY,qM,qD);if(P.qs===k)return;if(!P.qs){P.qs=k;save();draw();return}
  $('#sh').innerHTML=shW(`<b>تغيير يوم البداية</b><div class="m" style="margin:6px 0">يوم البداية الحالي ${P.qs} وسيصبح ${k}. هل تريد التغيير؟ اكتب (تأكيد) للتغيير.</div><input id="prc" placeholder="تأكيد" autocomplete="off"><div id="prm" class="m" style="color:var(--bad)"></div><button type="button" onclick="qyStartDo('${k}')">تغيير</button><button type="button" class="g" onclick="$('#sh').innerHTML=''">إلغاء</button>`)}
@@ -1312,7 +1327,8 @@ const PSL={m:'<span style="display:block;background:#c8e6c9">جامع</span>',h:
 const QYS={y:'<span style="display:block;background:#c8e6c9">قمت</span>',n:'<span style="display:block;background:#ffcdd2">لم أقم</span>'};
 function qyCnt(P,keys,today){const c={y:0,n:0,u:0,r:0};keys.forEach(k=>{const e=(P.days[k]||{}).q;if(e&&e.s=='y'){c.y++;c.r+=+e.r||0}else if(e&&e.s=='n')c.n++;else if(P.qs&&k>=P.qs&&k<=today)c.u++});return c}
 function qyRepD(T,H,K,P,keys,today,title){const c=qyCnt(P,keys,today),rows=keys.map(k=>{const e=(P.days[k]||{}).q||{},d=new Date(k+'T00:00:00');return[d.getDate()+'/'+(d.getMonth()+1),D[d.getDay()],e.s?QYS[e.s]:'—',e.s=='y'&&e.r?e.r:'—']});
- return H(title)+K([['قمت',c.y],['لم أقم',c.n],['غير مسجّل',c.u],['مجموع الركعات',c.r]])+T(['التاريخ','اليوم','قيام الليل','الركعات'],rows)}
+ const nt=keys.map(k=>[k,D[new Date(k+'T00:00:00').getDay()],esc((P.days[k]||{}).qn||'').replace(/\n/g,'<br>')]).filter(r=>r[2]);
+ return H(title)+K([['قمت',c.y],['لم أقم',c.n],['غير مسجّل',c.u],['مجموع الركعات',c.r]])+T(['التاريخ','اليوم','قيام الليل','الركعات'],rows)+(nt.length?H('ملاحظات قيام الليل')+T(['التاريخ','اليوم','الملاحظة'],nt):'')}
 function qyRepM(T,H,K,P,today){qy0();const dim=new Date(qY,qM+1,0).getDate(),MN=new Date(qY,qM,1).toLocaleDateString(S.lang=='en'?'en-US':'ar-SY',{month:'long'});return qyRepD(T,H,K,P,[...Array(dim)].map((_,i)=>dkey(qY,qM,i+1)),today,'قيام الليل — '+MN+' '+qY)}
 function qyRepW(T,H,K,P,today){qy0();const b=new Date(qY,qM,qD),ws=new Date(b.getFullYear(),b.getMonth(),b.getDate()-b.getDay());return qyRepD(T,H,K,P,[...Array(7)].map((_,i)=>{const d=new Date(ws.getFullYear(),ws.getMonth(),ws.getDate()+i);return dkey(d.getFullYear(),d.getMonth(),d.getDate())}),today,'قيام الليل — الأسبوع من '+ymd(ws))}
 function qyRepY(T,H,P,today){qy0();const q=[...Array(12)].map((_,m)=>{const dim=new Date(qY,m+1,0).getDate(),c=qyCnt(P,[...Array(dim)].map((_,i)=>dkey(qY,m,i+1)),today);return[new Date(qY,m,1).toLocaleDateString(S.lang=='en'?'en-US':'ar-SY',{month:'long'}),c.y,c.n,c.u,c.r]}),t=q.reduce((a,r)=>a.map((x,i)=>i?x+r[i]:x),['المجموع',0,0,0,0]);return H('قيام الليل — '+qY)+T(['الشهر','قمت','لم أقم','غير مسجّل','الركعات'],[...q,t.map(x=>'<b>'+x+'</b>')])}
@@ -1338,7 +1354,7 @@ function menu(){const P=prof(),R=(f,i,t,x)=>`<a onclick="${f}"><span class="di">
  <div class="dsec">اللغة والمظهر</div>${R("go2('ap')",'palette','اللغة والمظهر','الوضع الليلي والألوان واللغة')}</aside></div>`}
 function go2(t){$('#sh').innerHTML='';if(t=='nb')nbCur=0;go(t)}
 
-Object.assign(EN,{'قيام الليل':'Night prayer (Qiyam)','قمت':'Prayed','لم أقم':'Missed','الركعات':'Rak\'ahs','هل قمت هذا اليوم؟':'Did you pray Qiyam today?','غير مسجّل':'Not recorded'});
+Object.assign(EN,{'ملاحظة قيام هذا اليوم':'Note on tonight\'s prayer','ملاحظات قيام الليل':'Night prayer notes','اكتب ملاحظتك عن قيام هذا اليوم (مثلاً: ما قرأت به، أو سبب الترك...)':'Write a note about this day\'s night prayer (e.g. what you recited, or why you missed it...)','قيام الليل':'Night prayer (Qiyam)','قمت':'Prayed','لم أقم':'Missed','الركعات':'Rak\'ahs','هل قمت هذا اليوم؟':'Did you pray Qiyam today?','غير مسجّل':'Not recorded'});
 
 /* ====================== EXAM-NOTES: دليل قسم «الاختبارات» ======================
  الغرض: قسم تدريبي مستقل (بلا حساب ولا سيرفر): أضف متسابقاً ← سحب مواضع من القرآن ← تقييم الأخطاء ← اعتماد العلامة.
@@ -2413,13 +2429,27 @@ async function libShareMs(ms){const N=libNat();if(!(N&&natIs()))return false;if(
 async function libShare(id){libSX();const m=libM_(id);if(!m)return;if(await libShareNative(m))return;const b=await libBlob(m);if(!b)return;const f=new File([b],m.name,{type:m.type||b.type||'application/octet-stream'});try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:m.name});return}}catch(e){if(e&&e.name=='AbortError')return}libShow(f,m.name)}
 async function libSave(id){libSX();const m=libM_(id);if(m)await libSaveMs([m])}
 /* تنزيل نسخة: على أندرويد تُحفظ في مجلد التنزيلات (saveFile)، وإن لم تتوفر (APK قديم) تُفتح قائمة المشاركة وفيها «حفظ في الملفات/Drive»؛ وعلى المتصفح تنزيل عادي */
-async function libSaveMs(ms){const N=libNat();
- if(N&&natIs()){toast('جارٍ التجهيز…');
-  if(N.saveFile){let ok=0;for(const m of ms){try{const f=await libStage(m);if(!f)continue;await N.saveFile(f);ok++}catch(e){dbg(e,'save')}}
-   if(ok){toast(ok==1?'حُفظت نسخة في مجلد التنزيلات (Downloads)':'حُفظت '+ok+' ملفات في مجلد التنزيلات (Downloads)');return}}
-  if(await libShareMs(ms)){toast('اختر «حفظ في الملفات» أو Drive من القائمة');return}
-  toast('تعذّر حفظ النسخة');return}
- for(const m of ms){const b=await libBlob(m);if(!b)continue;const u=URL.createObjectURL(b);libDlUrl(u,m.name);setTimeout(()=>URL.revokeObjectURL(u),60000);await new Promise(r=>setTimeout(r,300))}}
+function libProg(msg){let d=$('#libPg');if(!msg){if(d)d.remove();return}if(!d){d=document.createElement('div');d.id='libPg';d.setAttribute('role','status');d.style.cssText='position:fixed;bottom:calc(104px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:#1d2036;color:#fff;padding:11px 20px;border-radius:16px;z-index:91;font-size:14px;font-weight:600;box-shadow:0 12px 30px -8px #0008;max-width:88vw;text-align:center';document.body.appendChild(d)}d.textContent=trL(msg)}
+/* تنزيل نسخة: الملف الذي عليه تظليل/تعليقات يُحفظ نسخة جديدة فيها التعديلات (والأصل يبقى كما هو)، وغيره يُحفظ كما هو.
+   على أندرويد تُحفظ في مجلد التنزيلات (saveFile)، وإن لم تتوفر (APK قديم) تُفتح قائمة المشاركة وفيها «حفظ في الملفات/Drive»؛ وعلى المتصفح تنزيل عادي */
+async function libSaveMs(ms){const N=libNat(),nat=!!(N&&natIs()),rest=[];let ok=0,viaShare=0,fail=0;
+ if(nat)toast('جارٍ التجهيز…');
+ for(const m of ms){
+  if(libIsPdf(m)&&libAnN(m)>0){
+   try{const r0=await libAnCopy(m,(i,n)=>{libProg('جارٍ تجهيز النسخة بالتعديلات… '+Math.round(i/n*100)+'%')});libProg('');if(!r0){fail++;continue}
+    const r=await libOutPdf(r0.b,r0.name);if(r=='dl'||r=='web')ok++;else if(r=='share')viaShare++;else if(r!='x')fail++}
+   catch(e){libProg('');dbg(e,'annSave');fail++}
+   continue}
+  if(nat){let done=false;
+   if(N.saveFile){try{const f=await libStage(m);if(f){await N.saveFile(f);ok++;done=true}}catch(e){dbg(e,'save')}}
+   if(!done)rest.push(m);
+   continue}
+  const b=await libBlob(m);if(!b){fail++;continue}const u=URL.createObjectURL(b);libDlUrl(u,m.name);setTimeout(()=>URL.revokeObjectURL(u),60000);ok++;await new Promise(r=>setTimeout(r,300))}
+ if(nat&&rest.length){if(await libShareMs(rest))viaShare++;else fail+=rest.length}
+ if(nat){if(ok&&!viaShare&&!fail)toast(ok==1?'حُفظت نسخة في مجلد التنزيلات (Downloads)':'حُفظت '+ok+' ملفات في مجلد التنزيلات (Downloads)');
+  else if(ok||viaShare){if(viaShare)toast('اختر «حفظ في الملفات» أو Drive من القائمة');else toast('حُفظت '+ok+' ملفات في مجلد التنزيلات (Downloads)')}
+  else toast('تعذّر حفظ النسخة')}
+ else if(fail&&!ok)toast('تعذّر حفظ النسخة')}
 async function libSelShare(){const ms=libSelMs();if(!ms.length)return toast('حدّد ملفاً أولاً');toast('جارٍ التجهيز…');
  if(await libShareMs(ms))return;
  if(natIs()&&ms.length>1){toast('مشاركة عدّة ملفات تحتاج تحديث التطبيق (APK الجديد)');return}
@@ -2892,19 +2922,37 @@ function lvEdUi(){const e=$('#lvE');if(!e||!LV)return;const t=LV.tool,T=[[null,'
  e.innerHTML=`<div class="lvet">${T.map(([k,i,n])=>`<button type="button" class="${t===k?'on':''}" onclick="lvTool(${k?`'${k}'`:'null'})">${svg(i)}<span>${n}</span></button>`).join('')}</div><div class="lver">${cols}${szs}</div>`;const u=$('#lvUn'),r=$('#lvRe');if(u)u.disabled=!LV.undo.length;if(r)r.disabled=!LV.redo.length}
 function lvBusy(m){let b=$('#lvBz');if(!m){if(b)b.remove();return}if(!b){b=document.createElement('div');b.id='lvBz';b.className='lvd';b.innerHTML='<div class="lvdb" style="text-align:center"><div class="lvsp" style="margin:0 auto 14px"></div><b id="lvBzt"></b></div>';$('#libV').appendChild(b)}$('#lvBzt').textContent=m}
 function lvAnPaint(x,items,f){x.save();x.scale(f,f);items.forEach(it=>{if(it.t=='r'){x.save();x.globalAlpha=.42;x.globalCompositeOperation='multiply';x.fillStyle=it.c;it.rs.forEach(q=>x.fillRect(q[0],q[1],q[2],q[3]));x.restore()}else if(it.t=='c'){x.save();x.globalAlpha=.55;x.fillStyle='#ffd600';x.beginPath();x.arc(it.x,it.y,9,0,6.2832);x.fill();x.globalAlpha=.85;x.strokeStyle='#d9a800';x.lineWidth=1.3;x.stroke();x.restore()}else if(it.t=='x'){x.fillStyle=it.c;x.font='600 '+it.z+'px sans-serif';x.textBaseline='top';const rtl=lvAr(it.s);x.direction=rtl?'rtl':'ltr';x.textAlign=rtl?'right':'left';const ax=rtl?it.x+it.w:it.x,ft=(tt,yy)=>{if(it.n){const mw=x.measureText(tt).width,x0=rtl?ax-mw:ax;x.save();x.globalAlpha=.5;x.globalCompositeOperation='multiply';x.fillStyle='#ffd600';x.fillRect(x0-3,yy-it.z*.05,mw+6,it.z*1.3);x.restore()}x.fillText(tt,ax,yy)};let y=it.y+it.z*.2;it.s.split('\n').forEach(par=>{let line='';par.split(' ').forEach(w=>{const tr=line?line+' '+w:w;if(line&&x.measureText(tr).width>it.w){ft(line,y);y+=it.z*1.4;line=w}else line=tr});ft(line,y);y+=it.z*1.4})}else{x.save();x.globalAlpha=it.t=='h'?.4:1;x.globalCompositeOperation=it.t=='h'?'multiply':'source-over';x.strokeStyle=it.c;x.lineWidth=it.w;x.lineCap=it.t=='h'?'butt':'round';x.lineJoin='round';x.stroke(new Path2D(lvD(it.p)));x.restore()}});x.restore()}
+/* بناء ملف PDF من صفحات مصوّرة (جودة عالية) مع رسم التظليل والتعليقات والنصوص فوق كل صفحة.
+   prog(i,np) تُستدعى قبل كل صفحة وإن أعادت false أُلغي البناء (يرجع null) */
+const libQual=np=>np<=40?{s:3,w:2400}:np<=120?{s:2.4,w:2000}:{s:2,w:1800};
+async function libBuildPdf(pdf,np,ans,prog){
+ const enc=new TextEncoder(),parts=[],xr=[],q=libQual(np);let pos=0;const W=b=>{parts.push(b);pos+=b.byteLength},S_=t=>W(enc.encode(t));
+ S_('%PDF-1.4\n');xr[1]=pos;S_('1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n');const kids=[];for(let i=0;i<np;i++)kids.push((5+3*i)+' 0 R');xr[2]=pos;S_('2 0 obj<</Type/Pages/Count '+np+'/Kids['+kids.join(' ')+']>>endobj\n');
+ for(let i=1;i<=np;i++){if(prog&&prog(i-1,np)===false)return null;const pg=await pdf.getPage(i),v1=pg.getViewport({scale:1}),sc=Math.min(q.s,q.w/v1.width),vp=pg.getViewport({scale:sc}),[c,x]=libCanvas(vp.width,vp.height);await pg.render({canvasContext:x,viewport:vp}).promise;lvAnPaint(x,(ans&&ans[i])||[],c.width/1000);
+  const jb=await new Promise(r=>c.toBlob(r,'image/jpeg',.9)),jd=new Uint8Array(await jb.arrayBuffer()),n0=3+3*(i-1),pw=v1.width.toFixed(2),ph=v1.height.toFixed(2);
+  xr[n0]=pos;S_(n0+' 0 obj<</Type/XObject/Subtype/Image/Width '+c.width+'/Height '+c.height+'/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+jd.length+'>>stream\n');W(jd);S_('\nendstream endobj\n');
+  const cs='q '+pw+' 0 0 '+ph+' 0 0 cm /Im0 Do Q';xr[n0+1]=pos;S_((n0+1)+' 0 obj<</Length '+cs.length+'>>stream\n'+cs+'\nendstream endobj\n');
+  xr[n0+2]=pos;S_((n0+2)+' 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 '+pw+' '+ph+']/Resources<</XObject<</Im0 '+n0+' 0 R>>>>/Contents '+(n0+1)+' 0 R>>endobj\n');c.width=c.height=0;try{pg.cleanup()}catch(e){}await new Promise(r=>setTimeout(r,0))}
+ const n=3*np+3,xs=pos;let t='xref\n0 '+n+'\n0000000000 65535 f \n';for(let k=1;k<n;k++)t+=String(xr[k]).padStart(10,'0')+' 00000 n \n';S_(t+'trailer<</Size '+n+'/Root 1 0 R>>\nstartxref\n'+xs+'\n%%EOF');
+ return new Blob(parts,{type:'application/pdf'})}
+/* حفظ ملف PDF مُولَّد: أندرويد → مجلد التنزيلات (saveFile) ثم قائمة المشاركة؛ المتصفح → مشاركة أو تنزيل عادي. يرجع 'dl' | 'share' | 'web' | 'x' (أُلغي) | '' (فشل) */
+async function libOutPdf(b,name){const N=libNat();
+ if(N&&natIs()&&(N.saveFile||N.shareFile)){try{const r=await N.cacheBegin({id:'ex_'+Date.now(),size:b.size});for(let o=0;o<b.size;o+=786432){const u=new Uint8Array(await b.slice(o,o+786432).arrayBuffer());await N.cacheAppend({path:r.path,data:libU2B(u)})}
+   const f={path:r.path,name,mime:'application/pdf'};
+   if(N.saveFile){try{await N.saveFile(f);return 'dl'}catch(e){dbg(e,'outSave')}}
+   if(N.shareFile){await N.shareFile(f);return 'share'}}catch(e){dbg(e,'outPdf')}return ''}
+ const f=new File([b],name,{type:'application/pdf'});
+ try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return 'share'}}catch(e){if(e&&e.name=='AbortError')return 'x'}
+ const u=URL.createObjectURL(f);libDlUrl(u,name);setTimeout(()=>URL.revokeObjectURL(u),60000);return 'web'}
+const libOutMsg=r=>r=='dl'?'حُفظت نسخة بالتعديلات في مجلد التنزيلات (Downloads)':r=='share'?'اختر «حفظ في الملفات» أو Drive من القائمة':r=='web'?'حُفظت نسخة بالتعديلات':r=='x'?'':'تعذّر حفظ النسخة';
+const libAnN=m=>{let n=0;try{Object.keys(m.an||{}).forEach(k=>{n+=((m.an[k]||[]).length)})}catch(e){}return n};
 async function lvExport(){const L=LV;if(!L||!L.pdf)return;lvTaDone();lvSheet('');lvBusy('جارٍ تجهيز النسخة… 0%');
- try{const enc=new TextEncoder(),parts=[],xr=[];let pos=0;const W=b=>{parts.push(b);pos+=b.byteLength}; const S_=t=>W(enc.encode(t));
-  S_('%PDF-1.4\n');xr[1]=pos;S_('1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n');const kids=[];for(let i=0;i<L.np;i++)kids.push((5+3*i)+' 0 R');xr[2]=pos;S_('2 0 obj<</Type/Pages/Count '+L.np+'/Kids['+kids.join(' ')+']>>endobj\n');
-  for(let i=1;i<=L.np;i++){if(LV!==L)return;lvBusy('جارٍ تجهيز النسخة… '+Math.round((i-1)/L.np*100)+'%');const pg=await L.pdf.getPage(i),v1=pg.getViewport({scale:1}),sc=Math.min(2,1800/v1.width),vp=pg.getViewport({scale:sc}),[c,x]=libCanvas(vp.width,vp.height);await pg.render({canvasContext:x,viewport:vp}).promise;lvAnPaint(x,(L.m.an&&L.m.an[i])||[],c.width/1000);
-   const jb=await new Promise(r=>c.toBlob(r,'image/jpeg',.86)),jd=new Uint8Array(await jb.arrayBuffer()),n0=3+3*(i-1),pw=v1.width.toFixed(2),ph=v1.height.toFixed(2);
-   xr[n0]=pos;S_(n0+' 0 obj<</Type/XObject/Subtype/Image/Width '+c.width+'/Height '+c.height+'/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+jd.length+'>>stream\n');W(jd);S_('\nendstream endobj\n');
-   const cs='q '+pw+' 0 0 '+ph+' 0 0 cm /Im0 Do Q';xr[n0+1]=pos;S_((n0+1)+' 0 obj<</Length '+cs.length+'>>stream\n'+cs+'\nendstream endobj\n');
-   xr[n0+2]=pos;S_((n0+2)+' 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 '+pw+' '+ph+']/Resources<</XObject<</Im0 '+n0+' 0 R>>>>/Contents '+(n0+1)+' 0 R>>endobj\n');c.width=c.height=0;try{pg.cleanup()}catch(e){}await new Promise(r=>setTimeout(r,0))}
-  const n=3*L.np+3,xs=pos;let t='xref\n0 '+n+'\n0000000000 65535 f \n';for(let k=1;k<n;k++)t+=String(xr[k]).padStart(10,'0')+' 00000 n \n';S_(t+'trailer<</Size '+n+'/Root 1 0 R>>\nstartxref\n'+xs+'\n%%EOF');
-  const f=new File([new Blob(parts,{type:'application/pdf'})],libTitle(L.m)+' (معدّل).pdf',{type:'application/pdf'});lvBusy('');
-  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:f.name});return}}catch(e){if(e&&e.name=='AbortError')return}
-  const u=URL.createObjectURL(f);libDlUrl(u,f.name);setTimeout(()=>URL.revokeObjectURL(u),60000);lvNote('حُفظت نسخة بالتعديلات')}
+ try{const b=await libBuildPdf(L.pdf,L.np,L.m.an,(i,n)=>{if(LV!==L)return false;lvBusy('جارٍ تجهيز النسخة… '+Math.round(i/n*100)+'%')});
+  if(!b){lvBusy('');return}
+  if(LV===L)lvBusy('جارٍ الحفظ…');const r=await libOutPdf(b,libTitle(L.m).replace(/\.pdf$/i,'')+' (معدّل).pdf');lvBusy('');const t=libOutMsg(r);if(t)lvNote(t)}
  catch(e){dbg(e);lvBusy('');lvNote('تعذّر تصدير الملف')}}
+/* نسخة PDF من ملف في المكتبة عليه تظليل/تعليقات: تُبنى من الأصل مع رسم التعديلات (بدون فتح الملف في العارض) */
+async function libAnCopy(m,prog){const s=await libSrc(m);if(!s)return null;let doc=null;try{doc=await libOpenDoc(s);const b=await libBuildPdf(doc,doc.numPages,m.an,prog);return b?{b,name:libTitle(m).replace(/\.pdf$/i,'')+' (معدّل).pdf'}:null}finally{try{if(doc)doc.destroy()}catch(e){}}}
 
 
 async function lvTL(L,pg,g,v1,cssW,k){if(LV!==L||g._k!==k)return;let tc=null;try{tc=await pg.getTextContent()}catch(e){dbg(e)}
@@ -3187,11 +3235,20 @@ function nbEditCover(id){nbEd=id;const b=S.nbs.find(x=>x.id==id);
  <div class="m">شكل الغلاف</div><div>${NB_CV.map(k=>NB_CVCHIP(k,nbCvKey(b),x=>`nbEdSet('cv','${x}')`)).join('')}</div>
  <div class="m" style="margin-top:6px">صورة الغلاف</div><div class="row"><label style="padding:9px 14px;border-radius:10px;border:1px solid var(--pri);color:var(--pri);cursor:pointer">${svg('camera')} من الاستديو<input type="file" accept="image/*" style="display:none" onchange="nbImg(this)"></label>${b.img?`<button type="button" class="g" onclick="nbEdSet('img','')">إزالة الصورة</button>`:''}</div>
  <div class="row" style="margin-top:6px;flex-wrap:nowrap"><span class="m">الخط الافتراضي:</span><select onchange="nbEdSet('ff',+this.value)" style="flex:1;margin:0;font-family:${(NB_FF[b.ff||0]||NB_FF[0])[0]}">${fOpts(b.ff||0)}</select></div>
- <div class="row sp" style="margin-top:8px"><span class="m">حجم الحرف: <b>${b.fs}</b></span><span><button type="button" class="g" style="padding:6px 14px" onclick="nbEdSet('fs',Math.max(12,nbK().fs-2))">A−</button> <button type="button" class="g" style="padding:6px 14px" onclick="nbEdSet('fs',Math.min(40,nbK().fs+2))">A+</button></span></div>
  <div class="row" style="margin-top:10px"><button type="button" class="g" style="flex:1" onclick="${b.lock?'nbRmLock()':'nbLockSheet()'}">${b.lock?'🔓 إزالة القفل':'🔒 قفل الدفتر بكلمة سر'}</button><button type="button" class="r" style="flex:1" onclick="typedAsk('حذف الدفتر','سيُحذف الدفتر وكل صفحاته نهائياً ولا يمكن التراجع.','nbDelB')">🗑 حذف الدفتر</button></div>
  <button type="button" onclick="$('#sh').innerHTML='';draw()" style="width:100%;margin-top:8px">تم</button>`)}
 function nbOpenB(id){const b=S.nbs.find(x=>x.id==id);if(b.lock&&!nbOpen.has(id))nbUnlock(id);else{nbCur=id;nbPi=0;draw()}}
 const shW=h=>`<div class="sh" onclick="if(event.target==this)$('#sh').innerHTML=''"><div style="max-height:90%;overflow-y:auto">${h}</div></div>`;
+/* تحديث محتوى النافذة السفلية في مكانها: لا إعادة بناء للطبقة ولا إعادة تشغيل حركة الظهور
+   (كانت كل ضغطة داخل النافذة تعيد رسمها كاملة فتومض الزوايا والأطراف بالأبيض) */
+(function shInit(){const el=document.getElementById('sh');if(!el||el.__inl)return;el.__inl=1;
+ const d=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');
+ Object.defineProperty(el,'innerHTML',{configurable:true,get(){return d.get.call(this)},set(v){
+  try{const ob=el.firstElementChild,o=ob&&ob.firstElementChild;
+   if(o&&typeof v=='string'&&v.charAt(0)=='<'){const t=document.createElement('template');t.innerHTML=v;const nb=t.content.firstElementChild,n=nb&&nb.firstElementChild;
+    if(n&&t.content.childElementCount==1&&nb.className=='sh'&&ob.className=='sh'&&nb.getAttribute('onclick')==ob.getAttribute('onclick')&&n.className==o.className&&n.getAttribute('style')==o.getAttribute('style')){
+     const st=o.scrollTop;o.innerHTML=n.innerHTML;o.scrollTop=st;return}}}catch(e){}
+  d.set.call(this,v)}})})();
 function nbUnlock(id){$('#sh').innerHTML=shW(`<b>🔒 الدفتر مقفل</b><input id="nbp" type="password" placeholder="كلمة السر" dir="ltr"><div id="nbm" class="m" style="color:var(--bad)"></div><button type="button" onclick="nbCheck(${id})">فتح</button><button type="button" class="g" onclick="nbForgot(${id},'open')">نسيت كلمة السر</button><button type="button" class="g" onclick="$('#sh').innerHTML=''">إلغاء</button>`)}
 function nbForgot(id,mode){const b=S.nbs.find(x=>x.id==id);if(!b||!b.sq){$('#sh').innerHTML=noSq();return}$('#sh').innerHTML=shW(`<b>سؤال الأمان</b><div style="margin:8px 0">${esc(b.sq)}</div><input id="nba" placeholder="الجواب" autocomplete="off"><div id="nbm" class="m" style="color:var(--bad)"></div><button type="button" onclick="nbForgotCheck(${id},'${mode}')">تأكيد وإزالة القفل</button><button type="button" class="g" onclick="$('#sh').innerHTML=''">إلغاء</button>`)}
 async function nbForgotCheck(id,mode){const b=S.nbs.find(x=>x.id==id);if(await hp(nrm($('#nba').value))===b.sa){b.lock=null;b.sq=null;b.sa=null;save();$('#sh').innerHTML='';toast('أُزيل القفل');if(mode=='open'){nbCur=id;nbPi=0}draw();if(mode=='rm'&&!nbCur&&nbEd)nbEditCover(nbEd)}else $('#nbm').textContent='⚠️ الجواب غير صحيح'}
@@ -3210,7 +3267,7 @@ function nbSheet(){const d=nbDr;$('#sh').innerHTML=shW(`<b>📓 دفتر جدي�
  ${d.lock?`<input type="password" dir="ltr" placeholder="كلمة السر" value="${esc(d.pw)}" oninput="nbDr.pw=this.value"><input type="password" dir="ltr" placeholder="تأكيد كلمة السر" value="${esc(d.pw2)}" oninput="nbDr.pw2=this.value"><div class="m" style="margin-top:6px">سؤال الأمان (لاستعادة الوصول إن نسيت كلمة السر)</div><select onchange="nbDr.sq=this.value">${QS.map(q=>`<option ${d.sq==q?'selected':''}>${q}</option>`).join('')}</select><input placeholder="أو اكتب سؤالك الخاص" value="${esc(d.sqc)}" oninput="nbDr.sqc=this.value" autocomplete="off"><input placeholder="الجواب" value="${esc(d.sa)}" oninput="nbDr.sa=this.value" autocomplete="off">`:''}
  <div class="m" style="color:var(--bad)">${esc(d.err)}</div><button type="button" onclick="nbCreate()">حفظ الدفتر</button><button type="button" class="g" onclick="$('#sh').innerHTML=''">إلغاء</button>`)}
 async function nbCreate(){const d=nbDr;if(d.lock&&(d.pw.length<4||d.pw!==d.pw2||!nrm(d.sa))){d.err=d.pw.length<4?'⚠️ كلمة السر 4 أحرف على الأقل':d.pw!==d.pw2?'⚠️ كلمتا السر غير متطابقتين':'⚠️ اكتب جواب سؤال الأمان';nbSheet();return}
- S.nbs.push({id:S.id++,name:d.name.trim()||'دفتري',desc:d.desc.trim(),c:d.c,cv:d.cv,paper:d.paper,fs:18,ff:0,notes:[{id:S.id++,t:'',x:'',u:Date.now()}],cur:0,lock:d.lock?await hp(d.pw):null,sq:d.lock?(d.sqc.trim()||d.sq||QS[0]):null,sa:d.lock?await hp(nrm(d.sa)):null});save();$('#sh').innerHTML='';draw()}
+ S.nbs.push({id:S.id++,name:d.name.trim()||'دفتري',desc:d.desc.trim(),c:d.c,cv:d.cv,paper:d.paper,fs:16,ff:0,notes:[{id:S.id++,t:'',x:'',u:Date.now()}],cur:0,lock:d.lock?await hp(d.pw):null,sq:d.lock?(d.sqc.trim()||d.sq||QS[0]):null,sa:d.lock?await hp(nrm(d.sa)):null});save();$('#sh').innerHTML='';draw()}
 function nbBg(st,lh,l){l=l||'var(--bd)';
  if(st=='lined'||st=='school')return `background-image:repeating-linear-gradient(transparent 0,transparent ${lh-1}px,${l} ${lh-1}px,${l} ${lh}px)`;
  if(st=='grid')return `background-image:linear-gradient(${l} 1px,transparent 1px),linear-gradient(90deg,${l} 1px,transparent 1px);background-size:${lh}px ${lh}px`;
@@ -3224,41 +3281,41 @@ const NB_PC=['#ffffff','#fffbe6','#fff3e0','#fce4ec','#e3f2fd','#e8f5e9','#f3e5f
 const NB_COL=['#222222','#1565c0','#c62828','#2e7d32','#ef6c00','#6a1b9a','#ffeb3b','#76ff03','#ff80ab','#40c4ff'];
 const NB_FR=[[0,'بلا إطار'],[1,'خط'],[2,'مزدوج'],[3,'مستدير'],[4,'متقطع'],[5,'مزخرف'],[6,'أوراق متراكبة']];
 const nbCP=()=>nbK().notes[nbPi];
-const nbF=(b,n)=>{const i=n.ff!=null?n.ff:(b.ff||0);return{fs:n.fs||b.fs,ffi:i,ff:(NB_FF[i]||NB_FF[0])[0],al:n.al||'start'}};
+const NB_FS=16,NB_LN=17;/* حجم الصفحة الأصلي ثابت (16 = 67%) و17 سطراً دائماً حتى يخرج ملف الـ PDF مطابقاً للشاشة */
+const nbF=(b,n)=>{const i=n.ff!=null?n.ff:(b.ff||0);return{fs:NB_FS,ffi:i,ff:(NB_FF[i]||NB_FF[0])[0],al:n.al||'start'}};
 const fOpts=sel=>NB_FF.map((f,i)=>`<option value="${i}" style="font-family:${f[0]}" ${i==sel?'selected':''}>${f[1]}</option>`).join('');
 const nbPcC=pc=>{if(!pc)return{bg:'var(--bg)',fg:'var(--tx)',ln:'var(--bd)'};const dk=lum(pc)<.4;return{bg:pc,fg:dk?'#eceff1':'#222',ln:dk?'rgba(255,255,255,.18)':'rgba(0,0,0,.14)'}};
 const nbPP=(b,n)=>({paper:n.paper||b.paper||'lined',pc:n.pc!=null?n.pc:(b.pc||'')});
-function nbSec(k){tbSec=tbSec==k?'':k;draw()}
-function nbPgPaper(k){nbCP().paper=k;nbMark('paper');save();draw()}
-function nbPgColor(c){nbCP().pc=c;nbMark('pc');save();draw()}
+function nbSec(k){tbSec=tbSec==k?'':k;nbSoft()}
+function nbPgPaper(k){nbCP().paper=k;nbMark('paper');save();nbRePage(nbPi);nbSoft()}
+function nbPgColor(c){nbCP().pc=c;nbMark('pc');save();nbRePage(nbPi);nbSoft()}
 function nbSzSet(v){nbSz[nbDraw]=+v;const e=$('#szv');if(e)e.textContent=v}
-function editor(){const b=nbK();if(!b.notes.length)b.notes.push({id:S.id++,x:'',u:Date.now()});b.notes.forEach(n=>{if(n.t){n.x=n.t+'\n'+n.x;n.t=''}});if(nbPi>=b.notes.length)nbPi=b.notes.length-1;
- const words=b.notes.reduce((a,n)=>a+wc(n.x),0),cn=b.notes[nbPi],f0=nbF(b,cn),p0=nbPP(b,cn),pg=b.notes.map((x,i)=>nbPageHtml(b,x,i)).join(''),o0=nbObjCur();
+function editor(soft){const b=nbK();if(!b.notes.length)b.notes.push({id:S.id++,x:'',u:Date.now()});b.notes.forEach(n=>{if(n.t){n.x=n.t+'\n'+n.x;n.t=''}});if(nbPi>=b.notes.length)nbPi=b.notes.length-1;
+ const words=b.notes.reduce((a,n)=>a+wc(n.x),0),cn=b.notes[nbPi],f0=nbF(b,cn),p0=nbPP(b,cn),pg=soft?'':b.notes.map((x,i)=>nbPageHtml(b,x,i)).join(''),o0=nbObjCur();
  const sw=(c,fn,cur)=>`<span data-c="${c}" onclick="${fn}('${c}')" style="width:28px;height:28px;border-radius:50%;background:${c};border:3px solid ${cur==c?'var(--tx)':'var(--bd)'};box-shadow:${cur==c?'0 0 0 2px var(--bg),0 0 0 4.5px var(--pri)':'none'}"></span>`,lab='padding:8px 12px;border-radius:10px;border:1px solid var(--pri);color:var(--pri);cursor:pointer;font-size:13px';
  const stk=S.stk||[],usedO=(cn.im||[]),isSaved=o=>stk.some(k=>k.key===stkKey(o));
- const stkPanel=`<div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0">${stk.map(k=>`<div style="position:relative"><img alt="" src="${k.src}" onclick="nbUseStk(${k.id})" style="width:58px;height:58px;object-fit:contain;border:1px solid var(--bd);border-radius:8px;background:#fff"><span onclick="ask('هل تريد حذف الملصق من الملصقات المحفوظة؟',()=>stkDel(${k.id}),'نعم، احذف','لا')" style="position:absolute;top:-7px;inset-inline-end:-7px;width:20px;height:20px;border-radius:50%;background:var(--bad);color:#fff;text-align:center;line-height:20px;font-size:13px">×</span></div>`).join('')||'<div class="m">لا ملصقات محفوظة بعد</div>'}</div><div class="row sp" style="cursor:pointer" onclick="tbSu=!tbSu;draw()"><span>الملصقات المستخدمة في هذه الصفحة (${usedO.length})</span><span class="m">${tbSu?'▴':'▾'}</span></div>${tbSu?`<div style="margin:6px 0">${usedO.map(o=>`<div class="row" style="flex-wrap:nowrap;padding:4px 0"><img alt="" src="${o.src}" onclick="nbSelO=${o.id};draw()" style="width:48px;height:48px;object-fit:contain;border:${nbSelO==o.id?'2px solid var(--pri)':'1px solid var(--bd)'};border-radius:8px;background:#fff;cursor:pointer"><span style="flex:1"></span>${isSaved(o)?'<span class="m">✓ محفوظ</span>':`<button type="button" class="g" style="padding:5px 12px" onclick="stkSave(${o.id})">حفظ</button>`}</div>`).join('')||'<div class="m">لا ملصقات في هذه الصفحة</div>'}</div>`:''}`;
+ const stkPanel=`<div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0">${stk.map(k=>`<div style="position:relative"><img alt="" src="${k.src}" onclick="nbUseStk(${k.id})" style="width:58px;height:58px;object-fit:contain;border:1px solid var(--bd);border-radius:8px;background:#fff"><span onclick="ask('هل تريد حذف الملصق من الملصقات المحفوظة؟',()=>stkDel(${k.id}),'نعم، احذف','لا')" style="position:absolute;top:-7px;inset-inline-end:-7px;width:20px;height:20px;border-radius:50%;background:var(--bad);color:#fff;text-align:center;line-height:20px;font-size:13px">×</span></div>`).join('')||'<div class="m">لا ملصقات محفوظة بعد</div>'}</div><div class="row sp" style="cursor:pointer" onclick="tbSu=!tbSu;nbSoft()"><span>الملصقات المستخدمة في هذه الصفحة (${usedO.length})</span><span class="m">${tbSu?'▴':'▾'}</span></div>${tbSu?`<div style="margin:6px 0">${usedO.map(o=>`<div class="row" style="flex-wrap:nowrap;padding:4px 0"><img alt="" src="${o.src}" onclick="nbSelO=${o.id};nbObjsUi();nbSoft()" style="width:48px;height:48px;object-fit:contain;border:${nbSelO==o.id?'2px solid var(--pri)':'1px solid var(--bd)'};border-radius:8px;background:#fff;cursor:pointer"><span style="flex:1"></span>${isSaved(o)?'<span class="m">✓ محفوظ</span>':`<button type="button" class="g" style="padding:5px 12px" onclick="stkSave(${o.id})">حفظ</button>`}</div>`).join('')||'<div class="m">لا ملصقات في هذه الصفحة</div>'}</div>`:''}`;
  const nwt=t=>String(t).replace(/^[^\s؀-ۿA-Za-z]+\s+/,''),
  dB=(ic,t,fn,on)=>`<button type="button" class="nwb${on?' on':''}" onclick="${fn}">${svg(ic)}<span>${t}</span></button>`,
  iB=(ic,fn,al,on,x,at)=>`<button type="button" class="nwi${on?' on':''}${x?' '+x:''}"${at?' '+at:''} onclick="${fn}" aria-label="${al}">${svg(ic)}</button>`;
- const col=nbDraw&&nbDraw!='e'?`<div class="nwcol nwsc"><span class="rainbow" onclick="colSheet('pen')"></span>${NB_COL.map(c=>`<span onclick="nbCol='${c}';draw()" class="nwsw${nbCol==c?' on':''}" style="background:${c}"></span>`).join('')}</div>`:'';
- const shp=nbDraw=='p'&&nbShOp?`<div class="nwrow nwsc">${NBSH.map(([k,t])=>`<span class="chip ${nbShape==k?'on':''}" onclick="nbShape='${k}';draw()">${nwt(t)}</span>`).join('')}</div>`:'';
- const ctl=nbDraw?`<div class="nwrow"><input type="range" class="sz" min="${SZR[nbDraw][0]}" max="${SZR[nbDraw][1]}" value="${nbSz[nbDraw]}" oninput="nbSzSet(this.value)" style="flex:1;min-width:80px"><b id="szv" class="nwsv">${nbSz[nbDraw]}</b>${nbDraw=='p'?`<span class="chip ${nbShOp?'on':''}" onclick="nbShOp=!nbShOp;draw()">شكل القلم</span>`:''}${nbDraw=='e'?`<span class="chip ${nbEW?'on':''}" onclick="nbEW=!nbEW;draw()">مسح الخط كاملاً</span>`:''}${iB('rl',"nbRuler=!nbRuler;draw()",'المسطرة',nbRuler)}${iB('undo','nbUndo()','تراجع')}${iB('trash',"ask('مسح كل الرسم في هذه الصفحة؟',nbClr,'نعم، امسح')",'مسح الرسم')}</div>`:'';
+ const col=nbDraw&&nbDraw!='e'?`<div class="nwcol nwsc"><span class="rainbow" onclick="colSheet('pen')"></span>${NB_COL.map(c=>`<span onclick="nbCol='${c}';nbSoft()" class="nwsw${nbCol==c?' on':''}" style="background:${c}"></span>`).join('')}</div>`:'';
+ const shp=nbDraw=='p'&&nbShOp?`<div class="nwrow nwsc">${NBSH.map(([k,t])=>`<span class="chip ${nbShape==k?'on':''}" onclick="nbShape='${k}';nbSoft()">${nwt(t)}</span>`).join('')}</div>`:'';
+ const ctl=nbDraw?`<div class="nwrow"><input type="range" class="sz" min="${SZR[nbDraw][0]}" max="${SZR[nbDraw][1]}" value="${nbSz[nbDraw]}" oninput="nbSzSet(this.value)" style="flex:1;min-width:80px"><b id="szv" class="nwsv">${nbSz[nbDraw]}</b>${nbDraw=='p'?`<span class="chip ${nbShOp?'on':''}" onclick="nbShOp=!nbShOp;nbSoft()">شكل القلم</span>`:''}${nbDraw=='e'?`<span class="chip ${nbEW?'on':''}" onclick="nbEW=!nbEW;nbSoft()">مسح الخط كاملاً</span>`:''}${iB('rl',"nbRuler=!nbRuler;nbSoft()",'المسطرة',nbRuler)}${iB('undo','nbUndo()','تراجع')}${iB('trash',"ask('مسح كل الرسم في هذه الصفحة؟',nbClr,'نعم، امسح')",'مسح الرسم')}</div>`:'';
  const ctx=nbDraw?`<div class="nwctx">${shp}${col}${ctl}</div>`:'';
  const fmt=nbDraw?'':`<div id="nbtb" class="nwfmt" onpointerdown="nbTbDown(event)"><div id="nbtc" class="nwtcp"><span data-c="" onclick="nbTxtColor('')" class="nwsw${!nbTypC?' on':''}" style="background:linear-gradient(135deg,var(--bg) 46%,var(--mut) 50%,var(--bg) 54%)"></span>${NB_COL.map(c=>`<span data-c="${c}" onclick="nbTxtColor('${c}')" class="nwsw" style="background:${c}"></span>`).join('')}<span class="rainbow" onclick="nbRange0();colSheet('txt')"></span></div><div class="nwfr">${iB('check','nbBlur()','تم','','nwok')}<div class="nwsc nwrow">${iB('ol',"nbModeTg('ol')",'قائمة مرقمة',nbMode=='ol','','data-md="ol"')}${iB('bl',"nbModeTg('bl')",'قائمة نقطية',nbMode=='bl','','data-md="bl"')}${iB('cs',"nbModeTg('ck')",'قائمة مهام',nbMode=='ck','','data-md="ck"')}${iB('square','nbBoxTg()','تبديل المربع')}<i class="nwsp"></i>${iB('alS',"nbAlign('start')",'محاذاة للبداية','','','data-al="start"')}${iB('alC',"nbAlign('center')",'توسيط','','','data-al="center"')}${iB('alE',"nbAlign('end')",'محاذاة للنهاية','','','data-al="end"')}<i class="nwsp"></i><button type="button" class="nwi" onclick="nbTcTg()" aria-label="لون الكتابة"><span class="nwdot" style="background:${nbTypC||'var(--tx)'}"></span></button><i class="nwsp"></i>${iB('fsm','nbTz(-.1)','تصغير الخط')}${iB('flg','nbTz(.1)','تكبير الخط')}</div></div></div>`;
- const pnP=tbSec=='p'?`<div class="nwpn" onpointerdown="nbTbDown(event)"><div class="nwph"><b>إعدادات الصفحة</b>${iB('x',"tbSec='';draw()",'إغلاق')}</div>
+ const pnP=tbSec=='p'?`<div class="nwpn" onpointerdown="nbTbDown(event)"><div class="nwph"><b>إعدادات الصفحة</b>${iB('x',"tbSec='';nbSoft()",'إغلاق')}</div>
  <div class="m">شكل الورقة</div><div class="tr">${NB_ST.map(([k,t])=>`<span class="chip ${p0.paper==k?'on':''}" onclick="nbPgPaper('${k}')">${nwt(t)}</span>`).join('')}</div>
  <div class="m" style="margin-top:8px">لون الصفحة</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span onclick="nbPgColor('')" style="width:28px;height:28px;border-radius:50%;border:3px solid ${!p0.pc?'var(--tx)':'var(--bd)'};background:linear-gradient(135deg,var(--bg) 46%,var(--mut) 50%,var(--bg) 54%)"></span>${NB_PC.map(c=>sw(c,'nbPgColor',p0.pc)).join('')}<span class="rainbow" onclick="colSheet('pg')"></span></div>
  <div class="nwrg" style="margin-top:10px"><span class="m">حجم الخط</span>${iB('fsm','nbTz(-.1)','تصغير')}<b>${Math.round(nbTzOf(nbK(),nbCP())*100)}%</b>${iB('flg','nbTz(.1)','تكبير')}</div>
  <div class="nwrg"><span class="m">نوع الخط</span><select onchange="nbFontText(+this.value)" class="nwfs" aria-label="نوع الخط">${fOpts(nbFnt!=null?nbFnt:f0.ffi)}</select></div>
- <div class="nwrg"><span class="m">حجم الصفحة</span>${iB('fsm','nbFs(-2)','تصغير')}<b>${Math.round(f0.fs/24*100)}%</b>${iB('flg','nbFs(2)','تكبير')}</div>
  <button type="button" class="g" style="width:100%;margin-top:8px" onclick="nbApplyOpen()">تطبيق إعدادات هذه الصفحة على صفحات أختارها</button>
- <label class="m" style="display:block;margin-top:10px"><input type="checkbox" style="width:auto" ${S.nbTwo?'checked':''} onchange="S.nbTwo=this.checked;save();nbZ={s:1,x:0,y:0};nbZApply();draw()"> التحكم بإصبعين: تكبير وتحريك الشاشة دون رسم أو مسح (الرسم بإصبع واحد)</label>${S.nbTwo&&nbZ.s>1?'<button type="button" class="g" style="padding:6px 12px" onclick="nbZ={s:1,x:0,y:0};nbZApply();draw()">إعادة حجم الشاشة</button>':''}
+ <label class="m" style="display:block;margin-top:10px"><input type="checkbox" style="width:auto" ${S.nbTwo?'checked':''} onchange="S.nbTwo=this.checked;save();nbZ={s:1,x:0,y:0};nbZApply();nbSoft()"> التحكم بإصبعين: تكبير وتحريك الشاشة دون رسم أو مسح (الرسم بإصبع واحد)</label>${S.nbTwo&&nbZ.s>1?'<button type="button" class="g" style="padding:6px 12px" onclick="nbZ={s:1,x:0,y:0};nbZApply();nbSoft()">إعادة حجم الشاشة</button>':''}
  <label class="m" style="display:block;margin-top:8px"><input type="checkbox" style="width:auto" ${S.nbFree===false?'':'checked'} onchange="S.nbFree=this.checked;save()"> ينتقل المؤشر إلى المكان الذي أضغط عليه</label></div>`:'';
- const objP=o0?`<div class="m" style="margin-top:6px">الصورة المحددة: اسحبها للتحريك، واستعمل إصبعين أو المقبض السفلي للتكبير والتصغير</div><div class="tr"><button type="button" class="g" onclick="nbObjSz(-.1)">−</button><button type="button" class="g" onclick="nbObjSz(.1)">+</button><button type="button" class="g" onclick="stkSave(nbSelO)">حفظ ملصق</button><button type="button" class="g" onclick="ask('هل تريد حذف الملصق؟',nbObjDel,'نعم، احذف','لا')">${svg('trash')} حذف</button><button type="button" class="g" onclick="nbSelO=0;draw()">تم</button></div><div class="m">القص (٪)</div>${[['l','يسار'],['r','يمين'],['t','أعلى'],['b','أسفل']].map(([k,t])=>`<div class="tr"><span class="m" style="width:46px">${t}</span><input type="range" class="sz" min="0" max="60" value="${Math.round(((o0.c||{})[k]||0)*100)}" oninput="nbCrop('${k}',this.value)" style="flex:1"></div>`).join('')}`:'';
- const pnI=tbSec=='i'?`<div class="nwpn" onpointerdown="nbTbDown(event)"><div class="nwph"><b>إدراج</b>${iB('x',"tbSec='';draw()",'إغلاق')}</div>
+ const objP=o0?`<div class="m" style="margin-top:6px">الصورة المحددة: اسحبها للتحريك، واستعمل إصبعين أو المقبض السفلي للتكبير والتصغير</div><div class="tr"><button type="button" class="g" onclick="nbObjSz(-.1)">−</button><button type="button" class="g" onclick="nbObjSz(.1)">+</button><button type="button" class="g" onclick="stkSave(nbSelO)">حفظ ملصق</button><button type="button" class="g" onclick="ask('هل تريد حذف الملصق؟',nbObjDel,'نعم، احذف','لا')">${svg('trash')} حذف</button><button type="button" class="g" onclick="nbSelO=0;nbObjsUi();nbSoft()">تم</button></div><div class="m">القص (٪)</div>${[['l','يسار'],['r','يمين'],['t','أعلى'],['b','أسفل']].map(([k,t])=>`<div class="tr"><span class="m" style="width:46px">${t}</span><input type="range" class="sz" min="0" max="60" value="${Math.round(((o0.c||{})[k]||0)*100)}" oninput="nbCrop('${k}',this.value)" style="flex:1"></div>`).join('')}`:'';
+ const pnI=tbSec=='i'?`<div class="nwpn" onpointerdown="nbTbDown(event)"><div class="nwph"><b>إدراج</b>${iB('x',"tbSec='';nbSoft()",'إغلاق')}</div>
  <div class="tr"><label style="${lab}">${svg('plus')} إضافة ملصق أو صورة<input type="file" accept="image/*" style="display:none" onchange="nbAddObj('st',this)"></label></div>
  <div class="m" style="margin-top:8px">الملصقات (${stk.length})</div>${stkPanel}${objP}</div>`:'';
- setTimeout(nbRestore,0);
+ if(!soft)setTimeout(nbRestore,0);
  return `<div class="nwx" id="nwx">
  <div class="nwtop">${iB('chev',"nbOpen.delete(nbCur);nbCur=0;tbSec='';nbDraw='';draw()",'الدفاتر','','fl')}
   <div class="nwtt" onclick="nbPgList()"><b>${esc(b.name)}</b><span>${b.lock?svg('lock'):''}<span id="nbpi">صفحة ${nbPi+1} / ${b.notes.length}</span> • ${words} كلمة</span></div>
@@ -3271,9 +3328,9 @@ Object.assign(IC,{aa:'<path d="M3.5 18 8.5 6l5 12M5.4 14h6.2"/><circle cx="17.3"
 let nbShOp=false,nbVW=0,nbVH=0;
 function nbVhUpd(){const w=innerWidth,h=innerHeight;if(w!=nbVW){nbVW=w;nbVH=h}else if(h>nbVH)nbVH=h}
 /* عدد أسطر الصفحة: تملأ ارتفاع الشاشة المتاح (الشريط العلوي + أدوات الأسفل ≈ 190px) */
-const nbLines=lh=>{nbVhUpd();return Math.max(9,Math.floor((nbVH-190)/lh))};
-function nbDock(k){nbDraw='';tbSec=(k&&tbSec==k)?'':k;draw()}
-function nbTool(k){nbDraw=nbDraw==k?'':k;tbSec='';nbTb=true;draw()}
+const nbLines=()=>NB_LN;
+function nbDock(k){nbDraw='';tbSec=(k&&tbSec==k)?'':k;nbPgMode();nbSoft()}
+function nbTool(k){nbDraw=nbDraw==k?'':k;tbSec='';nbTb=true;if(nbDraw)nbBlur();nbPgMode();nbSoft()}
 function nbUndoS(){if(nbDraw){nbUndo();return}const ed=nbEd1();if(!ed)return;try{ed.focus();document.execCommand('undo')}catch(e){dbg(e)}try{nbSync(ed)}catch(e){dbg(e)}}
 function nbTcTg(){const e=document.getElementById('nbtc');if(e){e.classList.toggle('on');nbTcRing()}}
 function nbFocusUi(){const x=document.getElementById('nwx');if(!x)return;const a=document.activeElement,on=!!(a&&a.closest&&(a.closest('#nbpg .rt')||a.closest('.nwfmt')));x.classList.toggle('nwf',on);x.classList.toggle('nwk',on&&innerHeight<nbVH*.8)}
@@ -3307,14 +3364,13 @@ function nbCopyPg(){const n=nbCP();const t=nbTrimCp((n&&n.x)||'');if(!t.trim()){
 function nbRtKey(e,ed){if(e.key!=='Enter'&&e.keyCode!==13)return;if(e.isComposing&&e.keyCode===229&&e.key!=='Enter')return;e.preventDefault();try{if(!document.execCommand('insertParagraph')){document.execCommand('insertLineBreak')}}catch(x){dbg(x)}}
 const nbTzOf=(b,n)=>Math.max(.5,Math.min(1.8,(n&&n.tz)||(b&&b.tz)||1));
 /* حجم الصفحة: يكبّر/يصغّر الصفحة (والخط معها) ثم ينقل الفائض للصفحة التالية */
-function nbFs(d){const b=nbK(),n=nbCP();n.fs=Math.max(12,Math.min(40,(n.fs||b.fs)+d));nbMark('fs');save();draw();nbReflowAll()}
 /* حجم الخط: يغيّر حجم الكتابة فقط دون تغيير حجم الصفحة */
-function nbTz(d){const b=nbK(),n=nbCP();n.tz=Math.round(Math.max(.5,Math.min(1.8,nbTzOf(b,n)+d))*10)/10;save();draw();nbReflowAll()}
+function nbTz(d){const b=nbK(),n=nbCP();n.tz=Math.round(Math.max(.5,Math.min(1.8,nbTzOf(b,n)+d))*10)/10;save();const f=nbF(b,n),ed=document.querySelector('#nbpg .rt[data-i="'+nbPi+'"]');if(ed)ed.style.fontSize=Math.round(f.fs*nbTzOf(b,n)*10)/10+'px';nbSoft();nbReflowAll()}
 function nbReflowAll(){try{requestAnimationFrame(()=>{document.querySelectorAll('#nbpg .rt').forEach(ed=>{if(ed.isConnected)nbFlow(ed)})})}catch(e){dbg(e)}}
-function nbPgFont(i){nbCP().ff=i;nbMark('ff');save();draw()}
+function nbPgFont(i){nbCP().ff=i;nbMark('ff');save();nbRePage(nbPi);nbSoft();nbReflowAll()}
 function nbFontText(i){nbFnt=i;const ed=nbEd1();if(!ed)return;try{ed.focus();const sl=getSelection();if(nbRange&&ed.contains(nbRange.startContainer)){sl.removeAllRanges();sl.addRange(nbRange)}document.execCommand('styleWithCSS',false,true);document.execCommand('fontName',false,((NB_FF[i]||NB_FF[0])[0]).split(',')[0].replace(/'/g,''))}catch(e){dbg(e)}nbSync(ed)}
-function nbApplyOpen(){const b=nbK();$('#sh').innerHTML=shW(`<b>تطبيق إعدادات هذه الصفحة على صفحات أختارها</b><div class="m" style="margin:6px 0">ما الذي تريد نسخه؟</div>${[['fs','حجم الخط'],['paper','شكل السطر'],['pc','لون الصفحة']].map(([k,t])=>`<label style="display:block;padding:4px 0"><input type="checkbox" class="nbk" value="${k}" checked style="width:auto"> ${t}</label>`).join('')}<div class="m" style="margin:8px 0 4px">الصفحات:</div><label style="display:block;margin:4px 0"><input type="checkbox" style="width:auto" onchange="document.querySelectorAll('.nbsel').forEach(c=>c.checked=this.checked)"> تحديد الكل</label>${b.notes.map((x,i)=>i==nbPi?'':`<label style="display:block;padding:5px 0"><input type="checkbox" class="nbsel" value="${i}" style="width:auto"> صفحة ${i+1}</label>`).join('')}<button type="button" onclick="nbApply()" style="width:100%;margin-top:8px">تطبيق</button><button type="button" class="g" onclick="$('#sh').innerHTML=''" style="width:100%">إلغاء</button>`)}
-function nbApply(){const b=nbK(),c=nbCP(),ks=[...document.querySelectorAll('.nbk:checked')].map(x=>x.value),sel=[...document.querySelectorAll('.nbsel:checked')].map(x=>+x.value);sel.forEach(i=>{const n=b.notes[i];ks.forEach(k=>{n[k]=c[k]!=null?c[k]:(k=='fs'?b.fs:k=='paper'?(b.paper||'lined'):(b.pc||''))})});nbAsk=null;save();$('#sh').innerHTML='';toast('تم التطبيق على '+sel.length+' صفحة');draw()}
+function nbApplyOpen(){const b=nbK();$('#sh').innerHTML=shW(`<b>تطبيق إعدادات هذه الصفحة على صفحات أختارها</b><div class="m" style="margin:6px 0">ما الذي تريد نسخه؟</div>${[['tz','حجم الخط'],['paper','شكل السطر'],['pc','لون الصفحة']].map(([k,t])=>`<label style="display:block;padding:4px 0"><input type="checkbox" class="nbk" value="${k}" checked style="width:auto"> ${t}</label>`).join('')}<div class="m" style="margin:8px 0 4px">الصفحات:</div><label style="display:block;margin:4px 0"><input type="checkbox" style="width:auto" onchange="document.querySelectorAll('.nbsel').forEach(c=>c.checked=this.checked)"> تحديد الكل</label>${b.notes.map((x,i)=>i==nbPi?'':`<label style="display:block;padding:5px 0"><input type="checkbox" class="nbsel" value="${i}" style="width:auto"> صفحة ${i+1}</label>`).join('')}<button type="button" onclick="nbApply()" style="width:100%;margin-top:8px">تطبيق</button><button type="button" class="g" onclick="$('#sh').innerHTML=''" style="width:100%">إلغاء</button>`)}
+function nbApply(){const b=nbK(),c=nbCP(),ks=[...document.querySelectorAll('.nbk:checked')].map(x=>x.value),sel=[...document.querySelectorAll('.nbsel:checked')].map(x=>+x.value);sel.forEach(i=>{const n=b.notes[i];ks.forEach(k=>{n[k]=c[k]!=null?c[k]:(k=='tz'?nbTzOf(b,c):k=='paper'?(b.paper||'lined'):(b.pc||''))})});nbAsk=null;save();$('#sh').innerHTML='';toast('تم التطبيق على '+sel.length+' صفحة');draw()}
 
 /* ---------- نص منسّق (contenteditable): المحاذاة واللون لكل نص على حدة ---------- */
 const NB_OK={div:1,span:1,br:1,a:1};
@@ -3335,6 +3391,22 @@ function nbNorm(ed){const s=window.getSelection?getSelection():null,an=s&&s.anch
  if(!ed.firstChild){ed.innerHTML='<div><br></div>'}
  if(ch&&an&&ed.contains(an)){try{const r=document.createRange();r.setStart(an,ao);r.collapse(true);s.removeAllRanges();s.addRange(r)}catch(e){dbg(e)}}}
 function nbSync(ed){const b=nbK(),n=b&&b.notes.find(x=>x.id==+ed.dataset.id);if(!n)return;n.h=nbClean(ed.innerHTML);n.x=nbText(n.h);ed.setAttribute&&ed.setAttribute('data-empty',n.x.replace(/\s+/g,'')?'':'1');nbSv()}
+/* ===== تحديث الواجهة بدون إعادة بناء الصفحات (تبديل الأدوات سلس: لا وميض ولا فقدان للتكبير أو المؤشر) ===== */
+function nbSoft(){const x=document.getElementById('nwx'),vp=x&&x.querySelector('#nbvp');if(!x||!vp||tab!='nb'||!nbCur||!nbK()){draw();return}
+ const t=document.createElement('div');t.innerHTML=editor(1);const n=t.firstElementChild;if(!n){draw();return}
+ const old=[...x.children].filter(c=>c!==vp),ps=x.querySelector('.nwpn'),pt=ps?ps.scrollTop:0;
+ old.forEach(c=>c.remove());let after=false;
+ [...n.children].forEach(c=>{if(c.id=='nbvp'){after=true;return}
+  if(old.some(o=>o.className==c.className&&/nwpn|nwctx/.test(c.className)))c.classList.add('nw0');
+  if(after)x.appendChild(c);else x.insertBefore(c,vp)});
+ const np=x.querySelector('.nwpn');if(np&&pt)np.scrollTop=pt;
+ try{nbTbState();nbModeUi()}catch(e){dbg(e)}nbFocusUi()}
+function nbPgMode(){document.querySelectorAll('#nbpg .rt').forEach(e=>{e.style.pointerEvents=nbDraw?'none':''});
+ document.querySelectorAll('#nbpg .objs').forEach(e=>e.classList.toggle('dr',!!nbDraw));
+ document.querySelectorAll('#nbpg .cvs').forEach(cv=>{const i=+cv.dataset.i;cv.style.cssText=nbDraw?'touch-action:none':'pointer-events:none';cv.onpointerdown=nbDraw?(e=>nbPd(e,cv,i)):null})}
+function nbRePage(i){const px=document.querySelectorAll('#nbpg>.pgx')[i],b=nbK();if(!px||!b||!b.notes[i])return;const t=document.createElement('div');t.innerHTML=nbPageHtml(b,b.notes[i],i);px.replaceWith(t.firstElementChild);try{nbCanv()}catch(e){dbg(e)}}
+function nbObjsUi(){const b=nbK();if(!b)return;document.querySelectorAll('#nbpg .objs').forEach(el=>{const n=b.notes[+el.dataset.i];if(n)el.innerHTML=nbObjHtml(n)});document.querySelectorAll('#nbpg .ob').forEach(el=>{el.onpointerdown=e=>nbObjDown(e,el)})}
+function nbRepaint(){document.querySelectorAll('#nbpg .cvs').forEach(cv=>{if(cv.W)nbPaint(cv,+cv.dataset.i)})}
 function nbUi(){const e=$('#nbpi');if(e)e.textContent='صفحة '+(nbPi+1)+' / '+nbK().notes.length}
 function nbShow(i){nbPi=i;const el=$('#nbpg');if(!el)return;const x=(isRtl(el)?-1:1)*i*el.clientWidth;try{el.scrollTo({left:x,behavior:'smooth'})}catch(e){el.scrollLeft=x}nbUi()}
 function nbCaretEnd(el){try{const s=getSelection(),r=document.createRange();r.selectNodeContents(el);r.collapse(false);s.removeAllRanges();s.addRange(r)}catch(e){dbg(e)}}
@@ -3348,18 +3420,29 @@ function nbRtIn(e,ed){nbNorm(ed);if(e.inputType=='insertText'&&!e.isComposing&&e
  if(nbMode&&(e.inputType=='insertParagraph'||e.inputType=='insertLineBreak')){const s=getSelection(),b=nbBlock(ed,s&&s.anchorNode);if(b){const pr=b.previousElementSibling,pt=pr?pr.textContent:'';let mk;if(nbMode=='ol'){const m=/^\s*(\d+)\.\s/.exec(pt);mk=(m?+m[1]+1:1)+'. '}else mk=nbMode=='bl'?'• ':'☐ ';try{document.execCommand('insertText',false,mk)}catch(x){dbg(x)}}}
  nbSync(ed);nbFlow(ed)}
 /* انتقال تلقائي للصفحة التالية بدون إعادة رسم (حتى لا تُغلق لوحة المفاتيح) */
+/* أول موضع في الفقرة لا يتسع في الصفحة: تنتقل منه الكلمات الزائدة فقط (لا الفقرة كلها).
+   null = لا يتسع شيء (تنتقل الفقرة كاملة)، 0 = كل النص يتسع (الزيادة سطر فارغ) */
+function nbCutPos(blk,lim){const w=document.createTreeWalker(blk,NodeFilter.SHOW_TEXT);let n,any=false,fit=false;
+ while(n=w.nextNode()){const T=n.nodeValue;if(!T)continue;any=true;const r=document.createRange();r.selectNodeContents(n);
+  if(r.getBoundingClientRect().bottom<=lim+1){fit=true;continue}
+  let lo=0,hi=T.length;while(lo<hi){const m=(lo+hi+1)>>1;r.setStart(n,0);r.setEnd(n,m);if(r.getBoundingClientRect().bottom<=lim+1)lo=m;else hi=m-1}
+  if(lo==0&&!fit)return null;return{n,m:lo}}
+ return any?0:null}
 function nbFlow(ed){if(ed.scrollHeight<=ed.clientHeight+1)return;const b=nbK(),i=+ed.dataset.i,pager=$('#nbpg');if(!pager)return;
- const sel=window.getSelection?getSelection():null,anc=nbBlock(ed,sel&&sel.anchorNode),moved=[];let split=null;
- while(ed.scrollHeight>ed.clientHeight+1&&ed.children.length>1){moved.unshift(ed.lastElementChild);ed.removeChild(ed.lastElementChild)}
- if(ed.scrollHeight>ed.clientHeight+1){const blk=ed.lastElementChild,tn=blk&&nbLastText(blk);
-  if(tn){const T=tn.nodeValue;let lo=0,hi=T.length;while(lo<hi){const m=(lo+hi+1)>>1;tn.nodeValue=T.slice(0,m);if(ed.scrollHeight<=ed.clientHeight+1)lo=m;else hi=m-1}
-   let cut=Math.max(1,lo);const br=Math.max(T.lastIndexOf(' ',cut),T.lastIndexOf('\u00a0',cut));if(br>cut-40&&br>0)cut=br+1;tn.nodeValue=T.slice(0,cut);
-   const cl=blk.cloneNode(false);let leaf=document.createTextNode(T.slice(cut)),cur=tn.parentNode;while(cur&&cur!==blk){const w=cur.cloneNode(false);w.appendChild(leaf);leaf=w;cur=cur.parentNode}cl.appendChild(leaf);moved.unshift(cl);split=blk}}
+ const sel=window.getSelection?getSelection():null,anc=nbBlock(ed,sel&&sel.anchorNode),R0=ed.getBoundingClientRect(),sc=R0.height/(ed.offsetHeight||1)||1,lim=R0.top+ed.clientHeight*sc,
+  kids=[...ed.children],k=kids.findIndex(c=>c.getBoundingClientRect().bottom>lim+1);if(k<0)return;
+ const blk=kids[k],moved=kids.slice(k+1);moved.forEach(c=>ed.removeChild(c));
+ const pos=nbCutPos(blk,lim+7*sc-1);/* هامش صغير: مستطيل الحرف أطول قليلاً من ارتفاع السطر */let tail=false,whole=false,cl=null;
+ if(pos===0){}
+ else if(pos===null){ed.removeChild(blk);moved.unshift(blk);whole=true}
+ else{const rg=document.createRange();rg.setStart(pos.n,pos.m);rg.setEndAfter(blk.lastChild);
+  try{if(sel&&sel.rangeCount&&sel.anchorNode&&blk.contains(sel.anchorNode))tail=rg.comparePoint(sel.anchorNode,sel.anchorOffset)>=0}catch(e){dbg(e)}
+  cl=blk.cloneNode(false);cl.appendChild(rg.extractContents());moved.unshift(cl);if(!blk.textContent&&!blk.querySelector('img'))ed.removeChild(blk)}
  if(!moved.length)return;
  let nx=pager.children[i+1];if(!nx){const n={id:S.id++,x:'',h:'',u:Date.now()};b.notes.push(n);pager.insertAdjacentHTML('beforeend',nbPageHtml(b,n,i+1));nx=pager.children[i+1]}
  const ned=nx.querySelector('.rt');if(ned.children.length==1&&ned.firstElementChild.textContent==='')ned.removeChild(ned.firstElementChild);
- for(let k=moved.length-1;k>=0;k--)ned.insertBefore(moved[k],ned.firstChild);
- const caretIn=anc&&(moved.includes(anc)||anc===split),tgt=anc===split?moved[0]:anc;
+ for(let q=moved.length-1;q>=0;q--)ned.insertBefore(moved[q],ned.firstChild);
+ const caretIn=(anc&&moved.includes(anc))||tail||(whole&&anc===blk),tgt=tail?cl:(anc&&moved.includes(anc)?anc:blk);
  nbSync(ed);nbSync(ned);try{nbCanv()}catch(e){dbg(e)}
  if(caretIn){ned.focus();nbCaretEnd(tgt);nbShow(i+1)}else nbUi();
  nbFlow(ned)}
@@ -3420,7 +3503,7 @@ function nbSmApply(){const ed=nbSelEd(),s=getSelection();if(!ed||!s||s.isCollaps
   document.execCommand('fontSize',false,'7');ed.querySelectorAll('font[size="7"],span').forEach(el=>{if(el.tagName=='FONT'){el.removeAttribute('size');el.style.fontSize=px+'px'}else if(/xxx-large/.test(el.style.fontSize))el.style.fontSize=px+'px'})}catch(e){dbg(e)}
  nbSync(ed);try{s.removeAllRanges();s.addRange(r)}catch(e){}toast('تم التطبيق');nbSmHide()}
 function nbPageHtml(b,x,i){const f=nbF(b,x),lh=Math.round(f.fs*1.9),h=lh*nbLines(lh),pp=nbPP(b,x),C=nbPcC(pp.pc),body=(x.h!=null&&x.h!=='')?nbClean(x.h):fromText(x.x);
- return `<div class="pgx"><div class="sheet"${(b.psz||100)<100?` style="width:calc(${b.psz}% - 44px);margin:12px auto"`:''}><div class="pgw" data-i="${i}" style="position:relative;overflow:hidden;height:${h}px;background-color:${C.bg};${nbBg(pp.paper,lh,C.ln)};${pp.paper=='school'?'border-right:3px solid #e57373;':''}"><canvas class="cvh" data-i="${i}" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.42"></canvas>${nbFloatHtml(x)}<div class="rt" contenteditable="true" spellcheck="false" data-id="${x.id}" data-i="${i}" data-ph="اكتب هنا..." data-empty="${nbText(body).replace(/\s+/g,'')?'':'1'}" oninput="nbRtIn(event,this)" onfocus="nbPi=${i}" onpaste="nbPaste(event,this)" oncopy="nbCopy(event,0)" oncut="nbCopy(event,1)" onkeydown="nbRtKey(event,this)" oncompositionend="nbCompEnd(event,this)" onclick="nbRtTap(event,this)" style="height:${h}px;overflow:visible;font-size:${Math.round(f.fs*nbTzOf(b,x)*10)/10}px;line-height:${lh}px;font-family:${f.ff};background:transparent;color:${C.fg};${nbDraw?'pointer-events:none':''}">${body}</div><div class="objs${nbDraw?' dr':''}" data-i="${i}" style="position:absolute;inset:0;pointer-events:none">${nbObjHtml(x)}</div><canvas class="cvs" data-i="${i}" style="${nbDraw?'touch-action:none':'pointer-events:none'}"></canvas></div></div></div>`}
+ return `<div class="pgx"><div class="sheet"><div class="pgw" data-i="${i}" style="position:relative;overflow:hidden;height:${h}px;background-color:${C.bg};${nbBg(pp.paper,lh,C.ln)};${pp.paper=='school'?'border-right:3px solid #e57373;':''}"><canvas class="cvh" data-i="${i}" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.42"></canvas>${nbFloatHtml(x)}<div class="rt" contenteditable="true" spellcheck="false" data-id="${x.id}" data-i="${i}" data-ph="اكتب هنا..." data-empty="${nbText(body).replace(/\s+/g,'')?'':'1'}" oninput="nbRtIn(event,this)" onfocus="nbPi=${i}" onpaste="nbPaste(event,this)" oncopy="nbCopy(event,0)" oncut="nbCopy(event,1)" onkeydown="nbRtKey(event,this)" oncompositionend="nbCompEnd(event,this)" onclick="nbRtTap(event,this)" style="height:${h}px;overflow:visible;font-size:${Math.round(f.fs*nbTzOf(b,x)*10)/10}px;line-height:${lh}px;font-family:${f.ff};background:transparent;color:${C.fg};${nbDraw?'pointer-events:none':''}">${body}</div><div class="objs${nbDraw?' dr':''}" data-i="${i}" style="position:absolute;inset:0;pointer-events:none">${nbObjHtml(x)}</div><canvas class="cvs" data-i="${i}" style="${nbDraw?'touch-action:none':'pointer-events:none'}"></canvas></div></div></div>`}
 function nbImg(inp){const f=inp.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,800/Math.max(im.width,im.height)),W=Math.round(im.width*k),H=Math.round(im.height*k);c.width=W;c.height=H;c.getContext('2d').drawImage(im,0,0,W,H);const b0=nbK();b0.img=c.toDataURL('image/jpeg',.8);b0.ia=W/H;b0.ix=50;b0.iy=50;b0.iz=1;save();draw();if(!nbCur&&nbEd)nbEditCover(nbEd)};im.src=rd.result};rd.readAsDataURL(f)}
 /* الرسم: قلم / قلم تحديد / ممحاة / مسطرة */
 let nbTypC=null,nbLk=null,nbCS=null,nbTm=0,nbG=null,nbSelO=0,nbFnt=null,nbZ={s:1,x:0,y:0};const nbP={};
@@ -3490,24 +3573,24 @@ function nbObjDown(e,el){e.preventDefault();e.stopPropagation();const n=nbK().no
  el.onpointermove=ev=>{if(!pts[ev.pointerId])return;pts[ev.pointerId]=[ev.clientX,ev.clientY];const ks=Object.keys(pts);
   if(ks.length>=2){const a=pts[ks[0]],b=pts[ks[1]],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(!st.d){st.d=d||1;st.w2=o.w}else o.w=Math.max(.05,Math.min(1.2,st.w2*d/st.d))}
   else if(isH)o.w=Math.max(.05,Math.min(1.2,st.w+(ev.clientX-st.px)/pw));else{o.x=st.x+(ev.clientX-st.px)/pw;o.y=st.y+(ev.clientY-st.py)/pw}nbObjStyle(el,o)};
- el.onpointerup=el.onpointercancel=ev=>{delete pts[ev.pointerId];if(!Object.keys(pts).length){el.onpointermove=null;save();draw()}}}
+ el.onpointerup=el.onpointercancel=ev=>{delete pts[ev.pointerId];if(!Object.keys(pts).length){el.onpointermove=null;save();nbSoft()}}}
 const stkKey=o=>o.src.length+o.src.slice(-50)+JSON.stringify(o.c||{});
 function stkSave(oid){const o=(nbCP().im||[]).find(x=>x.id==oid);if(!o)return;S.stk=S.stk||[];const key=stkKey(o);if(S.stk.some(k=>k.key===key)){toast('محفوظ مسبقاً');return}
  const im=new Image();im.onload=()=>{const c=o.c||{l:0,t:0,r:0,b:0},cw=1-c.l-c.r,ch=1-c.t-c.b,sw=Math.max(1,Math.round(cw*im.width)),sh=Math.max(1,Math.round(ch*im.height)),cv=document.createElement('canvas');cv.width=sw;cv.height=sh;cv.getContext('2d').drawImage(im,Math.round(c.l*im.width),Math.round(c.t*im.height),sw,sh,0,0,sw,sh);
-  S.stk.push({id:S.id++,src:cv.toDataURL('image/png'),ar:sw/sh,key});save();toast('أُضيف إلى الملصقات المحفوظة (مقصوصاً)');draw()};im.src=o.src}
-function stkDel(id){S.stk=(S.stk||[]).filter(k=>k.id!=id);save();draw()}
-function nbUseStk(id){const k=(S.stk||[]).find(x=>x.id==id);if(!k)return;const n=nbCP();(n.im=n.im||[]).push({id:S.id++,k:'st',src:k.src,ar:k.ar,x:.3,y:.2,w:.25,c:{l:0,t:0,r:0,b:0}});nbSelO=n.im[n.im.length-1].id;save();draw()}
-function nbObjSz(d){const o=nbObjCur();if(!o)return;o.w=Math.max(.05,Math.min(1.2,o.w*(1+d)));save();draw()}
+  S.stk.push({id:S.id++,src:cv.toDataURL('image/png'),ar:sw/sh,key});save();toast('أُضيف إلى الملصقات المحفوظة (مقصوصاً)');nbSoft()};im.src=o.src}
+function stkDel(id){S.stk=(S.stk||[]).filter(k=>k.id!=id);save();nbSoft()}
+function nbUseStk(id){const k=(S.stk||[]).find(x=>x.id==id);if(!k)return;const n=nbCP();(n.im=n.im||[]).push({id:S.id++,k:'st',src:k.src,ar:k.ar,x:.3,y:.2,w:.25,c:{l:0,t:0,r:0,b:0}});nbSelO=n.im[n.im.length-1].id;save();nbObjsUi();nbSoft()}
+function nbObjSz(d){const o=nbObjCur();if(!o)return;o.w=Math.max(.05,Math.min(1.2,o.w*(1+d)));save();nbObjsUi();nbSoft()}
 function nbCrop(k,v){const o=nbObjCur();if(!o)return;o.c=o.c||{l:0,t:0,r:0,b:0};const x=Math.max(0,Math.min(.6,v/100)),oth=k=='l'?o.c.r:k=='r'?o.c.l:k=='t'?o.c.b:o.c.t;o.c[k]=Math.min(x,.9-oth);const el=document.querySelector('#nbpg .ob[data-oid="'+o.id+'"]');if(el)nbObjStyle(el,o);nbSv()}
-function nbObjDel(){const n=nbCP();n.im=(n.im||[]).filter(o=>o.id!=nbSelO);nbSelO=0;save();draw()}
+function nbObjDel(){const n=nbCP();n.im=(n.im||[]).filter(o=>o.id!=nbSelO);nbSelO=0;save();nbObjsUi();nbSoft()}
 function nbAddObj(k,inp){const f=inp.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const M=k=='st'?300:640,sc=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*sc));c.height=Math.max(1,Math.round(im.height*sc));c.getContext('2d').drawImage(im,0,0,c.width,c.height);
   const src=k=='st'?c.toDataURL('image/png'):c.toDataURL('image/jpeg',.75),n=nbCP();(n.im=n.im||[]).push({id:S.id++,k,src,ar:c.width/c.height,x:.25,y:.15,w:k=='st'?.25:.5,c:{l:0,t:0,r:0,b:0}});nbSelO=n.im[n.im.length-1].id;save();draw()};im.src=rd.result};rd.readAsDataURL(f)}
 /* سجل التراجع: يحفظ حالة خطوط الصفحة قبل كل رسمة أو مسح، فيتراجع الزر عن المسح أيضاً */
 let nbHU=[];const nbHPush=(n,prev)=>{nbHU.push({n,prev});if(nbHU.length>60)nbHU.shift()};
 function nbUndo(){const n=nbCP();let j=-1;for(let q=nbHU.length-1;q>=0;q--)if(nbHU[q].n===n){j=q;break}
- if(j>=0){n.sk=nbHU[j].prev;nbHU.splice(j,1);save();draw();return}
- if(n.sk&&n.sk.length){n.sk.pop();save();draw()}}
-function nbClr(){const n=nbCP();if(n.sk&&n.sk.length)nbHPush(n,n.sk);n.sk=[];save();draw()}
+ if(j>=0){n.sk=nbHU[j].prev;nbHU.splice(j,1);save();nbRepaint();nbSoft();return}
+ if(n.sk&&n.sk.length){n.sk.pop();save();nbRepaint();nbSoft()}}
+function nbClr(){const n=nbCP();if(n.sk&&n.sk.length)nbHPush(n,n.sk);n.sk=[];save();nbRepaint();nbSoft()}
 function nbWheel(e){const r=e.currentTarget.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),h=(Math.atan2(dx,-dy)*180/Math.PI+360)%360,d=Math.min(1,Math.hypot(dx,dy)/(r.width/2));nbCol='hsl('+Math.round(h)+',100%,'+Math.round(100-d*50)+'%)';draw()}
 const chg=(old,fn)=>old?ask('هل تريد التغيير؟',fn,'نعم','لا'):fn();
 const nbTdO={};
@@ -3639,18 +3722,6 @@ function hqHome(){const D=hqD(),tabs=`<div class="hqch" style="margin:6px 14px">
  return hqHead('متابعة الطلاب',"go('home')",hqV.cmp?'':(D.g.length?hqXIc(0,0):'')+'<button type="button" style="padding:4px 12px" onclick="hqGNew()">+ مجموعة</button>')+tabs+(hqV.cmp?hqCmp():hqPerBar(1)+hqList(D))}
 function hqList(D){if(!D.g.length)return `<div class="c" style="text-align:center"><div class="m" style="margin:6px 0 12px">لا توجد مجموعات بعد. أنشئ مجموعة (مثل «النسور» أو «الصقور») ثم أضف طلابها.</div><button type="button" onclick="hqGNew()">+ إنشاء أول مجموعة</button></div>`;
  return D.g.map(g=>{const t=hqGSum(g,'all');return `<div class="c hqg" onclick="hqV.v='g';hqV.g=${g.id};draw()"><div class="row sp" style="flex-wrap:nowrap"><span class="row" style="gap:10px;flex-wrap:nowrap;min-width:0">${hqGAv(g)}<span style="min-width:0"><b>${esc(g.n)}</b><div class="m">${hqSJ(t.k)} • ${hqN(t.pg,t.ap)} صفحة</div>${hqDayChip(g)}</span></span><span class="ch">${svg('chev')}</span></div></div>`}).join('')}
-/* ----- مجموعة ----- */
-function hqGroup(g){const t=hqGSum(g,hqV.per),L=(g.st||[]),dy=hqDayState(g),td=ymd(new Date());
- const rows=L.length?L.map(s=>{const x=hqSum(s,hqV.per);return `<div class="c hqs" onclick="hqV.v='s';hqV.s=${s.id};draw()"><div class="row sp" style="flex-wrap:nowrap">${hqAv(s)}<span style="flex:1;min-width:0"><div class="hqnm"><b>${esc(s.n)}</b>${hqBadge(s,dy,td)}</div><div class="m">${x.n?`${hqN(x.pg,x.ap)} صفحة • ${hqJ(x.n)}`:hqW('لا إنجاز في هذه الفترة','لا مراجعة في هذه الفترة')}</div></span><span class="ch">${svg('chev')}</span></div></div>`}).join(''):`<div class="c m" style="text-align:center">لا طلاب في هذه المجموعة. اضغط «+ طالب».</div>`;
- return hqHead(esc(g.n),"hqV.v='grp';draw()",`<button type="button" class="g" style="padding:4px 12px" onclick="hqGEdit(${g.id})">تعديل</button><button type="button" style="padding:4px 12px" onclick="hqSNew(${g.id})">+ طالب</button>`)+`<div class="c row" style="gap:12px;flex-wrap:nowrap">${hqGAv(g,'big')}<span><b style="font-size:17px">${esc(g.n)}</b><div class="m">${hqSJ(t.k)}</div></span>${L.length?hqIc2(g.id,0):''}</div>`+hqDayCard(g,dy)+hqPerBar()
- +`<div class="c hqst"><div class="hqlk" onclick="hqLists('p',${g.id},0)"><b>${hqN(t.pg,t.ap)}</b><span>${hqLb(t.pg,'p')}</span></div><div class="hqlk" onclick="hqLists('j',${g.id},0)"><b>${hqN(t.jz)}</b><span>${hqLb(t.jz,'j')}</span></div><div class="hqlk" onclick="hqLists('s',${g.id},0)"><b>${hqN(t.sr)}</b><span>${hqLb(t.sr,'s')}</span></div><div><b>${t.act}/${t.k}</b><span>${hqW('طلاب أنجزوا','طلاب راجعوا')}</span></div></div>`+rows}
-/* ----- طالب ----- */
-function hqStudent(g,s){const x=hqSum(s,hqV.per),L=(s.log||[]).filter(e=>hqIn(e,hqV.per)).slice().sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:b.id-a.id),dy=hqDayState(g),td=ymd(new Date());
- const rows=L.length?L.map(e=>{const v=hqEv(e);return `<div class="c hqe"><div class="row sp" style="flex-wrap:nowrap;align-items:flex-start"><span style="flex:1;min-width:0"><b>${hqDesc(e)}</b><div class="m">${e.d}${e.n?' • '+esc(e.n):''}</div></span><span class="hqbd">${hqN(v.pg,v.ap)}<small>${hqLb(v.pg,'p')}</small></span></div><div class="row" style="gap:8px;margin-top:8px"><button type="button" class="g" style="padding:4px 12px" onclick="hqEntOpen(${g.id},${s.id},${e.id})">تعديل</button><button type="button" class="g" style="padding:4px 12px;color:var(--bad)" onclick="hqEntDel(${g.id},${s.id},${e.id})">حذف</button></div></div>`}).join(''):`<div class="c m" style="text-align:center">${hqW('لا إنجازات مسجّلة في هذه الفترة.','لا مراجعات مسجّلة في هذه الفترة.')}</div>`;
- return hqHead(esc(s.n),"hqV.v='g';draw()",`<button type="button" class="g" style="padding:4px 12px" onclick="hqSEdit(${g.id},${s.id})">تعديل</button><button type="button" style="padding:4px 12px" onclick="hqEntOpen(${g.id},${s.id},0)">${hqW('+ إنجاز','+ مراجعة')}</button>`)
- +`<div class="c row" style="gap:12px;flex-wrap:nowrap">${hqAv(s,'big')}<span style="min-width:0"><div class="hqnm"><b style="font-size:17px">${esc(s.n)}</b>${hqBadge(s,dy,td)}</div><div class="m">${esc(g.n)}${x.last?hqW(' • آخر إنجاز ',' • آخر مراجعة ')+hqLtr(x.last):''}</div></span>${hqIc2(g.id,s.id)}</div>`+hqPerBar()
- +`<div class="c hqst"><div class="hqlk" onclick="hqLists('p',${g.id},${s.id})"><b>${hqN(x.pg,x.ap)}</b><span>${hqLb(x.pg,'p')}</span></div><div class="hqlk" onclick="hqLists('j',${g.id},${s.id})"><b>${hqN(x.jz)}</b><span>${hqLb(x.jz,'j')}</span></div><div class="hqlk" onclick="hqLists('s',${g.id},${s.id})"><b>${hqN(x.sr)}</b><span>${hqLb(x.sr,'s')}</span></div><div><b>${x.n}</b><span>${hqLb(x.n,'n')}</span></div></div>`
- +(x.n?`<div class="m" style="margin:0 18px 4px">${x.nd} يوم • المتوسط ${hqN(Math.round(x.pg/x.n*10)/10)} صفحة للجلسة</div>`:'')+rows}
 /* ----- مقارنات ----- */
 function hqCmp(){const D=hqD();if(!D.g.length)return `<div class="c m" style="text-align:center">أنشئ مجموعات وسجّل إنجازات لتظهر المقارنات.</div>`;
  const G=D.g.map(g=>({g,t:hqGSum(g,hqV.per)})).sort((a,b)=>b.t.pg-a.t.pg||b.t.avg-a.t.avg),mx=Math.max(1,...G.map(x=>x.t.pg));
@@ -3691,10 +3762,12 @@ const HQ_EK=[['j','جزء'],['s','سورة'],['p','صفحة'],['a','آية']],HQ
 const hqNm=t=>String(t||'').replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[ً-ٰٟـ]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/_/g,' ').trim();
 /* سور تبدأ في كل صفحة (لتسمية الصفحات في القائمة) */
 const hqPS=(()=>{const m={};EXS.forEach((p,i)=>{(m[p]=m[p]||[]).push(i+1)});return m})();
-function hqEntOpen(gid,sid,id){const s=hqStu(hqGrp(gid),sid);if(!s)return;const e=id?(s.log||[]).find(x=>x.id==id):null;
+function hqEntOpen(gid,sid,id,pre){const s=hqStu(hqGrp(gid),sid);if(!s)return;const e=id?(s.log||[]).find(x=>x.id==id):null;
  const E={gid,sid,id:e?e.id:0,d:ymd(new Date()),k:hqV.ek||'j',js:[],ss:[],ps:[],c:1,a:1,b:1,n:'',v:hqV.rv?1:0,rm:0,an:0};
  if(e){E.d=/^\d{4}-\d{2}-\d{2}$/.test(e.d||'')?e.d:E.d;E.n=e.n||'';E.v=e.v?1:0;E.k=e.k=='j'||e.k=='s'||e.k=='p'?e.k:'a';
   if(E.k=='j')E.js=hqJl(e);else if(E.k=='s')E.ss=hqSl(e);else if(E.k=='p')E.ps=hqR2P(hqRg(e));else{E.c=Math.max(1,Math.min(114,Math.floor(+e.c)||1));E.a=Math.floor(+e.a)||1;E.b=Math.floor(+e.b)||E.a}}
+ E.jz=hqJz(s,E.v,E.id);E.cv=E.jz.cov;E.cur=hqCur(s,E.v,E.jz);
+ if(pre&&pre.j&&!e){E.k='p';E.ps=hqMissPg(E,pre.j);hqV.ek='p'}
  hqEnt=E;hqEntSheet()}
 /* الإدخال الصالح للحفظ، أو null */
 function hqEntObj(E){const o={k:E.k,n:(E.n||'').trim()};
@@ -3706,9 +3779,9 @@ function hqEntObj(E){const o={k:E.k,n:(E.n||'').trim()};
 const hqEntMsg=E=>E.k=='a'?'تحقق من أرقام الآيات (من ≤ إلى، وضمن عدد آيات السورة)':({j:'لم تحدّد أي جزء بعد',s:'لم تحدّد أي سورة بعد',p:'لم تحدّد أي صفحة بعد'})[E.k];
 const hqHint=k=>({j:'اضغط على الجزء لتحديده أو إلغائه',s:'اضغط على السورة لتحديدها أو إلغائها',p:'اضغط على الصفحة لتحديدها أو إلغائها'})[k];
 function hqGridUi(E){const k=E.k,tools=`<div class="hqtl"><div class="hqch"><button type="button" id="hqm0" class="on" onclick="hqRmT(0)">فردي</button><button type="button" id="hqm1" class="g" onclick="hqRmT(1)">نطاق</button></div><span class="hqtx"><button type="button" class="g hqrb" onclick="hqGAll()">تحديد الكل</button><button type="button" class="g hqrb" onclick="hqGClr()">مسح</button></span></div><div id="hqhint" class="m hqhint"></div>`;
- if(k=='j')return tools+`<div class="hqjg" id="hqgr" onclick="hqGt(event)">${[...Array(30)].map((_,i)=>`<button type="button" class="g" data-i="${i+1}">${i+1}</button>`).join('')}</div>`;
+ if(k=='j')return tools+`<div class="hqjg" id="hqgr" onclick="hqGt(event)">${[...Array(30)].map((_,i)=>{const z=E.jz&&E.jz[i+1];return `<button type="button" class="g${z&&z.d?' pp':''}${z&&z.r==0?' dn':''}"${z&&z.d?` style="--p:${hqPct(z.d,z.t)}"`:''} data-i="${i+1}">${i+1}</button>`}).join('')}</div>`;
  if(k=='s')return `<input id="hqsq" type="search" placeholder="ابحث عن سورة…" oninput="hqSq(this.value)" autocomplete="off">`+tools+`<div class="hqgs" id="hqgs"><div class="hqsg" id="hqgr" onclick="hqGt(event)">${SUR.map((_,i)=>`<button type="button" class="g" data-i="${i+1}" data-n="${esc(hqNm(hqSn(i+1)))}"><i>${i+1}</i><span>${esc(hqSn(i+1))}</span></button>`).join('')}</div></div>`;
- let g='';for(let j=1;j<=30;j++){g+=`<div class="hqgh"><b>الجزء ${j}</b><button type="button" class="g hqrb" data-jz="${j}">تحديد الجزء</button></div><div class="hqpg">`;for(let p=HQ_JS(j);p<=HQ_JE(j);p++){const st=hqPS[p];g+=`<button type="button" class="g" data-i="${p}"><b>${p}</b>${st?`<small>${esc(hqSn(st[0]))}${st.length>1?' +':''}</small>`:''}</button>`}g+='</div>'}
+ let g='';for(let j=1;j<=30;j++){const z=E.jz&&E.jz[j];g+=`<div class="hqgh"><b>الجزء ${j}</b>${z&&z.d?`<span class="m hzgp">${z.r?hqT('أنجز '+z.d+'/'+z.t,'Done '+z.d+'/'+z.t):hqT('مكتمل','Complete')}</span>`:''}<span class="hqtx">${z&&z.d&&z.r?`<button type="button" class="g hqrb" data-jzr="${j}">${hqT('المتبقي','What is left')}</button>`:''}<button type="button" class="g hqrb" data-jz="${j}">تحديد الجزء</button></span></div><div class="hqpg">`;for(let p=HQ_JS(j);p<=HQ_JE(j);p++){const st=hqPS[p];g+=`<button type="button" class="g${E.cv&&E.cv[p]?' dn':''}" data-i="${p}"><b>${p}</b>${st?`<small>${esc(hqSn(st[0]))}${st.length>1?' +':''}</small>`:''}</button>`}g+='</div>'}
  return `<div class="row hqra" style="gap:6px;flex-wrap:nowrap;align-items:center"><input id="hqra" type="number" inputmode="numeric" min="1" max="604" placeholder="من صفحة"><input id="hqrz" type="number" inputmode="numeric" min="1" max="604" placeholder="إلى صفحة"><button type="button" class="g hqrb" onclick="hqRAdd()">إضافة النطاق</button></div>`+tools+`<div class="hqgs" id="hqgs"><div id="hqgr" onclick="hqGt(event)">${g}</div></div>`}
 function hqEntSheet(){const E=hqEnt;if(!E)return;
  const so=SUR.map((n,i)=>`<option value="${i+1}" ${E.c==i+1?'selected':''}>${i+1}. ${esc(hqSn(i+1))}</option>`).join(''),N=HQ_AYC[E.c-1]||1,
@@ -3721,7 +3794,8 @@ function hqEs(c){const E=hqEnt;if(!E)return;const N=HQ_AYC[c-1]||1;E.c=c;E.a=Mat
 function hqAWhole(){const E=hqEnt;if(!E)return;E.a=1;E.b=HQ_AYC[E.c-1]||1;hqEntSheet()}
 function hqEf(f,v){const E=hqEnt;if(!E)return;E[f]=Math.floor(+v)||0;hqPrev()}
 /* تحديد من القائمة: فردي أو نطاق (اضغط البداية ثم النهاية) */
-function hqGt(ev){const E=hqEnt;if(!E||E.k=='a')return;const b=ev.target.closest&&ev.target.closest('[data-i],[data-jz]');if(!b)return;
+function hqGt(ev){const E=hqEnt;if(!E||E.k=='a')return;const b=ev.target.closest&&ev.target.closest('[data-i],[data-jz],[data-jzr]');if(!b)return;
+ if(b.dataset.jzr){hqPJr(+b.dataset.jzr);return}
  if(b.dataset.jz){hqPJz(+b.dataset.jz);return}
  const i=+b.dataset.i,key=HQ_SK[E.k],set=new Set(E[key]);
  if(E.rm){if(!E.an){E.an=i}else{const x=Math.min(E.an,i),y=Math.max(E.an,i);for(let n=x;n<=y;n++)set.add(n);E.an=0}}
@@ -3746,10 +3820,11 @@ function hqSelUi(){const E=hqEnt;if(!E)return;
  hqPrev()}
 const hqSnL=L=>L.slice(0,6).map(hqSn).join('، ')+(L.length>6?' (+'+(L.length-6)+')':'');
 function hqPrev(){const E=hqEnt,p=$('#hqpv');if(!p||!E)return;const o=hqEntObj(E);
- if(!o){p.innerHTML=`<span class="m"${E.k=='a'?' style="color:var(--bad)"':''}>${hqEntMsg(E)}</span>`;return}
+ if(!o){p.innerHTML=`<span class="m"${E.k=='a'?' style="color:var(--bad)"':''}>${hqEntMsg(E)}</span>`+hqCurHint(E);return}
  const v=hqEv(o);let x=`<b>${hqDesc(o)}</b><div class="m">${hqN(v.pg,v.ap)} صفحة${v.jz?' • '+v.jz+(v.jz==1?' جزء':' أجزاء'):''}${v.sr?' • '+v.sr+' سورة كاملة':''}</div>`;
  if(o.k=='p'){const J=hqRJt(o.pr),S2=hqRS(o.pr);x+=`<div class="m">${J.length==1?'الجزء ':'الأجزاء '}${hqJT(J)} • ${S2.length==1?'السورة: ':'السور: '}${esc(hqSnL(S2))}</div>`}
  if(v.ap)x+=`<div class="m">عدد الصفحات تقريبي لأن بعض السور تشترك في الصفحة نفسها.</div>`;
+ x+=hqJzLines(E,o);
  p.innerHTML=x}
 function hqEntSave(){const E=hqEnt;if(!E)return;const o=hqEntObj(E);if(!o){toast(hqEntMsg(E));return}const s=hqStu(hqGrp(E.gid),E.sid);if(!s)return;
  o.id=E.id||S.id++;o.d=E.d||ymd(new Date());if(E.v)o.v=1;s.log=s.log||[];
@@ -3905,6 +3980,99 @@ function hqPrAllSheet(){const P=hqPa,g=P&&hqGrp(P.gid);if(!g){$('#sh').innerHTML
 async function hqPrAllGo(k){const P=hqPa,g=P&&hqGrp(P.gid);if(!g)return;const L=(g.st||[]).map(s=>({g,s,n:P.days,t:hqPrText(g,s,P.days,'wk')}));if(!L.length)return;
  if(k=='copy'){toast(await hqCopyTxt(L.map(x=>x.t).join('\n\n════════════\n\n'))?'تم نسخ تقارير كل الطلاب':'تعذّر النسخ');return}
  await hqPrint(hqPrHtml(L),(hqV.rv?hqT('تقارير-مراجعة-أولياء-الأمور-','parent-review-reports-'):hqT('تقارير-أولياء-الأمور-','parent-reports-'))+g.n+'-'+ymd(new Date()))}
+
+/* ===== متابعة الطالب: تقدّم الأجزاء (كم أنجز وكم بقي) + التصميم الجديد ===== */
+/* hqT(عربي،إنجليزي): نص حسب اللغة مباشرة (معرّف في 12-students.js) */
+const hqPgs=n=>{n=Math.round(n);return S.lang=='en'?n+(n==1?' page':' pages'):n==1?'صفحة واحدة':n==2?'صفحتان':n<=10?n+' صفحات':n+' صفحة'};
+/* صفحات السورة في المصحف (تقريبي: تبدأ من صفحة بدايتها وتنتهي قبل صفحة بداية التالية) */
+const hqSpan=c=>{const a=EXS[c-1],n=c<114?EXS[c]:605;return[a,Math.max(a,n-1)]};
+/* الصفحات التي أنجزها الطالب فعلاً (حسب الوضع: تسميع/مراجعة). ex = إدخال يُستثنى عند تعديله.
+   pg[p]=1 لكل صفحة منجزة، ap[j]=1 إن دخلت في الجزء j صفحات محسوبة من سورة كاملة (تقريبية) */
+function hqCov(s,rv,ex){const pg=new Uint8Array(606),ap=new Uint8Array(31);
+ const mk=(a,b,x)=>{for(let p=Math.max(1,a);p<=Math.min(604,b);p++){pg[p]=1;if(x)ap[hqPJ(p)]=1}};
+ (s.log||[]).forEach(e=>{if(!!e.v!=!!rv||(ex&&e.id==ex))return;
+  if(e.k=='p')hqRg(e).forEach(r=>mk(r[0],r[1],0));
+  else if(e.k=='j')hqJl(e).forEach(j=>mk(HQ_JS(j),HQ_JE(j),0));
+  else if(e.k=='s')hqSl(e).forEach(c=>{const r=hqSpan(c);mk(r[0],r[1],1)});
+  else{const c=Math.max(1,Math.min(114,Math.floor(+e.c)||1));if((Math.floor(+e.a)||1)==1&&(Math.floor(+e.b)||0)>=HQ_AYC[c-1]){const r=hqSpan(c);mk(r[0],r[1],1)}}});
+ return{pg,ap}}
+/* تقدّم كل جزء: d منجز، t الكل، r المتبقي، miss نطاقات الصفحات المتبقية */
+function hqJz(s,rv,ex){const c=hqCov(s,rv,ex),o=[null];
+ for(let j=1;j<=30;j++){let d=0;const miss=[];for(let p=HQ_JS(j);p<=HQ_JE(j);p++){if(c.pg[p])d++;else{const l=miss[miss.length-1];if(l&&l[1]==p-1)l[1]=p;else miss.push([p,p])}}
+  o.push({j,d,t:HQ_JP(j),r:HQ_JP(j)-d,miss,ap:!!c.ap[j]})}
+ o.cov=c.pg;return o}
+/* الجزء الحالي: آخر جزء لمسه الطالب وهو لم يكتمل بعد */
+function hqCur(s,rv,jz){const E=(s.log||[]).filter(e=>!!e.v==!!rv).slice().sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.id||0)-(b.id||0)),lt={};
+ E.forEach((e,i)=>{let L=[];if(e.k=='p')L=hqRJt(hqRg(e));else if(e.k=='j')L=hqJl(e);else{const cs=e.k=='s'?hqSl(e):[Math.max(1,Math.min(114,Math.floor(+e.c)||1))];cs.forEach(c=>{const r=hqSpan(c);for(let j=hqPJ(r[0]);j<=hqPJ(r[1]);j++)L.push(j)})}L.forEach(j=>{lt[j]=i})});
+ let b=0,bi=-1;for(let j=1;j<=30;j++){const z=jz[j];if(z.d>0&&z.r>0&&lt[j]!==undefined&&lt[j]>bi){bi=lt[j];b=j}}return b?jz[b]:null}
+const hqPct=(d,t)=>t?Math.round(d/t*100):0;
+const hqAvg=s=>{const x=hqSum(s,'all');return x.n?x.pg/x.n:0};
+function hqSessT(r,avg){if(!(avg>=1)||!(r>0))return'';const k=Math.max(1,Math.ceil(r/avg-1e-9));return S.lang=='en'?'≈ '+k+(k==1?' session':' sessions')+' at their pace':'≈ '+hqJ(k)+' بمعدّله'}
+/* نسبة ما أنجزه الطالب من المصحف */
+const hqQp=cov=>{let n=0;for(let p=1;p<=604;p++)n+=cov[p];return n?Math.max(1,Math.round(n/6.04)):0};
+function hqDayL(d){const td=ymd(new Date()),y=new Date();y.setDate(y.getDate()-1);if(d==td)return hqT('اليوم','Today');if(d==ymd(y))return hqT('أمس','Yesterday');const w=new Date(d+'T12:00:00');
+ return(isNaN(w)?'':hqT(HQ_DN[w.getDay()],['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][w.getDay()])+' • ')+hqLtr(d)}
+/* آخر 7 أيام: نقطة لكل يوم فيه إنجاز (اليوم أولاً) */
+function hqWeek(s){const ds=new Set((s.log||[]).filter(e=>!!e.v==!!hqV.rv).map(e=>e.d)),o=[];
+ for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()-i);o.push(`<span class="hzwd${ds.has(ymd(d))?' on':''}${i==0?' td':''}"><i></i><small>${d.getDate()}</small></span>`)}
+ return `<div class="hzwk">${o.join('')}</div>`}
+const hqBar=(t,back,act)=>`<div class="hzbar"><button type="button" class="hzbk" onclick="${back}" aria-label="${hqT('رجوع','Back')}">${svg('chev')}</button><span class="hqht"><b>${t}</b>${hqV.rv?`<span class="hqtag">${hqT('مراجعة','Review')}</span>`:''}</span><span class="hqxw">${act||''}</span></div>`;
+const hqEdIc=(on)=>`<button type="button" class="hqxi" onclick="${on}" aria-label="${hqT('تعديل','Edit')}">${svg('edit')}</button>`;
+const hqTile=(ic,n,l,oc)=>`<div class="hzt"${oc?` onclick="${oc}" role="button" tabindex="0"`:''}><span class="hzti">${svg(ic)}</span><b>${hqLtr(n)}</b><span class="hzl">${l}</span></div>`;
+const hqFab=(oc,t)=>`<button type="button" class="hzfab" onclick="${oc}">${svg('plus')}<span>${t}</span></button>`;
+/* ----- بطاقة الجزء الحالي (قابلة للضغط) ----- */
+function hqCurCard(g,s,cur,avg){if(!cur)return'';const p=hqPct(cur.d,cur.t),st=hqSessT(cur.r,avg);
+ return `<div class="hzcur" onclick="hqJzOpen(${g.id},${s.id},${cur.j})" role="button" tabindex="0"><div class="row sp" style="flex-wrap:nowrap"><b>${hqT('الجزء الحالي: ','Current juz: ')}${cur.j}</b><span class="hzcp">${p}%</span></div><div class="hqbar"><i style="width:${p}%"></i></div><div class="m">${hqT('أنجز '+cur.d+' من '+cur.t+' صفحة • متبقٍ '+hqPgs(cur.r),'Done '+cur.d+' of '+cur.t+' pages • '+hqPgs(cur.r)+' left')}${st?' • '+st:''}</div></div>`}
+/* ----- شبكة تقدّم الأجزاء ----- */
+function hqJzGrid(g,s,jz,cur){const full=jz.filter((z,i)=>i&&z.r==0).length;
+ const cells=jz.slice(1).map(z=>`<button type="button" class="hzj${z.r==0?' dn':z.d?' pt':''}${cur&&cur.j==z.j?' cr':''}" style="--p:${hqPct(z.d,z.t)}" onclick="hqJzOpen(${g.id},${s.id},${z.j})" aria-label="${hqT('الجزء ','Juz ')}${z.j}: ${hqPct(z.d,z.t)}%"><b>${z.j}</b></button>`).join('');
+ return `<div class="c hzjc"><div class="row sp" style="flex-wrap:nowrap"><b>${hqV.rv?hqT('مراجعة الأجزاء','Juz review'):hqT('تقدّم الأجزاء','Juz progress')}</b><span class="m">${hqT(full+' من 30 مكتمل',full+' of 30 complete')}</span></div><div class="hzjg">${cells}</div><div class="hzlg"><span><i class="dn"></i>${hqT('مكتمل','Complete')}</span><span><i class="pt"></i>${hqT('جارٍ','In progress')}</span><span><i></i>${hqT('لم يبدأ','Not started')}</span></div><div class="m" style="margin-top:6px">${hqT('اضغط على جزء لترى كم بقي منه','Tap a juz to see what is left')}</div></div>`}
+/* ----- تفاصيل جزء: المنجز والمتبقي وزر تسجيل المتبقي ----- */
+function hqJzOpen(gid,sid,j){const g=hqGrp(gid),s=hqStu(g,sid);if(!s)return;const jz=hqJz(s,hqV.rv),z=jz[j];if(!z)return;const p=hqPct(z.d,z.t),avg=hqAvg(s),st=hqSessT(z.r,avg);
+ const body=z.r==0?`<div class="hzok">${svg('check')}<span>${hqT('الجزء مكتمل','This juz is complete')}</span></div>`
+  :`<div class="m">${hqT('المتبقي: ','Left: ')}<b>${hqPgs(z.r)}</b></div><div class="m">${hqRT(z.miss)}</div>${st?`<div class="m">${st}</div>`:''}`;
+ $('#sh').innerHTML=shW(`<b>${hqT('الجزء ','Juz ')}${j} — ${esc(s.n)}</b><div class="hzjd"><div class="hzbig"><b>${z.d}</b><span>/ ${z.t} ${hqT('صفحة','pages')}</span><em>${p}%</em></div><div class="hqbar"><i style="width:${p}%"></i></div>${body}${z.ap?`<div class="m">${hqT('الأرقام تقريبية لأن بعضها محسوب من سور كاملة.','Approximate: some pages are counted from whole surahs.')}</div>`:''}</div><div class="hqsv">${z.r?`<button type="button" onclick="hqEntOpen(${gid},${sid},0,{j:${j}})">${hqV.rv?hqT('سجّل المتبقي (مراجعة)','Record what is left (review)'):hqT('سجّل المتبقي','Record what is left')}</button>`:''}<button type="button" class="g" onclick="$('#sh').innerHTML=''">${hqT('إغلاق','Close')}</button></div>`)}
+/* ----- إدخال جديد: أدوات تقدّم الأجزاء ----- */
+const hqMissPg=(E,j)=>{const a=[];for(let p=HQ_JS(j);p<=HQ_JE(j);p++)if(!E.cv[p])a.push(p);return a};
+function hqPJr(j){const E=hqEnt;if(!E||E.k!='p'||!E.cv)return;const set=new Set(E.ps);hqMissPg(E,j).forEach(p=>set.add(p));E.ps=[...set].sort((x,y)=>x-y);hqSelUi();const f=hqMissPg(E,j)[0];if(f)hqScr(f)}
+/* من وضع «جزء»: سجّل المتبقي فقط (صفحات لم تُنجز بعد) بدل الجزء كاملاً */
+function hqRestSel(){const E=hqEnt;if(!E||E.k!='j'||!E.cv)return;const set=new Set();E.js.forEach(j=>hqMissPg(E,j).forEach(p=>set.add(p)));
+ E.k='p';E.ps=[...set].sort((a,b)=>a-b);E.js=[];E.rm=0;E.an=0;hqV.ek='p';hqEntSheet()}
+function hqRestCur(){const E=hqEnt;if(!E||!E.cur)return;E.k='p';E.ps=hqMissPg(E,E.cur.j);E.js=[];E.rm=0;E.an=0;hqV.ek='p';hqEntSheet()}
+/* أسطر المعاينة: وضع «جزء» ← ما أُنجز سابقاً، وضع «صفحة» ← كم يتبقى بعد هذا الإنجاز */
+function hqJzLines(E,o){if(!E.jz||!E.cv)return'';const L=[];let part=false;
+ if(E.k=='j'){o.js.forEach(j=>{const z=E.jz[j];if(!z||!z.d)return;if(z.r==0)L.push(hqT('الجزء '+j+': مكتمل سابقاً','Juz '+j+': already complete'));else{part=true;L.push(hqT('الجزء '+j+': أنجز سابقاً '+z.d+' من '+z.t+' • المتبقي '+hqPgs(z.r),'Juz '+j+': '+z.d+' of '+z.t+' done before • '+hqPgs(z.r)+' left'))}})}
+ else if(E.k=='p'){const sel=new Set(E.ps);hqRJt(o.pr).slice(0,6).forEach(j=>{let left=0;for(let p=HQ_JS(j);p<=HQ_JE(j);p++)if(!E.cv[p]&&!sel.has(p))left++;L.push(left?hqT('الجزء '+j+': يتبقى بعد هذا '+hqPgs(left),'Juz '+j+': '+hqPgs(left)+' left after this'):hqT('الجزء '+j+': يكتمل بهذا الإنجاز ✓','Juz '+j+': complete after this ✓'))})}
+ if(!L.length)return'';return `<div class="hzpl">${L.map(t=>`<div class="m">${t}</div>`).join('')}${part?`<button type="button" class="g hqrb" onclick="hqRestSel()">${hqT('سجّل المتبقي فقط','Record only what is left')}</button>`:''}</div>`}
+/* لا شيء محدد: اقتراح إكمال الجزء الحالي */
+function hqCurHint(E){if(!E.cur||E.k=='a'||E.k=='s')return'';const c=E.cur;return `<div class="hzpl"><div class="m">${hqT('الجزء الحالي: '+c.j+' — أنجز '+c.d+' من '+c.t+' • المتبقي '+hqPgs(c.r),'Current juz: '+c.j+' — '+c.d+' of '+c.t+' done • '+hqPgs(c.r)+' left')}</div><button type="button" class="g hqrb" onclick="hqRestCur()">${hqT('اختر المتبقي من الجزء '+c.j,'Select what is left of juz '+c.j)}</button></div>`}
+/* ===== صفحات المتابعة بالتصميم الجديد ===== */
+const HQ_KI={j:'grid',s:'book',p:'lines',a:'tag'};
+const hqKindT=n=>hqT(n==1?'جزء مكتمل':n==2?'جزءان مكتملان':n<=10?n+' أجزاء مكتملة':n+' جزءاً مكتملاً',n+' juz complete');
+/* بطاقة طالب داخل المجموعة: صورة، اسم وحالة اليوم، ملخص الفترة، شريط الجزء الحالي، وزر إضافة سريعة */
+function hqSc(g,s,dy,td){const x=hqSum(s,hqV.per),jz=hqJz(s,hqV.rv),cur=hqCur(s,hqV.rv,jz),p=cur?hqPct(cur.d,cur.t):0;
+ return `<div class="hzs" onclick="hqV.v='s';hqV.s=${s.id};draw()"><span class="hzsm">${hqAv(s)}</span><span class="hzb"><div class="hqnm"><b>${esc(s.n)}</b>${hqBadge(s,dy,td)}</div><div class="m">${x.n?`${hqN(x.pg,x.ap)} صفحة • ${hqJ(x.n)}`:hqW('لا إنجاز في هذه الفترة','لا مراجعة في هذه الفترة')}</div>${cur?`<div class="hzpb"><i style="width:${p}%"></i></div><div class="m hzcm">${hqT('الجزء '+cur.j+' • بقي '+hqPgs(cur.r),'Juz '+cur.j+' • '+hqPgs(cur.r)+' left')}</div>`:''}</span><button type="button" class="hzq" onclick="event.stopPropagation();hqEntOpen(${g.id},${s.id},0)" aria-label="${hqT(hqW('إضافة إنجاز','إضافة مراجعة'),hqV.rv?'Add review':'Add session')}">${svg('plus')}</button><span class="ch">${svg('chev')}</span></div>`}
+function hqGroup(g){const t=hqGSum(g,hqV.per),L=g.st||[],dy=hqDayState(g),td=ymd(new Date());
+ const rows=L.length?L.map(s=>hqSc(g,s,dy,td)).join(''):`<div class="c hze0"><span class="hzti">${svg('group')}</span><div class="m">لا طلاب في هذه المجموعة. اضغط «+ طالب».</div><button type="button" onclick="hqSNew(${g.id})">+ طالب</button></div>`;
+ return hqBar(hqT('متابعة الطلاب','Students'),"hqV.v='grp';draw()",hqEdIc(`hqGEdit(${g.id})`)+(L.length?hqIc2(g.id,0):''))
+ +`<div class="hzh"><div class="hzh1">${hqGAv(g,'big')}<span class="hzn"><b class="hzt1">${esc(g.n)}</b><div class="m">${hqSJ(t.k)}</div></span></div></div>`+hqDayCard(g,dy)+hqPerBar()
+ +`<div class="hzts">${hqTile('lines',hqN(t.pg,t.ap),hqLb(t.pg,'p'),`hqLists('p',${g.id},0)`)}${hqTile('grid',hqN(t.jz),hqLb(t.jz,'j'),`hqLists('j',${g.id},0)`)}${hqTile('book',hqN(t.sr),hqLb(t.sr,'s'),`hqLists('s',${g.id},0)`)}${hqTile('users',t.act+'/'+t.k,hqW('طلاب أنجزوا','طلاب راجعوا'))}</div>`
+ +`<div class="hzsec"><b>${hqT('الطلاب','Students')}</b><span class="m">${L.length}</span></div>`+rows+'<div style="height:78px"></div>'+hqFab(`hqSNew(${g.id})`,hqT('طالب','Student'))}
+/* بطاقة إنجاز في سجل الطالب */
+const hqEnC=(g,s,e)=>{const v=hqEv(e);return `<div class="hze2"><span class="hzk k${HQ_KI[e.k]?e.k:'p'}">${svg(HQ_KI[e.k]||'lines')}</span><span class="hzb"><b>${hqDesc(e)}</b>${e.n?`<div class="m">${esc(e.n)}</div>`:''}</span><span class="hqbd">${hqN(v.pg,v.ap)}<small>${hqLb(v.pg,'p')}</small></span><span class="hzx"><button type="button" class="hzi" onclick="hqEntOpen(${g.id},${s.id},${e.id})" aria-label="${hqT('تعديل','Edit')}">${svg('edit')}</button><button type="button" class="hzi bad" onclick="hqEntDel(${g.id},${s.id},${e.id})" aria-label="${hqT('حذف','Delete')}">${svg('trash')}</button></span></div>`};
+/* السجل مقسّم بالأيام مع مجموع كل يوم */
+function hqLog(g,s,L){if(!L.length)return `<div class="c hze0"><span class="hzti">${svg('lines')}</span><div class="m">${hqW('لا إنجازات مسجّلة في هذه الفترة.','لا مراجعات مسجّلة في هذه الفترة.')}</div><button type="button" onclick="hqEntOpen(${g.id},${s.id},0)">${hqW('+ إنجاز','+ مراجعة')}</button></div>`;
+ const days=[];L.forEach(e=>{const l=days[days.length-1];if(l&&l.d==e.d)l.L.push(e);else days.push({d:e.d,L:[e]})});
+ return days.map(D=>{let pg=0,ap=false;D.L.forEach(e=>{const v=hqEv(e);pg+=v.pg;if(v.ap)ap=true});return `<div class="hzdh"><b>${hqDayL(D.d)}</b><span class="m">${hqN(pg,ap)} ${hqLb(pg,'p')}</span></div>`+D.L.map(e=>hqEnC(g,s,e)).join('')}).join('')}
+function hqStudent(g,s){const x=hqSum(s,hqV.per),xa=hqSum(s,'all'),L=(s.log||[]).filter(e=>hqIn(e,hqV.per)).slice().sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:b.id-a.id),dy=hqDayState(g),td=ymd(new Date());
+ const jz=hqJz(s,hqV.rv),cur=hqCur(s,hqV.rv,jz),avg=xa.n?xa.pg/xa.n:0,full=jz.filter((z,i)=>i&&z.r==0).length,q=hqQp(jz.cov),
+  last=xa.last?hqT(hqW('آخر إنجاز','آخر مراجعة'),hqV.rv?'Last review':'Last session')+': '+hqDayL(xa.last):hqT(hqW('لا إنجازات بعد','لا مراجعات بعد'),hqV.rv?'No reviews yet':'No sessions yet');
+ return hqBar(esc(g.n),"hqV.v='g';draw()",hqEdIc(`hqSEdit(${g.id},${s.id})`)+hqIc2(g.id,s.id))
+ +`<div class="hzh"><div class="hzh1"><span class="hzr" style="--p:${q}">${hqAv(s,'big')}</span><span class="hzn"><div class="hqnm"><b class="hzt1">${esc(s.n)}</b>${hqBadge(s,dy,td)}</div><div class="m">${last}</div><div class="hzchs">${full?`<span class="hzch">${hqKindT(full)}</span>`:''}${q?`<span class="hzch">${q}% ${hqT('من المصحف','of the Quran')}</span>`:''}</div></span></div>${hqCurCard(g,s,cur,avg)}<div class="hzwh"><span class="m">${hqT('آخر 7 أيام','Last 7 days')}</span>${hqWeek(s)}</div></div>`+hqPerBar()
+ +`<div class="hzts">${hqTile('lines',hqN(x.pg,x.ap),hqLb(x.pg,'p'),`hqLists('p',${g.id},${s.id})`)}${hqTile('grid',hqN(x.jz),hqLb(x.jz,'j'),`hqLists('j',${g.id},${s.id})`)}${hqTile('book',hqN(x.sr),hqLb(x.sr,'s'),`hqLists('s',${g.id},${s.id})`)}${hqTile('calendar',x.n,hqLb(x.n,'n'))}</div>`
+ +(x.n?`<div class="m hzavg">${x.nd} يوم • المتوسط ${hqN(Math.round(x.pg/x.n*10)/10)} صفحة للجلسة</div>`:'')
+ +hqJzGrid(g,s,jz,cur)
+ +`<div class="hzsec"><b>${hqT(hqV.rv?'سجل المراجعات':'سجل الإنجازات',hqV.rv?'Review log':'Progress log')}</b><span class="m">${L.length}</span></div>`+hqLog(g,s,L)+'<div style="height:78px"></div>'+hqFab(`hqEntOpen(${g.id},${s.id},0)`,hqT(hqW('إنجاز','مراجعة'),hqV.rv?'Review':'Session'))}
 
 /* ---------- ودجت الشاشة الرئيسية: المهام • متابعة الصلاة • التذكيرات (أندرويد، يحتاج نسخة تدعمه) ----------
    التطبيق يرسل لقطة بيانات صغيرة (widData ← widExtra) إلى الودجت الأصلي. ضغطات الودجت (إنجاز مهمة / تسجيل صلاة)
