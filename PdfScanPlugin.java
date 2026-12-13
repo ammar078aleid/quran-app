@@ -1061,6 +1061,19 @@ public class PdfScanPlugin extends Plugin {
         else am.set(AlarmManager.RTC_WAKEUP, t, opPi(c, it.getInt("id")));
         return;
       }
+      if ("daily".equals(it.optString("kind"))) {
+        /* إشعار يومي للتذكيرات: دقيق بلا أيقونة منبّه دائمة في شريط الحالة */
+        if (Build.VERSION.SDK_INT >= 23) {
+          try {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, opPi(c, it.getInt("id")));
+          } catch (SecurityException se) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, opPi(c, it.getInt("id")));
+          }
+        } else {
+          am.set(AlarmManager.RTC_WAKEUP, t, opPi(c, it.getInt("id")));
+        }
+        return;
+      }
       try {
         am.setAlarmClock(new AlarmManager.AlarmClockInfo(t, showPi(c)), opPi(c, it.getInt("id")));
       } catch (SecurityException se) {
@@ -1132,7 +1145,7 @@ public class PdfScanPlugin extends Plugin {
           .setShowWhen(true)
           .setWhen(System.currentTimeMillis())
           .setContentIntent(content);
-      if (!"timer".equals(kind) && !"away".equals(kind)) {
+      if (!"timer".equals(kind) && !"away".equals(kind) && !"daily".equals(kind)) {
         Intent sn = new Intent(c, SnoozeReceiver.class).setAction("qm.snooze." + id).putExtra("id", id)
             .putExtra("kind", kind).putExtra("title", title).putExtra("body", body);
         Intent dm = new Intent(c, SnoozeReceiver.class).setAction("qm.dismiss." + id).putExtra("id", id);

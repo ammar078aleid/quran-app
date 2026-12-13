@@ -24,7 +24,7 @@ const hij=d=>d.toLocaleDateString(S.lang=='en'?'en-u-ca-islamic-umalqura':'ar-SA
 const esc=s=>String(s).replace(/[&<>"'`]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]));
 let tab='home',qz=null,rev=false,qn=0,qok=0,addDays=[0,1,2,3,4,6];
 const tabs=(I=>[['home',I('<path d="M12 6.5C10.3 5.2 7.8 4.6 4 4.8v13c3.8-.2 6.3.4 8 1.7 1.7-1.3 4.2-1.9 8-1.7v-13c-3.8-.2-6.3.4-8 1.7zM12 6.5v13"/>'),'اليوم'],['pr',I('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),'الصلاة'],['td',I('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8.5 12.3 2.5 2.5 4.5-5"/>'),'المهمات'],['tc',I('<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.4-3.2 2.7-5 5.5-5s5.1 1.8 5.5 5"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16.5 14.2c2.4-.2 4 1.3 4.3 3.8"/>'),'طالب ومعلم'],['lb',I('<rect x="3" y="4.5" width="4" height="15" rx="1"/><rect x="9" y="4.5" width="4" height="15" rx="1"/><path d="m15.3 6.4 3.6-.9 2.8 12.9-3.6.9z"/>'),'المكتبة'],['ar',I('<rect x="3.5" y="4.5" width="17" height="4.5" rx="1.5"/><path d="M5 9v9a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18V9M10 13h4"/>'),'الأرشيف']])(p=>'<span class="ic"><svg viewBox="0 0 24 24">'+p+'</svg></span>');
-function go(t){if(t!='home')remOpen=0;if(t!='tc'&&typeof tcChClose=='function')tcChClose();if(typeof exStop=='function'&&t!='ex')exStop();if(t=='se'&&fbOK&&!fu){tab='home';draw();awMode='in';awShow();return}if(tab=='pv'&&t!='pv')pvOk=false;if(tab=='ar'&&t!='ar'){pvOk=false;arPvOpen=false}if(t=='gl'&&tab!='gl'){glOpen=0;glDr=null;glOrd=false}tab=t;draw()}
+function go(t){if(t!='home')remOpen=0;if(remPopO)remPopClose();if(t!='tc'&&typeof tcChClose=='function')tcChClose();if(typeof exStop=='function'&&t!='ex')exStop();if(t=='se'&&fbOK&&!fu){tab='home';draw();awMode='in';awShow();return}if(tab=='pv'&&t!='pv')pvOk=false;if(tab=='ar'&&t!='ar'){pvOk=false;arPvOpen=false}if(t=='gl'&&tab!='gl'){glOpen=0;glDr=null;glOrd=false}tab=t;draw()}
 let drawnTab=null;
 function draw(){
  if(tab!='nb')document.body.classList.remove('nbfs');
@@ -340,12 +340,21 @@ function remHm(id){const r=(S.rem||[]).find(x=>x.id==id);if(!r)return;r.hm=r.hm?
 /* عدد التذكيرات التي تحتاج تنفيذاً: «تذكيراتي» = كل تذكير لم يُنجز، وكل بطاقة أخرى (أهداف، صلاة، ورد، ختمة، صفحات صعبة، مراجعة) = واحد لكل بطاقة */
 function remCount(){const off=S.remOff||{};let n=(S.rem||[]).filter(r=>r.hm&&!r.done).length;
  REM_SRC.filter(x=>!off[x[0]]).forEach(x=>{const h=x[2]();if(h)n+=Math.max(1,(String(h).match(/<div class="c[ "]/g)||[]).length)});return n}
-/* جرس صغير بجانب اسم التطبيق بالرقم: يُحدَّث بعد كل رسم (مؤجّلاً ومجمّعاً) وكل دقيقة */
-let remBT=0;
-function remBellUi(){if(remBT)return;remBT=setTimeout(()=>{remBT=0;try{const br=document.querySelector('header .brand');if(!br)return;let b=$('#hdBell');
-  if(!b){b=document.createElement('button');b.id='hdBell';b.type='button';b.className='hdbell';b.onclick=remBell;br.appendChild(b)}
-  const n=remCount(),k=n+'|'+S.lang;if(b._k!==k){b._k=k;b.innerHTML=svg('bell')+(n?`<i>${n>9?'9+':n}</i>`:'');b.classList.toggle('z',!n);b.setAttribute('aria-label',trL('التذكيرات')+(n?' ('+n+')':''))}}catch(e){dbg(e)}},120)}
-function remBell(){if(!remCount()){toast('لا توجد تذكيرات تحتاج تنفيذاً الآن');return}remOpen=1;if(tab=='home'){draw();window.scrollTo(0,0)}else go('home')}
+/* جرس صغير بجانب الساعة والاسم بالرقم: يُحدَّث بعد كل رسم (مؤجّلاً ومجمّعاً) وكل دقيقة. الضغطة الأولى تفتح قائمة التذكيرات والثانية تطويها */
+let remBT=0,remPopO=0;
+function remBellUi(){if(remBT)return;remBT=setTimeout(()=>{remBT=0;try{const row=document.querySelector('#dtr');if(!row)return;let b=$('#hdBell');
+  if(!b){b=document.createElement('button');b.id='hdBell';b.type='button';b.className='hdbell';b.onclick=remBell;row.insertBefore(b,row.firstChild)}
+  const n=remCount(),k=n+'|'+S.lang;if(b._k!==k){b._k=k;b.innerHTML=svg('bell')+(n?`<i>${n>9?'9+':n}</i>`:'');b.classList.toggle('z',!n);b.setAttribute('aria-label',trL('التذكيرات')+(n?' ('+n+')':''))}
+  if(remPopO)remPopUi()}catch(e){dbg(e)}},120)}
+function remPopHtml(){const off=S.remOff||{},cs=[remHomeHtml(),...REM_SRC.filter(x=>!off[x[0]]).map(x=>x[2]())].filter(Boolean);
+ return cs.length?cs.join(''):'<div class="m" style="text-align:center;padding:22px 8px">لا توجد تذكيرات تحتاج تنفيذاً الآن</div>'}
+function remPopUi(){let p=$('#remPop');if(!p){p=document.createElement('div');p.id='remPop';p.setAttribute('role','dialog');p.hidden=true;document.body.appendChild(p)}
+ const hd=document.querySelector('header'),hb=hd?hd.getBoundingClientRect().bottom:56,sc=p.scrollTop,h=`<div class="rph"><b>${svg('bell')} التذكيرات</b><button type="button" class="g" onclick="remPopClose()" aria-label="إغلاق">×</button></div>`+remPopHtml();
+ p.style.top=Math.round(Math.max(hb,0)+4)+'px';if(p._h!==h+'|'+S.lang){p._h=h+'|'+S.lang;p.innerHTML=h;p.scrollTop=sc}}
+function remPopOpen(){remPopUi();const p=$('#remPop'),b=$('#hdBell');remPopO=1;p.hidden=false;void p.offsetWidth;p.classList.add('on');if(b){b.classList.add('open');b.setAttribute('aria-expanded','true')}}
+function remPopClose(){const p=$('#remPop'),b=$('#hdBell');remPopO=0;if(b){b.classList.remove('open');b.setAttribute('aria-expanded','false')}if(!p)return;p.classList.remove('on');setTimeout(()=>{if(!remPopO)p.hidden=true},190)}
+function remBell(){if(remPopO){remPopClose();return}if(remOpen&&tab=='home'){remHide();return}remPopOpen()}
+document.addEventListener('pointerdown',e=>{if(remPopO&&!e.target.closest('#remPop,#hdBell'))remPopClose()},true);
 setInterval(()=>{if(!document.hidden)remBellUi()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)remBellUi()});
 function remBox(){const off=S.remOff||{},cs=[remHomeHtml(),...REM_SRC.filter(x=>!off[x[0]]).map(x=>x[2]())].filter(Boolean);if(!cs.length)return '';
  if(!remOpen)return `<div id="remP" style="position:relative;height:0"><div id="remS" style="position:absolute;left:0;right:0;bottom:12px;height:56px;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:0 14px;border-radius:16px;background:color-mix(in srgb,var(--bd) 38%,transparent);border:1px solid color-mix(in srgb,var(--bd) 55%,transparent);opacity:0;pointer-events:none"><span id="remA" style="width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,var(--pri) 45%,transparent);color:var(--tx);display:flex;align-items:center;justify-content:center;flex:none;font-size:14px;transition:transform .2s">⬇</span><span id="remT" style="flex:1;text-align:center;font-weight:600;font-size:14px;opacity:.8">اسحب لعرض التذكيرات (${remCount()||cs.length})</span></div></div>`;
@@ -461,7 +470,7 @@ function tmNew(id){$('#sh').innerHTML=shW(`<b>مدة تايمر المهمة</b>
 function tmAdd(id){const v=parseT($('#tmv').value);if(!(v>0))return;tkG(id).tm=mkT(v);save();$('#sh').innerHTML='';draw()}
 const tmM=(k,id)=>((k=='t'?S.tasks:S.cont).find(x=>x.id==id)||{}).tm;
 function tmTick(){[...(S.tasks||[]).filter(t=>t.tm).map(t=>['t',t.id,t.tm,t.s]),...(S.cont||[]).map(c=>['c',c.id,c.tm,c.name])].forEach(([k,id,m,nm])=>{if(!m.run)return;const l=mLeft(m);
- if(l<=0&&!m.ex){m.ex=m.end;save();ringStart();tmBanner(k,id,nm);notif('⏳ انتهى الوقت',{body:nm})}
+ if(l<=0&&!m.ex){m.ex=m.end;save();ringStart();tmBanner(k,id,nm)}
  else if(m.ex&&l>0){m.ov=(m.ov||0)+(Date.now()-m.ex)/1000;m.ex=0}
  const e=document.getElementById((k=='t'?'tm':'ct')+id);if(e){const z=mShow(m);e.textContent=z.t;e.style.color=z.red?'var(--bad)':''}})}
 setInterval(tmTick,1000);
@@ -497,7 +506,7 @@ function tGo(){const m=tG();tMsg='';
  save();tDraw()}
 function tReset(){const m=tG();tMsg='';m.run=false;m.left=m.dur;save();tDraw()}
 setInterval(()=>{const m=S.timer;if(!m||!m.run)return;const l=tL(),e=document.getElementById('tmx');if(e)e.textContent=fmt(l);
- if(l<=0){m.run=false;m.left=0;save();beep();notif('⏰ انتهى المؤقت')
+ if(l<=0){m.run=false;m.left=0;save();beep()
  $('#ban').innerHTML=`<div class="c" style="border-color:var(--pri)"><b>⏰ انتهى المؤقت</b><div class="row" style="margin-top:8px"><button type="button" onclick="ringStop();$('#ban').innerHTML=''">إغلاق</button></div></div>`;tDraw()}},1000);
 /* ---------- الاختبار ---------- */
 function pickQ(){
@@ -1033,15 +1042,42 @@ function initLang(){const en=S.lang=='en',r=document.documentElement;r.lang=en?'
 /* ---------- الإشعارات ---------- */
 const REM_SRC=[['gl','🎯 تذكير الأهداف',()=>glRemHtml()],['pr','🕌 تذكير الصلاة',()=>prRemHtml()],['wr','📖 الورد اليومي',()=>wrdCard()],['kh','🌙 الختمات',()=>khCard()],['hp','📌 الصفحات الصعبة',()=>hpCard()],['rv','🗓 جدول المراجعة',()=>rvCard()]];
 function remSrcTg(k){S.remOff=S.remOff||{};S.remOff[k]=S.remOff[k]?0:1;save();draw()}
+/* إشعار يومي خارج التطبيق لكل مصدر تذكير: S.remT[k]={on:1,t:'HH:MM'}؛ يُجدوَل أصلياً على أندرويد (kind:'daily') للأيام السبعة القادمة ويُعاد جدولته عند كل مزامنة */
+const REM_DT={gl:'09:00',pr:'21:00',wr:'18:00',kh:'20:00',hp:'17:00',rv:'17:00'},remL=(a,b)=>S.lang=='en'?b:a,remTr=t=>S.lang=='en'?trs(t):t;
+const remTG=k=>{const o=(S.remT||{})[k]||{},ok=v=>/^\d\d:\d\d$/.test(v||'');return{on:!!o.on,t:k=='pr'?prRem().t:(ok(o.t)?o.t:REM_DT[k]||'20:00')}};
+function remTSet(k,p){S.remT=S.remT||{};S.remT[k]=Object.assign({},S.remT[k],p);save();try{natSync(true)}catch(e){dbg(e)}}
+function remTTg(k){const o=remTG(k);remTSet(k,{on:o.on?0:1,t:o.t});
+ if(!o.on){try{if(natOn()&&natPerm!='granted')natAsk();else if(!natOn()&&'Notification' in window&&Notification.permission=='default')Notification.requestPermission()}catch(e){dbg(e)}}draw()}
+function remTTm(k,v){if(!/^\d\d:\d\d$/.test(v||''))return;if(k=='pr'){const P=prP();P.rem=Object.assign(prRem(),{t:v});save();try{natSync(true)}catch(e){dbg(e)}}else remTSet(k,{t:v})}
+/* نص إشعار كل مصدر لليوم i (0 = اليوم): null = لا إشعار (أنجزتَه أو لا شيء مستحق). اليوم يُفحص فعلياً، والأيام القادمة تقديرية */
+const REM_DAILY={
+ gl:i=>{const L=glL().filter(g=>g.rem&&g.due&&glPr(g)<100&&glDays(g)-i<=1);return L.length?{t:'🎯 '+remL('تذكير بالأهداف','Goals reminder'),b:L.slice(0,3).map(g=>String(g.t).slice(0,40)).join(remL('، ',', '))}:null},
+ pr:i=>{const P=prP();if(!P.start)return null;const d=new Date();d.setDate(d.getDate()+i);const k=ymd(d);if(k<P.start)return null;
+  if(i==0){const rec=P.days[k]||{},miss=PK.map((q,j)=>(!rec[q]||!rec[q].s)?PN[j]:'').filter(Boolean);if(!miss.length)return null;
+   return{t:'🕌 '+remL('تذكير بتتبع الصلاة','Prayer tracking reminder'),b:remL('لم تسجّل الصلاة اليوم: ','You have not logged today\'s prayers: ')+miss.map(remTr).join(remL('، ',', '))}}
+  return{t:'🕌 '+remL('تذكير بتتبع الصلاة','Prayer tracking reminder'),b:remL('لم تسجّل الصلاة اليوم — افتح التطبيق وسجّلها.','You have not logged today\'s prayers — open the app and log them.')}},
+ wr:i=>{const c=wrdCalc();if(!c||c.fin||c.paused||((c.late||c.days<=0)&&!c.fix))return null;
+  if(i==0){if(c.dToday>=c.daily)return null;return{t:'📖 '+remL('وردك اليوم','Your daily portion'),b:remTr(wrdTxt(c.daily-c.dToday))+(c.dToday?remL(' (متبقٍ من وردك)',' (left of your portion)'):'')}}
+  return{t:'📖 '+remL('وردك اليوم','Your daily portion'),b:remL('حان وقت وردك اليومي — افتح التطبيق وسجّل ما قرأت.','Time for your daily portion — open the app and log what you read.')}},
+ kh:i=>{const L=khL().map(K=>({K,x:khIdx(K)+i})).filter(o=>o.x>=1&&o.x<=o.K.days&&(i>0||!(o.K.chk||{})[o.x]));if(!L.length)return null;
+  return{t:'🌙 '+remL('الختمات','Khatma'),b:L.slice(0,3).map(o=>(o.K.name||remL('ختمة','Khatma'))+(i==0?': '+remTr(khTxt(o.K,khSeg(o.K,o.x))):'')).join('\n')}},
+ hp:i=>{const n=i==0?hpDue().length:Object.keys(hpG()).length;if(!n)return null;
+  return{t:'📌 '+remL('الصفحات الصعبة','Hard pages'),b:i==0?remL(n+' صفحات تحتاج مراجعة اليوم',n+' page(s) need review today'):remL('راجع صفحاتك الصعبة اليوم.','Review your hard pages today.')}},
+ rv:i=>{if(!rvMem().length)return null;const n=i==0?rvDue().length:1;if(!n)return null;
+  return{t:'🗓 '+remL('جدول المراجعة','Review schedule'),b:i==0?remL(n+' من الأجزاء للمراجعة اليوم',n+' juz to review today'):remL('حان وقت مراجعة اليوم.','Time for today\'s review.')}}};
+function remDaily(now){const out=[];REM_SRC.forEach(([k])=>{const c=remTG(k),f=REM_DAILY[k];if(!c.on||!f)return;const [h,m]=c.t.split(':').map(Number);if(isNaN(h)||isNaN(m))return;
+ for(let i=0;i<7;i++){const d=new Date(now);d.setDate(d.getDate()+i);d.setHours(h,m,0,0);if(d.getTime()<=now+3e4)continue;let x=null;try{x=f(i)}catch(e){dbg(e)}if(x)out.push({title:x.t,body:x.b,at:d.getTime()})}});return out}
 function remBody(){const R=(S.rem=S.rem||[]).slice().sort((a,b)=>a.at.localeCompare(b.at)),now=Date.now(),d=new Date(now+3600e3),off=S.remOff||{};
  const rel=ms=>{const m=Math.round(ms/6e4);return m<60?m+' دقيقة':m<1440?Math.round(m/60)+' ساعة':Math.round(m/1440)+' يوم'};
  const tg=(on,f)=>`<button type="button" class="g" onclick="${f}" style="padding:4px 11px;font-size:12px;white-space:nowrap;${on?'color:var(--pri);border-color:var(--pri)':''}">${on?'✓ في السحب':'＋ للسحب'}</button>`;
  return `<div class="c"><b>تذكير جديد</b><input id="rt" placeholder="اكتب المهمة التي تريد التنبيه عليها" autocomplete="off"><div class="row" style="flex-wrap:nowrap"><input id="rd" type="date" value="${ymd(d)}" style="flex:1;min-width:0"><input id="rh" type="time" value="${hm(d)}" style="flex:1;min-width:0"></div><label class="row" style="gap:8px;margin:6px 0;font-size:14px"><input id="rhm" type="checkbox" checked style="width:auto;margin:0">إظهاره في تذكيرات السحب</label><button type="button" onclick="remAdd()" style="width:100%">إضافة التذكير</button></div>
  <div class="ph" style="padding:6px 16px;font-weight:700">تذكيرات التطبيق <span class="m" style="font-weight:400">(اختر ما يظهر بسحب الواجهة)</span></div>
- <div class="c">${REM_SRC.map(([k,n,f])=>{let live=0;try{live=!!f()}catch(e){dbg(e)}return `<div class="row" style="flex-wrap:nowrap;gap:8px;padding:8px 0;border-top:1px solid var(--bd)"><div style="flex:1;min-width:0"><b>${n}</b><div class="m">${live?'مستحق الآن':'لا شيء مستحق الآن'}</div></div>${tg(!off[k],`remSrcTg('${k}')`)}</div>`}).join('').replace('border-top:1px solid var(--bd)','')}</div>
+ <div class="c">${REM_SRC.map(([k,n,f])=>{let live=0;try{live=!!f()}catch(e){dbg(e)}const T=remTG(k);return `<div class="row" style="flex-wrap:nowrap;gap:8px;padding:8px 0;border-top:1px solid var(--bd);align-items:flex-start"><div style="flex:1;min-width:0"><b>${n}</b><div class="m">${live?'مستحق الآن':'لا شيء مستحق الآن'}</div>
+  <div class="row" style="gap:8px;margin-top:7px;flex-wrap:wrap;align-items:center"><button type="button" class="g" onclick="remTTg('${k}')" style="margin:0;width:auto;padding:4px 11px;font-size:12px;white-space:nowrap;${T.on?'color:var(--pri);border-color:var(--pri)':''}">${svg('bell')} ${T.on?'✓ إشعار يومي':'＋ إشعار يومي'}</button>${T.on?`<input type="time" value="${T.t}" onchange="remTTm('${k}',this.value)" aria-label="وقت الإشعار اليومي" style="width:auto;flex:none;margin:0;padding:3px 8px;font-size:14px">`:''}</div></div>${tg(!off[k],`remSrcTg('${k}')`)}</div>`}).join('').replace('border-top:1px solid var(--bd)','')}</div>
+ <div class="m" style="padding:0 16px 8px;line-height:1.7">${typeof natOn=='function'&&natOn()?'«إشعار يومي»: يصلك إشعار في الوقت الذي تحدده حتى والتطبيق مغلق، ولا يصلك إن كنت قد أنجزت ما يخصّه اليوم. يلزم السماح بالإشعارات.':'«إشعار يومي»: يعمل خارج التطبيق على نسخة الأندرويد فقط.'}</div>
  <div class="ph" style="padding:6px 16px;font-weight:700">تذكيراتي</div>
  <div class="row" style="padding:0 16px"><span class="m">✓ ${R.filter(r=>r.s==1).length} • ✗ ${R.filter(r=>r.s==2).length} • ${R.filter(r=>!r.s).length} بلا تقييم</span></div>
- ${R.map(r=>{const t=new Date(r.at),ms=t-now;return `<div class="c"><div class="row" style="flex-wrap:nowrap;gap:10px;align-items:flex-start">${mk2(r.s||0,`remMk(${r.id},1)`,`remMk(${r.id},2)`)}<div style="flex:1;min-width:0"><b style="${r.s==1?'text-decoration:line-through;color:var(--mut)':r.s==2?'color:var(--bad)':''}">${esc(r.t)}</b><div class="m">${D[t.getDay()]} • ${ymd(t)} • ${hm(t)}</div><div class="m" style="color:${r.done?'var(--mut)':'var(--pri)'}">${r.done?'✅ تم التنبيه':'⏰ بعد '+rel(ms)}</div></div><button type="button" class="g" style="padding:4px 10px" onclick="remDel(${r.id})">🗑</button></div><div style="margin-top:8px">${tg(r.hm,`remHm(${r.id})`)}</div></div>`}).join('')||'<div class="c m">لا تذكيرات بعد</div>'}`}
+ ${R.map(r=>{const t=new Date(r.at),ms=t-now;return `<div class="c"><div class="row" style="flex-wrap:nowrap;gap:10px;align-items:flex-start">${mk2(r.s||0,`remMk(${r.id},1)`,`remMk(${r.id},2)`)}<div style="flex:1;min-width:0"><b style="${r.s==1?'text-decoration:line-through;color:var(--mut)':r.s==2?'color:var(--bad)':''}">${esc(r.t)}</b><div class="m">${D[t.getDay()]} • ${ymd(t)} • ${hm(t)}</div><div class="m" style="color:${r.done?'var(--mut)':'var(--pri)'}">${r.done?'✅ تم التنبيه':ms<=0?remL('⏰ حان وقته','⏰ Due now'):remL('⏰ بعد ','⏰ In ')+rel(ms)}</div></div><button type="button" class="g" style="padding:4px 10px" onclick="remDel(${r.id})">🗑</button></div><div style="margin-top:8px">${tg(r.hm,`remHm(${r.id})`)}</div></div>`}).join('')||'<div class="c m">لا تذكيرات بعد</div>'}`}
 function remAdd(){const t=$('#rt').value.trim(),d=$('#rd').value,h=$('#rh').value;if(!t||!d||!h)return;S.rem=S.rem||[];S.rem.push({id:S.id++,t,at:new Date(d+'T'+h).toISOString(),done:false,hm:($('#rhm')&&$('#rhm').checked)?1:0});save();draw();try{if('Notification' in window&&Notification.permission=='default')Notification.requestPermission()}catch(e){dbg(e)}}
 function remMk(id,v){const r=S.rem.find(x=>x.id==id);chg(r.s,()=>{r.s=r.s==v?0:v;save();draw()})}
 function remDel(id){const r=(S.rem||[]).find(x=>x.id==id);if(!r)return;ask('هل تريد حذف هذا التذكير؟ «'+r.t.slice(0,40)+'»',()=>{S.rem=(S.rem||[]).filter(x=>x.id!=id);save();draw()},'نعم، احذف')}
@@ -3175,8 +3211,8 @@ function natBuild(){const out=[],now=Date.now();let id=1;
   if(a.once){const d=new Date();d.setHours(h,m,0,0);if(d.getTime()<=now)d.setDate(d.getDate()+1);out.push({id:id++,kind:'alarm',title,body,once:true,at:d.getTime()})}
   else(a.days||[]).forEach(i=>out.push({id:id++,kind:'alarm',title,body,once:false,wd:i+1,h,m}))});
  (S.rem||[]).filter(r=>!r.done&&Date.parse(r.at)>now).forEach(r=>out.push({id:id++,kind:'remind',title:'📌 تذكير: '+r.t,body:'حان موعد التذكير',once:true,at:Date.parse(r.at)}));
- [...(S.tasks||[]).filter(t=>t.tm).map(t=>[t.tm,t.s]),...(S.cont||[]).filter(c=>c.tm).map(c=>[c.tm,c.name])].forEach(([m,nm])=>{if(m.run&&!m.ex){const l=mLeft(m);if(l>0)out.push({id:id++,kind:'timer',title:'⏳ انتهى الوقت',body:String(nm||'المهمة'),once:true,at:Math.round((now+l*1000)/1000)*1000})}});
- if(S.timer&&S.timer.run){const l=tL();if(l>0)out.push({id:id++,kind:'timer',title:'⏰ انتهى المؤقت',body:'انتهى الوقت المحدد',once:true,at:Math.round((now+l*1000)/1000)*1000})}
+ /* لا إشعار عند انتهاء المؤقتات خارج التطبيق (يبقى تنبيه «انتهى الوقت» داخل التطبيق فقط) */
+ try{remDaily(now).forEach(x=>out.push({id:id++,kind:'daily',title:x.title,body:x.body,once:true,at:x.at}))}catch(e){dbg(e)}
  /* «افتقدناك»: إشعار واحد بعد 24 ساعة من آخر مرة كان التطبيق فيها مفتوحاً (يتأجّل كلما فتحت التطبيق) — يعمل فقط مع نسخة الأندرويد التي تدعمه */
  if(awayOn()&&natD&&natD.away)out.push({id:id++,kind:'away',title:'لقد افتقدناك، أين أنت؟',body:'وِردك ينتظرك — افتح التطبيق وأكمل من حيث توقفت.',once:true,at:Math.round((now+864e5)/6e4)*6e4});
  return out}
@@ -3306,9 +3342,7 @@ function editor(soft){const b=nbK();if(!b.notes.length)b.notes.push({id:S.id++,x
  const pnP=tbSec=='p'?`<div class="nwpn" onpointerdown="nbTbDown(event)"><div class="nwph"><b>إعدادات الصفحة</b>${iB('x',"tbSec='';nbSoft()",'إغلاق')}</div>
  <div class="m">شكل الورقة</div><div class="tr">${NB_ST.map(([k,t])=>`<span class="chip ${p0.paper==k?'on':''}" onclick="nbPgPaper('${k}')">${nwt(t)}</span>`).join('')}</div>
  <div class="m" style="margin-top:8px">لون الصفحة</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span onclick="nbPgColor('')" style="width:28px;height:28px;border-radius:50%;border:3px solid ${!p0.pc?'var(--tx)':'var(--bd)'};background:linear-gradient(135deg,var(--bg) 46%,var(--mut) 50%,var(--bg) 54%)"></span>${NB_PC.map(c=>sw(c,'nbPgColor',p0.pc)).join('')}<span class="rainbow" onclick="colSheet('pg')"></span></div>
- <div class="nwrg" style="margin-top:10px"><span class="m">حجم الخط</span>${iB('fsm','nbTz(-.1)','تصغير')}<b>${Math.round(nbTzOf(nbK(),nbCP())*100)}%</b>${iB('flg','nbTz(.1)','تكبير')}</div>
- <div class="nwrg"><span class="m">نوع الخط</span><select onchange="nbFontText(+this.value)" class="nwfs" aria-label="نوع الخط">${fOpts(nbFnt!=null?nbFnt:f0.ffi)}</select></div>
- <button type="button" class="g" style="width:100%;margin-top:8px" onclick="nbApplyOpen()">تطبيق إعدادات هذه الصفحة على صفحات أختارها</button>
+ <div class="nwrg" style="margin-top:10px"><span class="m">نوع الخط</span><select onchange="nbFontText(+this.value)" class="nwfs" aria-label="نوع الخط">${fOpts(nbFnt!=null?nbFnt:f0.ffi)}</select></div>
  <label class="m" style="display:block;margin-top:10px"><input type="checkbox" style="width:auto" ${S.nbTwo?'checked':''} onchange="S.nbTwo=this.checked;save();nbZ={s:1,x:0,y:0};nbZApply();nbSoft()"> التحكم بإصبعين: تكبير وتحريك الشاشة دون رسم أو مسح (الرسم بإصبع واحد)</label>${S.nbTwo&&nbZ.s>1?'<button type="button" class="g" style="padding:6px 12px" onclick="nbZ={s:1,x:0,y:0};nbZApply();nbSoft()">إعادة حجم الشاشة</button>':''}
  <label class="m" style="display:block;margin-top:8px"><input type="checkbox" style="width:auto" ${S.nbFree===false?'':'checked'} onchange="S.nbFree=this.checked;save()"> ينتقل المؤشر إلى المكان الذي أضغط عليه</label></div>`:'';
  const objP=o0?`<div class="m" style="margin-top:6px">الصورة المحددة: اسحبها للتحريك، واستعمل إصبعين أو المقبض السفلي للتكبير والتصغير</div><div class="tr"><button type="button" class="g" onclick="nbObjSz(-.1)">−</button><button type="button" class="g" onclick="nbObjSz(.1)">+</button><button type="button" class="g" onclick="stkSave(nbSelO)">حفظ ملصق</button><button type="button" class="g" onclick="ask('هل تريد حذف الملصق؟',nbObjDel,'نعم، احذف','لا')">${svg('trash')} حذف</button><button type="button" class="g" onclick="nbSelO=0;nbObjsUi();nbSoft()">تم</button></div><div class="m">القص (٪)</div>${[['l','يسار'],['r','يمين'],['t','أعلى'],['b','أسفل']].map(([k,t])=>`<div class="tr"><span class="m" style="width:46px">${t}</span><input type="range" class="sz" min="0" max="60" value="${Math.round(((o0.c||{})[k]||0)*100)}" oninput="nbCrop('${k}',this.value)" style="flex:1"></div>`).join('')}`:'';
@@ -3395,10 +3429,13 @@ function nbSync(ed){const b=nbK(),n=b&&b.notes.find(x=>x.id==+ed.dataset.id);if(
 function nbSoft(){const x=document.getElementById('nwx'),vp=x&&x.querySelector('#nbvp');if(!x||!vp||tab!='nb'||!nbCur||!nbK()){draw();return}
  const t=document.createElement('div');t.innerHTML=editor(1);const n=t.firstElementChild;if(!n){draw();return}
  const old=[...x.children].filter(c=>c!==vp),ps=x.querySelector('.nwpn'),pt=ps?ps.scrollTop:0;
+ const scs=c=>[c,...c.querySelectorAll('.nwsc')].filter(e=>e.classList.contains('nwsc')),sk=(c,e,i)=>c.className.replace(/\s*nw0\b/,'')+'|'+e.className+'|'+i,keep={};
+ old.forEach(c=>scs(c).forEach((e,i)=>{if(e.scrollLeft)keep[sk(c,e,i)]=e.scrollLeft}));
  old.forEach(c=>c.remove());let after=false;
  [...n.children].forEach(c=>{if(c.id=='nbvp'){after=true;return}
   if(old.some(o=>o.className==c.className&&/nwpn|nwctx/.test(c.className)))c.classList.add('nw0');
-  if(after)x.appendChild(c);else x.insertBefore(c,vp)});
+  if(after)x.appendChild(c);else x.insertBefore(c,vp);
+  scs(c).forEach((e,i)=>{const v=keep[sk(c,e,i)];if(v)e.scrollLeft=v})});
  const np=x.querySelector('.nwpn');if(np&&pt)np.scrollTop=pt;
  try{nbTbState();nbModeUi()}catch(e){dbg(e)}nbFocusUi()}
 function nbPgMode(){document.querySelectorAll('#nbpg .rt').forEach(e=>{e.style.pointerEvents=nbDraw?'none':''});
@@ -3667,7 +3704,6 @@ function hqDescT(e){
 const hqDesc=e=>esc(hqDescT(e));
 /* فلتر الإنجاز: الوضع (تسميع/مراجعة) ثم الفترة: all • عدد أيام • c (تاريخ يكتبه المعلم) • كائن {f,t} */
 function hqIn(e,per){if(!!e.v!=!!hqV.rv)return false;if(per=='all')return true;if(per&&typeof per=='object')return e.d>=per.f&&e.d<=per.t;if(per=='c')return(!hqV.cf||e.d>=hqV.cf)&&(!hqV.ct||e.d<=hqV.ct);const n=+per,d=new Date();d.setDate(d.getDate()-(n-1));return e.d>=ymd(d)}
-function hqSum(st,per){const t={pg:0,jz:0,sr:0,n:0,last:'',ap:false},ds=new Set();(st.log||[]).forEach(e=>{if(!hqIn(e,per))return;const v=hqEv(e);t.pg+=v.pg;t.jz+=v.jz;t.sr+=v.sr;t.n++;ds.add(e.d);if(e.d>t.last)t.last=e.d;if(v.ap)t.ap=true});t.nd=ds.size;return t}
 function hqGSum(g,per){const t={pg:0,jz:0,sr:0,n:0,ap:false,k:(g.st||[]).length,act:0};(g.st||[]).forEach(s=>{const x=hqSum(s,per);t.pg+=x.pg;t.jz+=x.jz;t.sr+=x.sr;t.n+=x.n;if(x.ap)t.ap=true;if(x.n)t.act++});t.avg=t.k?Math.round(t.pg/t.k*10)/10:0;return t}
 const hqN=(n,ap)=>(ap?'≈ ':'')+(Math.round(Number(n)*10)/10).toLocaleString('en-US');
 /* ----- أيام الدوام: من لم يسمّع اليوم + تعطيل يوم بسبب مكتوب ----- */
@@ -3762,20 +3798,7 @@ const HQ_EK=[['j','جزء'],['s','سورة'],['p','صفحة'],['a','آية']],HQ
 const hqNm=t=>String(t||'').replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[ً-ٰٟـ]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/_/g,' ').trim();
 /* سور تبدأ في كل صفحة (لتسمية الصفحات في القائمة) */
 const hqPS=(()=>{const m={};EXS.forEach((p,i)=>{(m[p]=m[p]||[]).push(i+1)});return m})();
-function hqEntOpen(gid,sid,id,pre){const s=hqStu(hqGrp(gid),sid);if(!s)return;const e=id?(s.log||[]).find(x=>x.id==id):null;
- const E={gid,sid,id:e?e.id:0,d:ymd(new Date()),k:hqV.ek||'j',js:[],ss:[],ps:[],c:1,a:1,b:1,n:'',v:hqV.rv?1:0,rm:0,an:0};
- if(e){E.d=/^\d{4}-\d{2}-\d{2}$/.test(e.d||'')?e.d:E.d;E.n=e.n||'';E.v=e.v?1:0;E.k=e.k=='j'||e.k=='s'||e.k=='p'?e.k:'a';
-  if(E.k=='j')E.js=hqJl(e);else if(E.k=='s')E.ss=hqSl(e);else if(E.k=='p')E.ps=hqR2P(hqRg(e));else{E.c=Math.max(1,Math.min(114,Math.floor(+e.c)||1));E.a=Math.floor(+e.a)||1;E.b=Math.floor(+e.b)||E.a}}
- E.jz=hqJz(s,E.v,E.id);E.cv=E.jz.cov;E.cur=hqCur(s,E.v,E.jz);
- if(pre&&pre.j&&!e){E.k='p';E.ps=hqMissPg(E,pre.j);hqV.ek='p'}
- hqEnt=E;hqEntSheet()}
 /* الإدخال الصالح للحفظ، أو null */
-function hqEntObj(E){const o={k:E.k,n:(E.n||'').trim()};
- if(E.k=='j'){o.js=hqJl({js:E.js});if(!o.js.length)return null}
- else if(E.k=='s'){o.ss=hqSl({ss:E.ss});if(!o.ss.length)return null}
- else if(E.k=='p'){o.pr=hqP2R(E.ps);if(!o.pr.length)return null}
- else{const c=E.c,N=HQ_AYC[c-1];if(!(c>=1&&c<=114)||!Number.isInteger(E.a)||!Number.isInteger(E.b)||E.a<1||E.a>E.b||E.b>N)return null;o.c=c;o.a=E.a;o.b=E.b}
- return o}
 const hqEntMsg=E=>E.k=='a'?'تحقق من أرقام الآيات (من ≤ إلى، وضمن عدد آيات السورة)':({j:'لم تحدّد أي جزء بعد',s:'لم تحدّد أي سورة بعد',p:'لم تحدّد أي صفحة بعد'})[E.k];
 const hqHint=k=>({j:'اضغط على الجزء لتحديده أو إلغائه',s:'اضغط على السورة لتحديدها أو إلغائها',p:'اضغط على الصفحة لتحديدها أو إلغائها'})[k];
 function hqGridUi(E){const k=E.k,tools=`<div class="hqtl"><div class="hqch"><button type="button" id="hqm0" class="on" onclick="hqRmT(0)">فردي</button><button type="button" id="hqm1" class="g" onclick="hqRmT(1)">نطاق</button></div><span class="hqtx"><button type="button" class="g hqrb" onclick="hqGAll()">تحديد الكل</button><button type="button" class="g hqrb" onclick="hqGClr()">مسح</button></span></div><div id="hqhint" class="m hqhint"></div>`;
@@ -3783,68 +3806,24 @@ function hqGridUi(E){const k=E.k,tools=`<div class="hqtl"><div class="hqch"><but
  if(k=='s')return `<input id="hqsq" type="search" placeholder="ابحث عن سورة…" oninput="hqSq(this.value)" autocomplete="off">`+tools+`<div class="hqgs" id="hqgs"><div class="hqsg" id="hqgr" onclick="hqGt(event)">${SUR.map((_,i)=>`<button type="button" class="g" data-i="${i+1}" data-n="${esc(hqNm(hqSn(i+1)))}"><i>${i+1}</i><span>${esc(hqSn(i+1))}</span></button>`).join('')}</div></div>`;
  let g='';for(let j=1;j<=30;j++){const z=E.jz&&E.jz[j];g+=`<div class="hqgh"><b>الجزء ${j}</b>${z&&z.d?`<span class="m hzgp">${z.r?hqT('أنجز '+z.d+'/'+z.t,'Done '+z.d+'/'+z.t):hqT('مكتمل','Complete')}</span>`:''}<span class="hqtx">${z&&z.d&&z.r?`<button type="button" class="g hqrb" data-jzr="${j}">${hqT('المتبقي','What is left')}</button>`:''}<button type="button" class="g hqrb" data-jz="${j}">تحديد الجزء</button></span></div><div class="hqpg">`;for(let p=HQ_JS(j);p<=HQ_JE(j);p++){const st=hqPS[p];g+=`<button type="button" class="g${E.cv&&E.cv[p]?' dn':''}" data-i="${p}"><b>${p}</b>${st?`<small>${esc(hqSn(st[0]))}${st.length>1?' +':''}</small>`:''}</button>`}g+='</div>'}
  return `<div class="row hqra" style="gap:6px;flex-wrap:nowrap;align-items:center"><input id="hqra" type="number" inputmode="numeric" min="1" max="604" placeholder="من صفحة"><input id="hqrz" type="number" inputmode="numeric" min="1" max="604" placeholder="إلى صفحة"><button type="button" class="g hqrb" onclick="hqRAdd()">إضافة النطاق</button></div>`+tools+`<div class="hqgs" id="hqgs"><div id="hqgr" onclick="hqGt(event)">${g}</div></div>`}
-function hqEntSheet(){const E=hqEnt;if(!E)return;
- const so=SUR.map((n,i)=>`<option value="${i+1}" ${E.c==i+1?'selected':''}>${i+1}. ${esc(hqSn(i+1))}</option>`).join(''),N=HQ_AYC[E.c-1]||1,
- num=(f,l)=>`<div style="flex:1;min-width:0"><div class="m">${l}</div><input type="number" inputmode="numeric" min="1" max="${N}" value="${E[f]>0?E[f]:''}" oninput="hqEf('${f}',this.value)"></div>`;
- const body=E.k=='a'?`<div class="m">السورة</div><select onchange="hqEs(+this.value)">${so}</select><div class="row" style="gap:8px;flex-wrap:nowrap">${num('a','من آية')}${num('b','إلى آية')}</div><div class="row" style="gap:10px;align-items:center;margin:2px 0 4px"><button type="button" class="g hqrb" onclick="hqAWhole()">السورة كاملة</button><span class="m">عدد آيات السورة: ${N}</span></div>`:hqGridUi(E);
- $('#sh').innerHTML=shW(`<b>${E.id?(E.v?'تعديل المراجعة':'تعديل الإنجاز'):(E.v?'مراجعة جديدة':'إنجاز جديد')}</b><div class="hqch" style="margin:8px 0">${HQ_EK.map(([k,t])=>`<button type="button" class="${E.k==k?'on':'g'}" onclick="hqEk('${k}')">${t}</button>`).join('')}</div>${body}<div id="hqpv" class="c hqpv"></div><div class="row" style="gap:8px;flex-wrap:nowrap"><div style="flex:none;width:150px"><div class="m">التاريخ</div><input type="date" value="${esc(E.d)}" onchange="hqEnt.d=this.value||ymd(new Date())"></div><div style="flex:1;min-width:0"><div class="m">ملاحظة (اختياري)</div><input maxlength="120" value="${esc(E.n)}" oninput="hqEnt.n=this.value"></div></div><div class="hqsv"><button type="button" onclick="hqEntSave()">حفظ</button><button type="button" class="g" onclick="$('#sh').innerHTML=''">إلغاء</button></div>`);
- hqSelUi();if(E.k=='s'||E.k=='p'){const f=E[HQ_SK[E.k]][0];if(f)hqScr(f)}}
 function hqEk(k){const E=hqEnt;if(!E)return;E.k=k;E.rm=0;E.an=0;hqV.ek=k;hqEntSheet()}
 function hqEs(c){const E=hqEnt;if(!E)return;const N=HQ_AYC[c-1]||1;E.c=c;E.a=Math.min(Math.max(1,E.a),N);E.b=Math.min(Math.max(E.a,E.b),N);hqEntSheet()}
 function hqAWhole(){const E=hqEnt;if(!E)return;E.a=1;E.b=HQ_AYC[E.c-1]||1;hqEntSheet()}
 function hqEf(f,v){const E=hqEnt;if(!E)return;E[f]=Math.floor(+v)||0;hqPrev()}
 /* تحديد من القائمة: فردي أو نطاق (اضغط البداية ثم النهاية) */
-function hqGt(ev){const E=hqEnt;if(!E||E.k=='a')return;const b=ev.target.closest&&ev.target.closest('[data-i],[data-jz],[data-jzr]');if(!b)return;
- if(b.dataset.jzr){hqPJr(+b.dataset.jzr);return}
- if(b.dataset.jz){hqPJz(+b.dataset.jz);return}
- const i=+b.dataset.i,key=HQ_SK[E.k],set=new Set(E[key]);
- if(E.rm){if(!E.an){E.an=i}else{const x=Math.min(E.an,i),y=Math.max(E.an,i);for(let n=x;n<=y;n++)set.add(n);E.an=0}}
- else if(set.has(i))set.delete(i);else set.add(i);
- E[key]=[...set].sort((x,y)=>x-y);hqSelUi()}
-function hqPJz(j){const E=hqEnt;if(!E||E.k!='p')return;const set=new Set(E.ps);let all=true;for(let p=HQ_JS(j);p<=HQ_JE(j);p++)if(!set.has(p)){all=false;break}
- for(let p=HQ_JS(j);p<=HQ_JE(j);p++){if(all)set.delete(p);else set.add(p)}E.ps=[...set].sort((x,y)=>x-y);hqSelUi()}
 function hqRmT(m){const E=hqEnt;if(!E)return;E.rm=m?1:0;E.an=0;hqSelUi()}
-function hqGAll(){const E=hqEnt;if(!E||E.k=='a')return;E[HQ_SK[E.k]]=[...Array(HQ_SMX[E.k])].map((_,i)=>i+1);E.an=0;hqSelUi()}
-function hqGClr(){const E=hqEnt;if(!E||E.k=='a')return;E[HQ_SK[E.k]]=[];E.an=0;hqSelUi()}
 function hqSq(v){const q=hqNm(v);document.querySelectorAll('#hqgr [data-i]').forEach(b=>{b.hidden=!!q&&!((b.dataset.n||'').includes(q)||b.dataset.i==q)})}
-function hqScr(p){const g=$('#hqgs'),c=g&&g.querySelector('[data-i="'+p+'"]');if(g&&c)g.scrollTop=Math.max(0,c.offsetTop-g.clientHeight/2+c.offsetHeight/2)}
 function hqRAdd(){const E=hqEnt;if(!E||E.k!='p')return;const A=$('#hqra'),B=$('#hqrz');if(!A||!B)return;if(A.value===''){toast('اكتب رقم صفحة البداية');A.focus();return}
  const a=Math.floor(+A.value),b=B.value===''?a:Math.floor(+B.value);if(!(a>=1&&a<=604&&b>=1&&b<=604)){toast('أرقام الصفحات من 1 إلى 604');return}if(a>b){toast('صفحة البداية أكبر من صفحة النهاية');return}
  const set=new Set(E.ps);for(let p=a;p<=b;p++)set.add(p);E.ps=[...set].sort((x,y)=>x-y);A.value='';B.value='';hqSelUi();hqScr(a)}
-function hqSelUi(){const E=hqEnt;if(!E)return;
- if(E.k!='a'){const set=new Set(E[HQ_SK[E.k]]);
-  document.querySelectorAll('#hqgr [data-i]').forEach(b=>{const i=+b.dataset.i;b.classList.toggle('g',!set.has(i));b.classList.toggle('an',E.an==i)});
-  document.querySelectorAll('#hqgr [data-jz]').forEach(b=>{const j=+b.dataset.jz;let all=true;for(let p=HQ_JS(j);p<=HQ_JE(j);p++)if(!set.has(p)){all=false;break}const t=all?'إلغاء الجزء':'تحديد الجزء';if(b.textContent!=t&&b.textContent!=trs(t))b.textContent=t});
-  const h=$('#hqhint');if(h)h.textContent=E.rm?(E.an?'الآن اختر نهاية النطاق':'اختر بداية النطاق ثم نهايته'):hqHint(E.k);
-  [0,1].forEach(m=>{const b=$('#hqm'+m);if(b)b.className=(!!E.rm==!!m)?'on':'g'})}
- hqPrev()}
 const hqSnL=L=>L.slice(0,6).map(hqSn).join('، ')+(L.length>6?' (+'+(L.length-6)+')':'');
-function hqPrev(){const E=hqEnt,p=$('#hqpv');if(!p||!E)return;const o=hqEntObj(E);
- if(!o){p.innerHTML=`<span class="m"${E.k=='a'?' style="color:var(--bad)"':''}>${hqEntMsg(E)}</span>`+hqCurHint(E);return}
- const v=hqEv(o);let x=`<b>${hqDesc(o)}</b><div class="m">${hqN(v.pg,v.ap)} صفحة${v.jz?' • '+v.jz+(v.jz==1?' جزء':' أجزاء'):''}${v.sr?' • '+v.sr+' سورة كاملة':''}</div>`;
- if(o.k=='p'){const J=hqRJt(o.pr),S2=hqRS(o.pr);x+=`<div class="m">${J.length==1?'الجزء ':'الأجزاء '}${hqJT(J)} • ${S2.length==1?'السورة: ':'السور: '}${esc(hqSnL(S2))}</div>`}
- if(v.ap)x+=`<div class="m">عدد الصفحات تقريبي لأن بعض السور تشترك في الصفحة نفسها.</div>`;
- x+=hqJzLines(E,o);
- p.innerHTML=x}
 function hqEntSave(){const E=hqEnt;if(!E)return;const o=hqEntObj(E);if(!o){toast(hqEntMsg(E));return}const s=hqStu(hqGrp(E.gid),E.sid);if(!s)return;
  o.id=E.id||S.id++;o.d=E.d||ymd(new Date());if(E.v)o.v=1;s.log=s.log||[];
  if(E.id){const i=s.log.findIndex(x=>x.id==E.id);if(i>=0)s.log[i]=o;else s.log.push(o)}else s.log.push(o);
- hqV.ek=o.k;hqEnt=null;save();$('#sh').innerHTML='';toast(E.v?'تم حفظ المراجعة':'تم حفظ الإنجاز');draw()}
+ hqV.ek=E.k;hqEnt=null;save();$('#sh').innerHTML='';toast(E.v?'تم حفظ المراجعة':'تم حفظ الإنجاز');draw()}
 function hqEntDel(gid,sid,id){const s=hqStu(hqGrp(gid),sid);if(!s)return;ask(hqW('حذف هذا الإنجاز؟','حذف هذه المراجعة؟'),()=>{s.log=(s.log||[]).filter(x=>x.id!=id);save();$('#sh').innerHTML='';draw()},'نعم، احذف')}
 
 /* ----- تفاصيل السور الكاملة / الصفحات المنجزة ----- */
-function hqLists(kind,gid,sid){const g=hqGrp(gid);if(!g)return;const sts=sid?[hqStu(g,sid)].filter(Boolean):(g.st||[]);
- const secs=sts.map(s=>{const L=(s.log||[]).filter(e=>hqIn(e,hqV.per));
-  if(kind=='s'){const m={};L.forEach(e=>{if(e.k=='s'){hqSl(e).forEach(c=>{m[c]=(m[c]||0)+1})}else if(e.k=='a'&&e.a==1&&e.b==HQ_AYC[e.c-1])m[e.c]=(m[e.c]||0)+1});
-   const ks=Object.keys(m).map(Number).sort((a,b)=>a-b);return{n:s.n,c:ks.length,h:ks.map(c=>`<span class="hqtg">${esc(hqSn(c))}${m[c]>1?' ×'+m[c]:''}</span>`).join('')}}
-  if(kind=='j'){const m={};L.forEach(e=>{hqEJ(e).forEach(j=>{m[j]=(m[j]||0)+1})});const ks=Object.keys(m).map(Number).sort((a,b)=>a-b);return{n:s.n,c:ks.length,h:ks.map(j=>`<span class="hqtg">الجزء ${j}${m[j]>1?' ×'+m[j]:''}</span>`).join('')}}
-  const st=new Set();L.forEach(e=>{if(e.k=='p')hqR2P(hqRg(e)).forEach(p=>st.add(p));else if(e.k=='j')hqJl(e).forEach(j=>{for(let p=HQ_JS(j);p<=HQ_JE(j);p++)st.add(p)})});
-  const r=hqP2R([...st]);
-  return{n:s.n,c:st.size,h:r.map(x=>`<span class="hqtg">${x[0]==x[1]?'ص '+x[0]:'ص '+x[0]+' - '+x[1]}</span>`).join('')}});
- const nm=kind=='s'?'السور الكاملة':kind=='j'?'الأجزاء المنجزة':'الصفحات المنجزة',one=!!sid,any=secs.some(x=>x.c);
- const body=any?secs.filter(x=>x.c).map(x=>`<div class="hqsec">${one?'':`<b>${esc(x.n)}</b> <span class="m">(${x.c})</span><div></div>`}${x.h}</div>`).join(''):'<div class="m" style="padding:10px 0;text-align:center">لا شيء في هذه الفترة</div>';
- $('#sh').innerHTML=shW(`<b>${nm}</b><div class="m" style="margin:2px 0 6px">${kind=='s'?'تُحسب من تسجيلات «سورة» والآيات التي تغطي سورة كاملة':kind=='j'?'تُحسب من تسجيلات «جزء» ومن صفحات تغطي جزءاً كاملاً':'الصفحات المسجّلة بأرقامها أو بالأجزاء، بدون تكرار'}</div><div style="max-height:55vh;overflow:auto">${body}</div><button type="button" class="g" onclick="$('#sh').innerHTML=''">إغلاق</button>`)}
-
 /* ----- تصدير تقرير الطلاب: نص أو PDF، لمجموعة كاملة أو طالب، بعدد أيام يحدّده المعلم ----- */
 const HQ_XD=[[1,'اليوم'],[2,'يومان'],[7,'أسبوع'],[14,'أسبوعان'],[30,'شهر']];
 let hqX=null;
@@ -4034,30 +4013,14 @@ function hqJzOpen(gid,sid,j){const g=hqGrp(gid),s=hqStu(g,sid);if(!s)return;cons
  $('#sh').innerHTML=shW(`<b>${hqT('الجزء ','Juz ')}${j} — ${esc(s.n)}</b><div class="hzjd"><div class="hzbig"><b>${z.d}</b><span>/ ${z.t} ${hqT('صفحة','pages')}</span><em>${p}%</em></div><div class="hqbar"><i style="width:${p}%"></i></div>${body}${z.ap?`<div class="m">${hqT('الأرقام تقريبية لأن بعضها محسوب من سور كاملة.','Approximate: some pages are counted from whole surahs.')}</div>`:''}</div><div class="hqsv">${z.r?`<button type="button" onclick="hqEntOpen(${gid},${sid},0,{j:${j}})">${hqV.rv?hqT('سجّل المتبقي (مراجعة)','Record what is left (review)'):hqT('سجّل المتبقي','Record what is left')}</button>`:''}<button type="button" class="g" onclick="$('#sh').innerHTML=''">${hqT('إغلاق','Close')}</button></div>`)}
 /* ----- إدخال جديد: أدوات تقدّم الأجزاء ----- */
 const hqMissPg=(E,j)=>{const a=[];for(let p=HQ_JS(j);p<=HQ_JE(j);p++)if(!E.cv[p])a.push(p);return a};
-function hqPJr(j){const E=hqEnt;if(!E||E.k!='p'||!E.cv)return;const set=new Set(E.ps);hqMissPg(E,j).forEach(p=>set.add(p));E.ps=[...set].sort((x,y)=>x-y);hqSelUi();const f=hqMissPg(E,j)[0];if(f)hqScr(f)}
 /* من وضع «جزء»: سجّل المتبقي فقط (صفحات لم تُنجز بعد) بدل الجزء كاملاً */
-function hqRestSel(){const E=hqEnt;if(!E||E.k!='j'||!E.cv)return;const set=new Set();E.js.forEach(j=>hqMissPg(E,j).forEach(p=>set.add(p)));
- E.k='p';E.ps=[...set].sort((a,b)=>a-b);E.js=[];E.rm=0;E.an=0;hqV.ek='p';hqEntSheet()}
-function hqRestCur(){const E=hqEnt;if(!E||!E.cur)return;E.k='p';E.ps=hqMissPg(E,E.cur.j);E.js=[];E.rm=0;E.an=0;hqV.ek='p';hqEntSheet()}
 /* أسطر المعاينة: وضع «جزء» ← ما أُنجز سابقاً، وضع «صفحة» ← كم يتبقى بعد هذا الإنجاز */
-function hqJzLines(E,o){if(!E.jz||!E.cv)return'';const L=[];let part=false;
- if(E.k=='j'){o.js.forEach(j=>{const z=E.jz[j];if(!z||!z.d)return;if(z.r==0)L.push(hqT('الجزء '+j+': مكتمل سابقاً','Juz '+j+': already complete'));else{part=true;L.push(hqT('الجزء '+j+': أنجز سابقاً '+z.d+' من '+z.t+' • المتبقي '+hqPgs(z.r),'Juz '+j+': '+z.d+' of '+z.t+' done before • '+hqPgs(z.r)+' left'))}})}
- else if(E.k=='p'){const sel=new Set(E.ps);hqRJt(o.pr).slice(0,6).forEach(j=>{let left=0;for(let p=HQ_JS(j);p<=HQ_JE(j);p++)if(!E.cv[p]&&!sel.has(p))left++;L.push(left?hqT('الجزء '+j+': يتبقى بعد هذا '+hqPgs(left),'Juz '+j+': '+hqPgs(left)+' left after this'):hqT('الجزء '+j+': يكتمل بهذا الإنجاز ✓','Juz '+j+': complete after this ✓'))})}
- if(!L.length)return'';return `<div class="hzpl">${L.map(t=>`<div class="m">${t}</div>`).join('')}${part?`<button type="button" class="g hqrb" onclick="hqRestSel()">${hqT('سجّل المتبقي فقط','Record only what is left')}</button>`:''}</div>`}
 /* لا شيء محدد: اقتراح إكمال الجزء الحالي */
 function hqCurHint(E){if(!E.cur||E.k=='a'||E.k=='s')return'';const c=E.cur;return `<div class="hzpl"><div class="m">${hqT('الجزء الحالي: '+c.j+' — أنجز '+c.d+' من '+c.t+' • المتبقي '+hqPgs(c.r),'Current juz: '+c.j+' — '+c.d+' of '+c.t+' done • '+hqPgs(c.r)+' left')}</div><button type="button" class="g hqrb" onclick="hqRestCur()">${hqT('اختر المتبقي من الجزء '+c.j,'Select what is left of juz '+c.j)}</button></div>`}
 /* ===== صفحات المتابعة بالتصميم الجديد ===== */
 const HQ_KI={j:'grid',s:'book',p:'lines',a:'tag'};
 const hqKindT=n=>hqT(n==1?'جزء مكتمل':n==2?'جزءان مكتملان':n<=10?n+' أجزاء مكتملة':n+' جزءاً مكتملاً',n+' juz complete');
 /* بطاقة طالب داخل المجموعة: صورة، اسم وحالة اليوم، ملخص الفترة، شريط الجزء الحالي، وزر إضافة سريعة */
-function hqSc(g,s,dy,td){const x=hqSum(s,hqV.per),jz=hqJz(s,hqV.rv),cur=hqCur(s,hqV.rv,jz),p=cur?hqPct(cur.d,cur.t):0;
- return `<div class="hzs" onclick="hqV.v='s';hqV.s=${s.id};draw()"><span class="hzsm">${hqAv(s)}</span><span class="hzb"><div class="hqnm"><b>${esc(s.n)}</b>${hqBadge(s,dy,td)}</div><div class="m">${x.n?`${hqN(x.pg,x.ap)} صفحة • ${hqJ(x.n)}`:hqW('لا إنجاز في هذه الفترة','لا مراجعة في هذه الفترة')}</div>${cur?`<div class="hzpb"><i style="width:${p}%"></i></div><div class="m hzcm">${hqT('الجزء '+cur.j+' • بقي '+hqPgs(cur.r),'Juz '+cur.j+' • '+hqPgs(cur.r)+' left')}</div>`:''}</span><button type="button" class="hzq" onclick="event.stopPropagation();hqEntOpen(${g.id},${s.id},0)" aria-label="${hqT(hqW('إضافة إنجاز','إضافة مراجعة'),hqV.rv?'Add review':'Add session')}">${svg('plus')}</button><span class="ch">${svg('chev')}</span></div>`}
-function hqGroup(g){const t=hqGSum(g,hqV.per),L=g.st||[],dy=hqDayState(g),td=ymd(new Date());
- const rows=L.length?L.map(s=>hqSc(g,s,dy,td)).join(''):`<div class="c hze0"><span class="hzti">${svg('group')}</span><div class="m">لا طلاب في هذه المجموعة. اضغط «+ طالب».</div><button type="button" onclick="hqSNew(${g.id})">+ طالب</button></div>`;
- return hqBar(hqT('متابعة الطلاب','Students'),"hqV.v='grp';draw()",hqEdIc(`hqGEdit(${g.id})`)+(L.length?hqIc2(g.id,0):''))
- +`<div class="hzh"><div class="hzh1">${hqGAv(g,'big')}<span class="hzn"><b class="hzt1">${esc(g.n)}</b><div class="m">${hqSJ(t.k)}</div></span></div></div>`+hqDayCard(g,dy)+hqPerBar()
- +`<div class="hzts">${hqTile('lines',hqN(t.pg,t.ap),hqLb(t.pg,'p'),`hqLists('p',${g.id},0)`)}${hqTile('grid',hqN(t.jz),hqLb(t.jz,'j'),`hqLists('j',${g.id},0)`)}${hqTile('book',hqN(t.sr),hqLb(t.sr,'s'),`hqLists('s',${g.id},0)`)}${hqTile('users',t.act+'/'+t.k,hqW('طلاب أنجزوا','طلاب راجعوا'))}</div>`
- +`<div class="hzsec"><b>${hqT('الطلاب','Students')}</b><span class="m">${L.length}</span></div>`+rows+'<div style="height:78px"></div>'+hqFab(`hqSNew(${g.id})`,hqT('طالب','Student'))}
 /* بطاقة إنجاز في سجل الطالب */
 const hqEnC=(g,s,e)=>{const v=hqEv(e);return `<div class="hze2"><span class="hzk k${HQ_KI[e.k]?e.k:'p'}">${svg(HQ_KI[e.k]||'lines')}</span><span class="hzb"><b>${hqDesc(e)}</b>${e.n?`<div class="m">${esc(e.n)}</div>`:''}</span><span class="hqbd">${hqN(v.pg,v.ap)}<small>${hqLb(v.pg,'p')}</small></span><span class="hzx"><button type="button" class="hzi" onclick="hqEntOpen(${g.id},${s.id},${e.id})" aria-label="${hqT('تعديل','Edit')}">${svg('edit')}</button><button type="button" class="hzi bad" onclick="hqEntDel(${g.id},${s.id},${e.id})" aria-label="${hqT('حذف','Delete')}">${svg('trash')}</button></span></div>`};
 /* السجل مقسّم بالأيام مع مجموع كل يوم */
@@ -4071,8 +4034,190 @@ function hqStudent(g,s){const x=hqSum(s,hqV.per),xa=hqSum(s,'all'),L=(s.log||[])
  +`<div class="hzh"><div class="hzh1"><span class="hzr" style="--p:${q}">${hqAv(s,'big')}</span><span class="hzn"><div class="hqnm"><b class="hzt1">${esc(s.n)}</b>${hqBadge(s,dy,td)}</div><div class="m">${last}</div><div class="hzchs">${full?`<span class="hzch">${hqKindT(full)}</span>`:''}${q?`<span class="hzch">${q}% ${hqT('من المصحف','of the Quran')}</span>`:''}</div></span></div>${hqCurCard(g,s,cur,avg)}<div class="hzwh"><span class="m">${hqT('آخر 7 أيام','Last 7 days')}</span>${hqWeek(s)}</div></div>`+hqPerBar()
  +`<div class="hzts">${hqTile('lines',hqN(x.pg,x.ap),hqLb(x.pg,'p'),`hqLists('p',${g.id},${s.id})`)}${hqTile('grid',hqN(x.jz),hqLb(x.jz,'j'),`hqLists('j',${g.id},${s.id})`)}${hqTile('book',hqN(x.sr),hqLb(x.sr,'s'),`hqLists('s',${g.id},${s.id})`)}${hqTile('calendar',x.n,hqLb(x.n,'n'))}</div>`
  +(x.n?`<div class="m hzavg">${x.nd} يوم • المتوسط ${hqN(Math.round(x.pg/x.n*10)/10)} صفحة للجلسة</div>`:'')
- +hqJzGrid(g,s,jz,cur)
+ +hqAtCard(g,s)+hqJzGrid(g,s,jz,cur)
  +`<div class="hzsec"><b>${hqT(hqV.rv?'سجل المراجعات':'سجل الإنجازات',hqV.rv?'Review log':'Progress log')}</b><span class="m">${L.length}</span></div>`+hqLog(g,s,L)+'<div style="height:78px"></div>'+hqFab(`hqEntOpen(${g.id},${s.id},0)`,hqT(hqW('إنجاز','مراجعة'),hqV.rv?'Review':'Session'))}
+
+/* ===== متابعة الطلاب (4): نافذة الإنجاز بتحديد موحّد وارتفاع ثابت ===== */
+/* الصفحات هي الأصل: اختيار جزء أو سورة أو صفحة ينعكس على الباقي. E.ps صفحات صريحة، E.ss سور صريحة (تُحفظ كسور إن لم يُختر غيرها) */
+const hqJRange=j=>{const a=[];for(let p=HQ_JS(j);p<=HQ_JE(j);p++)a.push(p);return a},hqSRange=c=>{const r=hqSpan(c),a=[];for(let p=r[0];p<=r[1];p++)a.push(p);return a},
+ hqCnt=(a,set)=>{let n=0;a.forEach(p=>{if(set.has(p))n++});return n},
+ hqEffSet=E=>{const s=new Set(E.ps);(E.ss||[]).forEach(c=>hqSRange(c).forEach(p=>s.add(p)));return s};
+/* حالة عنصر في تبويبه: 2 محدّد كاملاً • 1 جزئياً • 0 لا شيء */
+function hqItSt(E,k,i,eff,sp){if(k=='p')return eff.has(i)?2:0;
+ if(k=='j'){const a=hqJRange(i),n=hqCnt(a,eff);return n==a.length?2:n?1:0}
+ if((E.ss||[]).includes(i))return 2;const a=hqSRange(i),n=hqCnt(a,sp||new Set(E.ps));return n==a.length?2:n?1:0}
+/* إضافة/إزالة صفحات؛ عند الإزالة تُفكَّك السور المختارة التي تمسّها إلى صفحات كي تبقى بقية صفحاتها */
+function hqPgSet(E,pages,on,keep){const sp=new Set(E.ps);
+ if(!on&&!keep)E.ss=(E.ss||[]).filter(c=>{const a=hqSRange(c);if(!a.some(p=>pages.has(p)))return true;a.forEach(p=>sp.add(p));return false});
+ pages.forEach(p=>{if(on)sp.add(p);else sp.delete(p)});E.ps=[...sp].sort((a,b)=>a-b)}
+function hqTogItem(E,k,i,on){const eff=hqEffSet(E);if(on===undefined)on=hqItSt(E,k,i,eff)!=2;
+ if(k=='s'){if(on){if(!E.ss.includes(i))E.ss=[...E.ss,i].sort((a,b)=>a-b)}
+  else{E.ss=E.ss.filter(c=>c!=i);const a=hqSRange(i);if(hqCnt(a,new Set(E.ps))==a.length)hqPgSet(E,new Set(a),false,1)}return}
+ hqPgSet(E,new Set(k=='j'?hqJRange(i):[i]),on)}
+function hqEntOpen(gid,sid,id,pre){const s=hqStu(hqGrp(gid),sid);if(!s)return;const e=id?(s.log||[]).find(x=>x.id==id):null;
+ const E={gid,sid,id:e?e.id:0,d:ymd(new Date()),k:hqV.ek||'j',ss:[],ps:[],c:1,a:1,b:1,n:'',v:hqV.rv?1:0,rm:0,an:0};
+ if(e){E.d=/^\d{4}-\d{2}-\d{2}$/.test(e.d||'')?e.d:E.d;E.n=e.n||'';E.v=e.v?1:0;E.k=e.k=='j'||e.k=='s'||e.k=='p'?e.k:'a';
+  if(E.k=='j')hqJl(e).forEach(j=>{E.ps=E.ps.concat(hqJRange(j))});else if(E.k=='s')E.ss=hqSl(e);else if(E.k=='p')E.ps=hqR2P(hqRg(e));else{E.c=Math.max(1,Math.min(114,Math.floor(+e.c)||1));E.a=Math.floor(+e.a)||1;E.b=Math.floor(+e.b)||E.a}}
+ E.jz=hqJz(s,E.v,E.id);E.cv=E.jz.cov;E.cur=hqCur(s,E.v,E.jz);
+ if(pre&&pre.j&&!e){E.k='p';E.ps=hqMissPg(E,pre.j);hqV.ek='p'}
+ hqEnt=E;hqEntSheet()}
+/* الإدخال الصالح للحفظ، أو null. التمثيل: أجزاء كاملة بالضبط ← «جزء»، سور فقط ← «سورة»، غير ذلك ← صفحات */
+function hqEntObj(E){const o={k:E.k,n:(E.n||'').trim()};
+ if(E.k=='a'){const c=E.c,N=HQ_AYC[c-1];if(!(c>=1&&c<=114)||!Number.isInteger(E.a)||!Number.isInteger(E.b)||E.a<1||E.a>E.b||E.b>N)return null;o.c=c;o.a=E.a;o.b=E.b;return o}
+ const eff=hqEffSet(E);if(!eff.size)return null;
+ if(E.k=='j'){const J=[];let n=0;for(let j=1;j<=30;j++)if(hqCnt(hqJRange(j),eff)==HQ_JP(j)){J.push(j);n+=HQ_JP(j)}if(J.length&&n==eff.size){o.k='j';o.js=J;return o}}
+ if(E.k=='s'&&E.ss.length&&!E.ps.length){o.k='s';o.ss=E.ss.slice();return o}
+ o.k='p';o.pr=hqP2R([...eff]);return o}
+function hqEntSheet(){const E=hqEnt;if(!E)return;
+ const so=SUR.map((n,i)=>`<option value="${i+1}" ${E.c==i+1?'selected':''}>${i+1}. ${esc(hqSn(i+1))}</option>`).join(''),N=HQ_AYC[E.c-1]||1,
+ num=(f,l)=>`<div style="flex:1;min-width:0"><div class="m">${l}</div><input type="number" inputmode="numeric" min="1" max="${N}" value="${E[f]>0?E[f]:''}" oninput="hqEf('${f}',this.value)"></div>`;
+ const body=E.k=='a'?`<div class="m">السورة</div><select onchange="hqEs(+this.value)">${so}</select><div class="row" style="gap:8px;flex-wrap:nowrap">${num('a','من آية')}${num('b','إلى آية')}</div><div class="row" style="gap:10px;align-items:center;margin:2px 0 4px"><button type="button" class="g hqrb" onclick="hqAWhole()">السورة كاملة</button><span class="m">عدد آيات السورة: ${N}</span></div>`:hqGridUi(E);
+ $('#sh').innerHTML=`<div class="sh" onclick="if(event.target==this)$('#sh').innerHTML=''"><div class="hqes" style="max-height:90%;overflow-y:auto"><div class="hqeh"><b>${E.id?(E.v?'تعديل المراجعة':'تعديل الإنجاز'):(E.v?'مراجعة جديدة':'إنجاز جديد')}</b><div class="hqch" style="margin:8px 0">${HQ_EK.map(([k,t])=>`<button type="button" class="${E.k==k?'on':'g'}" onclick="hqEk('${k}')">${t}</button>`).join('')}</div></div><div class="hqeb">${body}</div><div class="hqef"><div id="hqpv" class="c hqpv"></div><div class="row" style="gap:8px;flex-wrap:nowrap"><div style="flex:none;width:150px"><div class="m">التاريخ</div><input type="date" value="${esc(E.d)}" onchange="hqEnt.d=this.value||ymd(new Date())"></div><div style="flex:1;min-width:0"><div class="m">ملاحظة (اختياري)</div><input maxlength="120" value="${esc(E.n)}" oninput="hqEnt.n=this.value"></div></div><div class="hqsv"><button type="button" onclick="hqEntSave()">حفظ</button><button type="button" class="g" onclick="$('#sh').innerHTML=''">إلغاء</button></div></div></div></div>`;
+ hqSelUi();if(E.k!='a'){const eff=[...hqEffSet(E)].sort((a,b)=>a-b),f=E.k=='s'?(E.ss[0]||0):E.k=='p'?(eff[0]||0):0;if(f)hqScr(f)}}
+function hqScr(p){const g=$('#hqgs'),c=g&&g.querySelector('[data-i="'+p+'"]');if(g&&c)g.scrollTop=Math.max(0,c.offsetTop-g.clientHeight/2+c.offsetHeight/2)}
+function hqGt(ev){const E=hqEnt;if(!E||E.k=='a')return;const b=ev.target.closest&&ev.target.closest('[data-i],[data-jz],[data-jzr]');if(!b)return;
+ if(b.dataset.jzr){hqPJr(+b.dataset.jzr);return}
+ if(b.dataset.jz){hqPJz(+b.dataset.jz);return}
+ const i=+b.dataset.i,k=E.k;
+ if(E.rm){if(!E.an){E.an=i}else{const x=Math.min(E.an,i),y=Math.max(E.an,i);for(let n=x;n<=y;n++)hqTogItem(E,k,n,true);E.an=0}}
+ else hqTogItem(E,k,i);
+ hqSelUi()}
+function hqPJz(j){const E=hqEnt;if(!E||E.k!='p')return;hqTogItem(E,'j',j,hqItSt(E,'j',j,hqEffSet(E))!=2);hqSelUi()}
+function hqPJr(j){const E=hqEnt;if(!E||E.k!='p'||!E.cv)return;hqPgSet(E,new Set(hqMissPg(E,j)),true);hqSelUi();const f=hqMissPg(E,j)[0];if(f)hqScr(f)}
+function hqGAll(){const E=hqEnt;if(!E||E.k=='a')return;E.an=0;if(E.k=='s'){E.ps=[];E.ss=[...Array(114)].map((_,i)=>i+1)}else{E.ss=[];E.ps=[...Array(604)].map((_,i)=>i+1)}hqSelUi()}
+function hqGClr(){const E=hqEnt;if(!E||E.k=='a')return;E.ps=[];E.ss=[];E.an=0;hqSelUi()}
+function hqSelUi(){const E=hqEnt;if(!E)return;
+ if(E.k!='a'){const eff=hqEffSet(E),sp=new Set(E.ps),k=E.k;
+  document.querySelectorAll('#hqgr [data-i]').forEach(b=>{const i=+b.dataset.i,st=hqItSt(E,k,i,eff,sp);b.classList.toggle('g',st!=2);b.classList.toggle('pt',st==1);b.classList.toggle('an',E.an==i)});
+  document.querySelectorAll('#hqgr [data-jz]').forEach(b=>{const j=+b.dataset.jz,t=hqItSt(E,'j',j,eff)==2?'إلغاء الجزء':'تحديد الجزء';if(b.textContent!=t&&b.textContent!=trs(t))b.textContent=t});
+  const h=$('#hqhint');if(h)h.textContent=E.rm?(E.an?'الآن اختر نهاية النطاق':'اختر بداية النطاق ثم نهايته'):hqHint(E.k);
+  [0,1].forEach(m=>{const b=$('#hqm'+m);if(b)b.className=(!!E.rm==!!m)?'on':'g'})}
+ hqPrev()}
+/* من الصفحات المحدّدة: الأجزاء الكاملة والسور الكاملة المكافئة */
+function hqEntEq(E){const eff=hqEffSet(E),sp=new Set(E.ps),J=[],S2=new Set(E.ss);for(let j=1;j<=30;j++)if(hqCnt(hqJRange(j),eff)==HQ_JP(j))J.push(j);
+ for(let c=1;c<=114;c++){if(S2.has(c))continue;const a=hqSRange(c);if(hqCnt(a,sp)==a.length)S2.add(c)}return{n:eff.size,J,S:[...S2].sort((a,b)=>a-b)}}
+function hqPrev(){const E=hqEnt,p=$('#hqpv');if(!p||!E)return;const o=hqEntObj(E);
+ if(!o){p.innerHTML=`<span class="m"${E.k=='a'?' style="color:var(--bad)"':''}>${hqEntMsg(E)}</span>`+hqCurHint(E);return}
+ const v=hqEv(o);let x=`<b>${hqDesc(o)}</b>`,q=null;
+ if(o.k!='a'){q=hqEntEq(E);x+=`<div class="m">${hqN(v.pg,v.ap)} ${hqT('صفحة','pages')}${q.J.length?' • '+hqT(q.J.length+(q.J.length==1?' جزء كامل':' أجزاء كاملة'),q.J.length+' full juz'):''}${q.S.length?' • '+hqT(q.S.length+' سورة كاملة',q.S.length+(q.S.length==1?' full surah':' full surahs')):''}</div>`}
+ else x+=`<div class="m">${hqN(v.pg,v.ap)} ${hqT('صفحة','pages')}${v.sr?' • '+hqT('سورة كاملة','full surah'):''}</div>`;
+ if(o.k=='p'){const J=hqRJt(o.pr),S2=hqRS(o.pr);x+=`<div class="m">${J.length==1?'الجزء ':'الأجزاء '}${hqJT(J)} • ${S2.length==1?'السورة: ':'السور: '}${esc(hqSnL(S2))}</div>`}
+ if(v.ap)x+=`<div class="m">عدد الصفحات تقريبي لأن بعض السور تشترك في الصفحة نفسها.</div>`;
+ x+=hqJzLines(E);
+ p.innerHTML=x}
+/* أسطر المعاينة: لكل جزء يمسّه التحديد ← ما يتبقى بعد هذا الإنجاز، وزر «سجّل المتبقي فقط» إن تداخل مع ما أُنجز سابقاً */
+function hqJzLines(E){if(!E.jz||!E.cv||E.k=='a')return'';const eff=hqEffSet(E);if(!eff.size)return'';const L=[];let dup=false;
+ [...new Set([...eff].map(hqPJ))].slice(0,6).forEach(j=>{let left=0,ov=0,sel=0;const z=E.jz[j];for(let p=HQ_JS(j);p<=HQ_JE(j);p++){if(eff.has(p)){sel++;if(E.cv[p])ov++}else if(!E.cv[p])left++}
+  if(ov)dup=true;const pre=z&&z.d?hqT('أنجز سابقاً '+z.d+'/'+z.t+' • ','Done before '+z.d+'/'+z.t+' • '):'';
+  L.push(left?hqT('الجزء '+j+': '+pre+'يتبقى بعد هذا '+hqPgs(left),'Juz '+j+': '+pre+hqPgs(left)+' left after this'):(ov==sel&&sel==HQ_JP(j)?hqT('الجزء '+j+': مكتمل سابقاً','Juz '+j+': already complete'):hqT('الجزء '+j+': يكتمل بهذا الإنجاز ✓','Juz '+j+': complete after this ✓')))});
+ if(!L.length)return'';return `<div class="hzpl">${L.map(t=>`<div class="m">${t}</div>`).join('')}${dup?`<button type="button" class="g hqrb" onclick="hqRestSel()">${hqT('سجّل المتبقي فقط','Record only what is left')}</button>`:''}</div>`}
+/* احذف ما أُنجز سابقاً من التحديد (يبقى المتبقي فقط) */
+function hqRestSel(){const E=hqEnt;if(!E||!E.cv)return;const set=[...hqEffSet(E)].filter(p=>!E.cv[p]);E.k='p';E.ps=set;E.ss=[];E.rm=0;E.an=0;hqV.ek='p';hqEntSheet()}
+function hqRestCur(){const E=hqEnt;if(!E||!E.cur)return;E.k='p';E.ps=hqMissPg(E,E.cur.j);E.ss=[];E.rm=0;E.an=0;hqV.ek='p';hqEntSheet()}
+/* ===== إحصاءات موحّدة: الأجزاء والسور الكاملة تُشتق من الصفحات المسجّلة (أيّ طريقة تسجيل) ===== */
+/* P كل الصفحات (للأجزاء) • Q صفحات من تسجيلات الصفحات/الأجزاء (لاشتقاق السور) • S سور صريحة (سورة كاملة أو آيات تغطيها) */
+function hqPer(st,per){const P=new Uint8Array(606),Q=new Uint8Array(606),S2=new Set();
+ (st.log||[]).forEach(e=>{if(!hqIn(e,per))return;const mk=(a,b,q)=>{for(let p=Math.max(1,a);p<=Math.min(604,b);p++){P[p]=1;if(q)Q[p]=1}};
+  if(e.k=='p')hqRg(e).forEach(r=>mk(r[0],r[1],1));
+  else if(e.k=='j')hqJl(e).forEach(j=>mk(HQ_JS(j),HQ_JE(j),1));
+  else if(e.k=='s')hqSl(e).forEach(c=>{S2.add(c);const r=hqSpan(c);mk(r[0],r[1],0)});
+  else{const c=Math.max(1,Math.min(114,Math.floor(+e.c)||1));if((Math.floor(+e.a)||1)==1&&(Math.floor(+e.b)||0)>=HQ_AYC[c-1]){S2.add(c);const r=hqSpan(c);mk(r[0],r[1],0)}}});
+ const J=[];for(let j=1;j<=30;j++){let all=true;for(let p=HQ_JS(j);p<=HQ_JE(j);p++)if(!P[p]){all=false;break}if(all)J.push(j)}
+ for(let c=1;c<=114;c++){if(S2.has(c))continue;const r=hqSpan(c);let all=true;for(let p=r[0];p<=r[1];p++)if(!Q[p]){all=false;break}if(all)S2.add(c)}
+ let up=0;for(let p=1;p<=604;p++)up+=P[p];return{P,Q,J,S:[...S2].sort((a,b)=>a-b),up}}
+function hqSum(st,per){const t={pg:0,jz:0,sr:0,n:0,last:'',ap:false,up:0},ds=new Set();(st.log||[]).forEach(e=>{if(!hqIn(e,per))return;const v=hqEv(e);t.pg+=v.pg;t.n++;ds.add(e.d);if(e.d>t.last)t.last=e.d;if(v.ap)t.ap=true});
+ const d=hqPer(st,per);t.jz=d.J.length;t.sr=d.S.length;t.up=d.up;t.nd=ds.size;return t}
+function hqLists(kind,gid,sid){const g=hqGrp(gid);if(!g)return;const sts=sid?[hqStu(g,sid)].filter(Boolean):(g.st||[]);
+ const secs=sts.map(s=>{const d=hqPer(s,hqV.per);
+  if(kind=='s')return{n:s.n,c:d.S.length,h:d.S.map(c=>`<span class="hqtg">${esc(hqSn(c))}</span>`).join('')};
+  if(kind=='j')return{n:s.n,c:d.J.length,h:d.J.map(j=>`<span class="hqtg">${hqT('الجزء ','Juz ')}${j}</span>`).join('')};
+  const pg=[];for(let p=1;p<=604;p++)if(d.P[p])pg.push(p);
+  return{n:s.n,c:d.up,h:hqP2R(pg).map(x=>`<span class="hqtg">${x[0]==x[1]?'ص '+x[0]:'ص '+x[0]+' - '+x[1]}</span>`).join('')}});
+ const nm=kind=='s'?'السور الكاملة':kind=='j'?'الأجزاء المنجزة':'الصفحات المنجزة',one=!!sid,any=secs.some(x=>x.c);
+ const body=any?secs.filter(x=>x.c).map(x=>`<div class="hqsec">${one?'':`<b>${esc(x.n)}</b> <span class="m">(${x.c})</span><div></div>`}${x.h}</div>`).join(''):'<div class="m" style="padding:10px 0;text-align:center">لا شيء في هذه الفترة</div>';
+ $('#sh').innerHTML=shW(`<b>${nm}</b><div class="m" style="margin:2px 0 6px">${hqT('تُحسب من كل ما سُجّل بالصفحات والأجزاء والسور معاً، بدون تكرار','Counted from everything logged by pages, juz and surahs together, without repeats')}</div><div style="max-height:55vh;overflow:auto">${body}</div><button type="button" class="g" onclick="$('#sh').innerHTML=''">إغلاق</button>`)}
+
+/* ===== الحضور والدوام: g.att[تاريخ][معرّف الطالب] = p حاضر • l متأخر • e بعذر • a غائب. من سمّع في اليوم يُعدّ حاضراً تلقائياً ===== */
+const HQ_AS=[['p','حاضر','Present','check'],['l','متأخر','Late','hourglass'],['e','بعذر','Excused','pause'],['a','غائب','Absent','userx']];
+const hqIsWork=(g,d)=>{const w=new Date(d+'T12:00:00').getDay();return hqDaysClean(g.days).includes(w)&&!(g.off||[]).some(x=>x&&x.d==d)};
+/* سياق حساب لمجموعة: الأيام المعدودة (دوام أو فيها تسجيل) من الأحدث، وتواريخ تسميع كل طالب */
+function hqCtx(g,n){const ds={},all=new Set();(g.st||[]).forEach(s=>{const z=new Set((s.log||[]).map(e=>e.d));ds[s.id]=z;z.forEach(d=>all.add(d))});
+ const H=[];for(let i=0;i<n;i++){const x=new Date();x.setDate(x.getDate()-i);const d=ymd(x),a=g.att&&g.att[d];if(hqIsWork(g,d)||all.has(d)||(a&&Object.keys(a).length))H.push(d)}return{g,n,ds,H}}
+const hqAtOf=(C,s,d)=>{const m=C.g.att&&C.g.att[d]&&C.g.att[d][s.id];return m?{s:m,auto:0}:C.ds[s.id]&&C.ds[s.id].has(d)?{s:'p',auto:1}:{s:'',auto:0}};
+/* إحصاء الحضور: النسبة = (حاضر+متأخر) ÷ (حاضر+متأخر+غائب) • «بعذر» وغير المسجّل لا يدخلان في النسبة */
+function hqAtSt(C,s,nd){const t={p:0,l:0,e:0,a:0,u:0,n:C.H.length};const td=ymd(new Date());let k=0,brk=false;
+ C.H.forEach(d=>{const x=hqAtOf(C,s,d).s;if(x)t[x]++;else t.u++;
+  if(!brk){if(x=='p'||x=='l')k++;else if(x=='e'||(d==td&&!x)){}else brk=true}});
+ const den=t.p+t.l+t.a;t.rate=den?Math.round((t.p+t.l)/den*100):null;t.streak=k;t.dots=C.H.slice(0,nd||10).reverse().map(d=>hqAtOf(C,s,d).s||'u');return t}
+const hqAtDate=()=>{const td=ymd(new Date());return hqV.ad&&hqV.ad<td?hqV.ad:td};
+function hqAtSet(gid,sid,d,st){const g=hqGrp(gid);if(!g||!hqStu(g,sid))return;g.att=g.att||{};const a=g.att[d]=g.att[d]||{};if(a[sid]==st)delete a[sid];else a[sid]=st;if(!Object.keys(a).length)delete g.att[d];
+ const c=new Date();c.setDate(c.getDate()-400);const lim=ymd(c);Object.keys(g.att).forEach(k=>{if(k<lim)delete g.att[k]});save();hqAtRefresh()}
+function hqAtAll(gid,d){const g=hqGrp(gid);if(!g)return;g.att=g.att||{};const a=g.att[d]=g.att[d]||{};(g.st||[]).forEach(s=>{if(!a[s.id])a[s.id]='p'});save();hqAtRefresh();toast(hqT('تم تسجيل الجميع حاضرين','Everyone marked present'))}
+function hqAtClr(gid,d){const g=hqGrp(gid);if(!g)return;ask(hqT('مسح تسجيل حضور هذا اليوم؟ (يبقى من سمّع حاضراً تلقائياً)','Clear this day\'s attendance marks? (Students who recited stay present automatically)'),()=>{if(g.att)delete g.att[d];save();hqAtRefresh()},hqT('نعم، امسح','Yes, clear'))}
+function hqAtNav(n){const td=ymd(new Date()),x=new Date(hqAtDate()+'T12:00:00');x.setDate(x.getDate()+n);const d=ymd(x);hqV.ad=d>=td?td:d;hqAtRefresh()}
+function hqAtToday(){hqV.ad=ymd(new Date());hqAtRefresh()}
+function hqAtGo(gid){hqV.v='g';hqV.g=gid;hqV.gt='at';hqV.ad=ymd(new Date());draw();window.scrollTo(0,0)}
+function hqAtRefresh(){const g=hqGrp(hqV.g),el=$('#hvat');if(g&&el&&tab=='hq'&&hqV.v=='g'&&(hqV.gt||'st')=='at')el.outerHTML=hqAtView(g);else draw()}
+function hqAtCnt(C,d){const c={p:0,l:0,e:0,a:0,u:0};(C.g.st||[]).forEach(s=>{const x=hqAtOf(C,s,d).s;c[x||'u']++});return c}
+function hqAtDayChip(g,d){const off=(g.off||[]).find(x=>x&&x.d==d);if(off)return `<span class="hvst off">${hqT('الدوام معطّل','Class cancelled')}${off.r?': '+esc(off.r):''}</span>`;if(!hqDaysClean(g.days).length)return'';
+ return hqIsWork(g,d)?`<span class="hvst on">${hqT('يوم دوام','Class day')}</span>`:`<span class="hvst">${hqT('خارج أيام الدوام','Not a class day')}</span>`}
+const hqDots=a=>`<span class="hvdots">${a.map(x=>`<i class="${x}"></i>`).join('')}</span>`;
+function hqAtRow(C,s,d){const g=C.g,o=hqAtOf(C,s,d),A=hqAtSt(C,s,10);
+ const seg=HQ_AS.map(([k,a,b,ic])=>`<button type="button" class="s${k}${o.s==k?' on':''}${o.s==k&&o.auto?' au':''}" onclick="hqAtSet(${g.id},${s.id},'${d}','${k}')" aria-pressed="${o.s==k}">${svg(ic)}<span>${hqT(a,b)}</span></button>`).join('');
+ return `<div class="hva"><div class="hvah">${hqAv(s)}<span class="hvn"><b>${esc(s.n)}</b>${hqDots(A.dots)}</span><span class="hvrt"><b>${A.rate==null?'—':A.rate+'%'}</b><small>${A.streak?svg('flame')+' '+A.streak:hqT('نسبة الحضور','Attendance')}</small></span></div>${o.auto?`<div class="m hvau">${hqT('حاضر تلقائياً لأنه سمّع اليوم — اضغط «حاضر» لتثبيته','Present automatically (recited today) — tap Present to confirm')}</div>`:''}<div class="hvsg">${seg}</div></div>`}
+function hqAtView(g){const L=g.st||[],d=hqAtDate(),C=hqCtx(g,30),td=ymd(new Date()),w=new Date(d+'T12:00:00'),c=hqAtCnt(C,d);
+ const dn=hqT(HQ_DN[w.getDay()],['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][w.getDay()]);
+ const chips=[['p',c.p],['l',c.l],['e',c.e],['a',c.a],['u',c.u]].map(([k,n])=>`<span class="hvc c${k}"><b>${n}</b>${k=='u'?hqT('غير مسجّل','Unmarked'):hqT(HQ_AS.find(x=>x[0]==k)[1],HQ_AS.find(x=>x[0]==k)[2])}</span>`).join('');
+ return `<div id="hvat" class="hvat"><div class="hvdn"><button type="button" class="hvnb" onclick="hqAtNav(-1)" aria-label="${hqT('اليوم السابق','Previous day')}">${svg('chev')}</button><div class="hvdt"><b>${dn}</b><span>${hqLtr(d)}</span>${d==td?`<em>${hqT('اليوم','Today')}</em>`:`<button type="button" class="g hvtd" onclick="hqAtToday()">${hqT('اليوم','Today')}</button>`}</div><button type="button" class="hvnb nx" onclick="hqAtNav(1)" ${d>=td?'disabled':''} aria-label="${hqT('اليوم التالي','Next day')}">${svg('chev')}</button></div>`
+ +`<div class="hvdc">${hqAtDayChip(g,d)}</div>`
+ +(L.length?`<div class="hvcs">${chips}</div><div class="hvact"><button type="button" onclick="hqAtAll(${g.id},'${d}')">${svg('check')} ${hqT('الكل حاضر','All present')}</button><button type="button" class="g" onclick="hqAtClr(${g.id},'${d}')">${hqT('مسح التسجيل','Clear marks')}</button></div>`+L.map(s=>hqAtRow(C,s,d)).join('')
+ :`<div class="c hze0"><span class="hzti">${svg('group')}</span><div class="m">${hqT('لا طلاب في هذه المجموعة بعد.','No students in this group yet.')}</div><button type="button" onclick="hqSNew(${g.id})">+ ${hqT('طالب','Student')}</button></div>`)
+ +`<div class="hvlg"><span><i class="p"></i>${hqT('حاضر','Present')}</span><span><i class="l"></i>${hqT('متأخر','Late')}</span><span><i class="e"></i>${hqT('بعذر','Excused')}</span><span><i class="a"></i>${hqT('غائب','Absent')}</span><span><i class="u"></i>${hqT('غير مسجّل','Unmarked')}</span></div><div class="m hvnt">${hqT('النقاط: آخر 10 أيام دوام. النسبة تُحسب من آخر 30 يوماً، ولا يدخل فيها «بعذر» ولا غير المسجّل.','Dots: last 10 class days. The rate covers the last 30 days; excused and unmarked days are not counted.')}</div></div>`}
+/* شارة حضور اليوم على بطاقة الطالب (غائب/بعذر/متأخر)، وإلا شارة «سمّع/لم يسمّع» */
+function hqAtChip(g,s,td){const m=g.att&&g.att[td]&&g.att[td][s.id];const x=HQ_AS.find(a=>a[0]==m);return m&&m!='p'?`<span class="hvbd s${m}">${svg(x[3])}<span>${hqT(x[1],x[2])}</span></span>`:''}
+/* بطاقة الحضور في صفحة الطالب */
+function hqAtCard(g,s){const C=hqCtx(g,30),A=hqAtSt(C,s,14);
+ return `<div class="c hvac"><div class="row sp" style="flex-wrap:nowrap"><b>${hqT('الحضور والدوام','Attendance')}</b><span class="m">${hqT('آخر 30 يوماً','Last 30 days')}</span></div>`
+ +(A.n?`<div class="hvac1"><span class="hvring" style="--p:${A.rate==null?0:A.rate}"><b>${A.rate==null?'—':A.rate+'%'}</b></span><span class="hvstt"><span class="sp2"><b>${A.p}</b>${hqT('حاضر','Present')}</span><span class="sl"><b>${A.l}</b>${hqT('متأخر','Late')}</span><span class="se"><b>${A.e}</b>${hqT('بعذر','Excused')}</span><span class="sa"><b>${A.a}</b>${hqT('غائب','Absent')}</span></span></div>${hqDots(A.dots)}${A.streak?`<div class="hvsk">${svg('flame')}<span>${hqT(A.streak+(A.streak==1?' يوم متواصل':' أيام متواصلة'),A.streak+(A.streak==1?' day in a row':' days in a row'))}</span></div>`:''}`
+ :`<div class="m" style="margin:8px 0">${hqT('لا أيام دوام مسجّلة بعد. حدّد أيام دوام المجموعة أو سجّل حضوراً.','No class days yet. Set the group\'s class days or mark attendance.')}</div>`)
+ +`<button type="button" class="g hvgo" onclick="hqAtGo(${g.id})">${svg('calendar')} ${hqT('تسجيل الحضور','Take attendance')}</button></div>`}
+
+/* ===== الترتيب ===== */
+const HQ_RM=[['pg','الصفحات','Pages'],['cv','حفظ المصحف','Quran %'],['at','الحضور','Attendance'],['st','الالتزام','Streak']];
+const hqPerDays=()=>/^\d+$/.test(String(hqV.per))?+hqV.per:30;
+function hqRkRows(g,m){const C=hqCtx(g,hqPerDays());
+ const R=(g.st||[]).map(s=>{let v=0,t='',pr=0;
+  if(m=='pg'){const x=hqSum(s,hqV.per);v=x.pg;t=hqN(x.pg,x.ap)+' '+hqLb(x.pg,'p');pr=x.n}
+  else if(m=='cv'){const q=hqQp(hqJz(s,hqV.rv).cov);v=q;t=q+'%';pr=q}
+  else if(m=='at'){const A=hqAtSt(C,s);v=A.rate==null?-1:A.rate;t=A.rate==null?'—':A.rate+'%';pr=A.rate==null?0:1}
+  else{const A=hqAtSt(C,s);v=A.streak;t=A.streak+' '+hqT('يوم','d');pr=A.streak}
+  return{s,v,t,pr}});
+ R.sort((a,b)=>b.v-a.v||(a.s.n||'').localeCompare(b.s.n||''));return R}
+function hqRank(g){const m=hqV.rkm||'pg',R=hqRkRows(g,m),mx=Math.max(1,...R.map(x=>x.v)),go=s=>`onclick="hqV.v='s';hqV.s=${s.id};draw()"`;
+ const chips=`<div class="hqch hvrc">${HQ_RM.map(([k,a,b])=>`<button type="button" class="${m==k?'on':'g'}" onclick="hqV.rkm='${k}';draw()">${hqT(a,b)}</button>`).join('')}</div>`;
+ if(!R.length)return chips+`<div class="c hze0"><span class="hzti">${svg('trophy')}</span><div class="m">${hqT('أضف طلاباً ليظهر الترتيب.','Add students to see the ranking.')}</div></div>`;
+ const top=R.filter(x=>x.pr>0).slice(0,3),pod=top.length?`<div class="hvpod">${[1,0,2].filter(i=>top[i]).map(i=>{const x=top[i];return `<div class="hvp p${i+1}" ${go(x.s)} role="button" tabindex="0"><span class="hvpa">${hqAv(x.s,'big')}<em>${i+1}</em></span><b>${esc(x.s.n)}</b><span class="hvv">${hqLtr(x.t)}</span><i class="hvb"></i></div>`}).join('')}</div>`:'';
+ const rest=R.map((x,i)=>({x,i})).filter(o=>!(o.i<3&&o.x.pr>0));
+ const rows=rest.map(({x,i})=>`<div class="hvr" ${go(x.s)} role="button" tabindex="0"><span class="hvrn">${i+1}</span>${hqAv(x.s)}<span class="hvrm"><b>${esc(x.s.n)}</b><span class="hqbar"><i style="width:${x.v>0?Math.round(x.v/mx*100):0}%"></i></span></span><span class="hqbd">${hqLtr(x.t)}</span></div>`).join('');
+ return chips+(pod||`<div class="c hze0"><span class="hzti">${svg('trophy')}</span><div class="m">${m=='at'?hqT('سجّل الحضور ليظهر الترتيب.','Take attendance to see the ranking.'):hqT('لا بيانات في هذه الفترة.','No data in this period.')}</div></div>`)+(rows?`<div class="hvrl">${rows}</div>`:'')+`<div class="m hvnt">${m=='at'?hqT('الحضور من آخر '+hqPerDays()+' يوماً','Attendance over the last '+hqPerDays()+' days'):m=='cv'?hqT('نسبة ما أنجزه كل طالب من المصحف (بلا تكرار)','Share of the Quran each student has covered (no repeats)'):m=='st'?hqT('أيام الدوام المتتالية بحضور','Consecutive class days attended'):hqT('مجموع الصفحات في الفترة المختارة','Total pages in the selected period')}</div>`}
+
+/* ===== صفحة المجموعة بالتصميم الجديد: الطلاب • الحضور • الترتيب ===== */
+function hqSc(g,s,dy,td,rk){const x=hqSum(s,hqV.per),jz=hqJz(s,hqV.rv),cur=hqCur(s,hqV.rv,jz),p=cur?hqPct(cur.d,cur.t):0,ac=hqAtChip(g,s,td);
+ return `<div class="hzs" onclick="hqV.v='s';hqV.s=${s.id};draw()"><span class="hzsm">${hqAv(s)}${rk?`<span class="hvmk m${rk}">${rk}</span>`:''}</span><span class="hzb"><div class="hqnm"><b>${esc(s.n)}</b>${ac||hqBadge(s,dy,td)}</div><div class="m">${x.n?`${hqN(x.pg,x.ap)} صفحة • ${hqJ(x.n)}`:hqW('لا إنجاز في هذه الفترة','لا مراجعة في هذه الفترة')}</div>${cur?`<div class="hzpb"><i style="width:${p}%"></i></div><div class="m hzcm">${hqT('الجزء '+cur.j+' • بقي '+hqPgs(cur.r),'Juz '+cur.j+' • '+hqPgs(cur.r)+' left')}</div>`:''}</span><button type="button" class="hzq" onclick="event.stopPropagation();hqEntOpen(${g.id},${s.id},0)" aria-label="${hqT(hqW('إضافة إنجاز','إضافة مراجعة'),hqV.rv?'Add review':'Add session')}">${svg('plus')}</button><span class="ch">${svg('chev')}</span></div>`}
+function hqStList(g,dy,td){const L=g.st||[];if(!L.length)return `<div class="c hze0"><span class="hzti">${svg('group')}</span><div class="m">لا طلاب في هذه المجموعة. اضغط «+ طالب».</div><button type="button" onclick="hqSNew(${g.id})">+ طالب</button></div>`;
+ const so=hqV.so||'pg';let A=L.map(s=>({s,pg:hqSum(s,hqV.per).pg}));
+ if(so=='pg')A.sort((a,b)=>b.pg-a.pg||(a.s.n||'').localeCompare(b.s.n||''));else if(so=='abc')A.sort((a,b)=>(a.s.n||'').localeCompare(b.s.n||''));
+ const sc=[['pg','الأكثر إنجازاً','Most progress'],['abc','الأبجدي','A–Z'],['add','ترتيب الإضافة','Added order']].map(([k,a,b])=>`<button type="button" class="${so==k?'on':'g'}" onclick="hqV.so='${k}';draw()">${hqT(a,b)}</button>`).join('');
+ return `<div class="hqch hvrc">${sc}</div>`+A.map((o,i)=>hqSc(g,o.s,dy,td,so=='pg'&&i<3&&o.pg>0?i+1:0)).join('')}
+function hqGroup(g){const t=hqGSum(g,hqV.per),L=g.st||[],dy=hqDayState(g),td=ymd(new Date()),gt=hqV.gt=['at','rk'].includes(hqV.gt)?hqV.gt:'st';
+ const C=hqCtx(g,1),ct=hqAtCnt(C,td),pres=ct.p+ct.l,tdc=dy=='on'||ct.p+ct.l+ct.e+ct.a?`<span class="hzch">${svg('calendar')} ${hqT('حضور اليوم '+pres+'/'+L.length,'Present today '+pres+'/'+L.length)}</span>`:'';
+ const seg=`<div class="hvseg3" role="tablist">${[['st','users',hqT('الطلاب','Students')],['at','calendar',hqT('الحضور','Attendance')],['rk','trophy',hqT('الترتيب','Ranking')]].map(([k,ic,tt])=>`<button type="button" class="${gt==k?'on':''}" onclick="hqV.gt='${k}';draw()" role="tab" aria-selected="${gt==k}">${svg(ic)}<span>${tt}</span></button>`).join('')}</div>`;
+ let body='';
+ if(gt=='st')body=hqDayCard(g,dy)+hqPerBar()+`<div class="hzts">${hqTile('lines',hqN(t.pg,t.ap),hqLb(t.pg,'p'),`hqLists('p',${g.id},0)`)}${hqTile('grid',hqN(t.jz),hqLb(t.jz,'j'),`hqLists('j',${g.id},0)`)}${hqTile('book',hqN(t.sr),hqLb(t.sr,'s'),`hqLists('s',${g.id},0)`)}${hqTile('users',t.act+'/'+t.k,hqW('طلاب أنجزوا','طلاب راجعوا'))}</div>`+`<div class="hzsec"><b>${hqT('الطلاب','Students')}</b><span class="m">${L.length}</span></div>`+hqStList(g,dy,td)+'<div style="height:78px"></div>'+hqFab(`hqSNew(${g.id})`,hqT('طالب','Student'));
+ else if(gt=='at')body=hqAtView(g)+'<div style="height:30px"></div>';
+ else body=hqPerBar()+hqRank(g)+'<div style="height:30px"></div>';
+ return hqBar(hqT('متابعة الطلاب','Students'),"hqV.v='grp';draw()",hqEdIc(`hqGEdit(${g.id})`)+(L.length?hqIc2(g.id,0):''))
+ +`<div class="hzh"><div class="hzh1">${hqGAv(g,'big')}<span class="hzn"><b class="hzt1">${esc(g.n)}</b><div class="m">${hqSJ(t.k)}</div>${tdc?`<div class="hzchs">${tdc}</div>`:''}</span></div></div>`+seg+body}
 
 /* ---------- ودجت الشاشة الرئيسية: المهام • متابعة الصلاة • التذكيرات (أندرويد، يحتاج نسخة تدعمه) ----------
    التطبيق يرسل لقطة بيانات صغيرة (widData ← widExtra) إلى الودجت الأصلي. ضغطات الودجت (إنجاز مهمة / تسجيل صلاة)
