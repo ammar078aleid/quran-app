@@ -87,6 +87,8 @@ public class MainActivity extends BridgeActivity {
     super.onActionModeStarted(mode);
     if (Build.VERSION.SDK_INT >= 23 && mode != null && mode.getType() == ActionMode.TYPE_FLOATING) {
       qmMode = mode;
+      /* إخفاء فوري وبنفس اللحظة (قبل أول رسم) حتى لا يظهر الشريط الأصلي ولو لجزء من الثانية، ثم يستمر التكرار */
+      try { mode.hide(3000L); } catch (Exception e) { /* ignore */ }
       qmH.removeCallbacks(qmHide);
       qmH.post(qmHide);
     }
