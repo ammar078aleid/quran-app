@@ -1288,3 +1288,72 @@ body.nbfs .lkb{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 .hvrn{width:24px;text-align:center;color:var(--mut);font-weight:700;font-size:14px}.hvr .hqa{width:38px;height:38px}.hvrm{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}.hvrm b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hzsm{position:relative}.hvmk{position:absolute;inset-inline-end:-3px;bottom:-3px;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:11px;color:#fff;border:2px solid var(--card)}
 .hzch .ic{margin-inline-end:5px;vertical-align:-3px}
+
+/* الجرس يتوسّط المسافة بين اسم التطبيق والساعة */
+header{padding-inline-end:var(--hde,14px)!important}
+header>button.hdbell{flex:none;width:40px;height:40px;margin-inline:auto!important;padding:0!important;border:0!important;border-radius:50%!important;background:none!important;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--tx)!important}
+header>button.hdbell .ic{width:21px;height:21px}header>button.hdbell.open{color:var(--pri)!important;background:color-mix(in srgb,var(--pri) 14%,transparent)!important}
+header>button.hdbell i{top:4px;inset-inline-end:4px;inset-inline-start:auto}
+
+/* ===== متابعة الطلاب: تصميم هادئ (فترة بصف واحد • شريط إحصاءات • أقسام قابلة للطيّ • رسوم بيانية) ===== */
+:root{--hc1:#257de0;--hc2:#f47230;--hc3:#00b894;--hc4:#f2a600;--hc5:#ee7fac;--hc6:#008a17}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--hc1:#338ced;--hc2:#e76624;--hc3:#00a888;--hc4:#d28e05;--hc5:#e24d8b;--hc6:#0aac23}}
+:root[data-theme=dark]{--hc1:#338ced;--hc2:#e76624;--hc3:#00a888;--hc4:#d28e05;--hc5:#e24d8b;--hc6:#0aac23}
+.hqpc{padding:6px 14px 4px;gap:6px}.hqpc button{padding:6px 13px;font-size:12.5px;margin:0;min-height:0;width:auto}
+.hqpc button.hqrv{margin-inline-start:auto;display:inline-flex;align-items:center;gap:5px;padding:6px 12px}.hqpc button.hqrv .ic{width:14px;height:14px}
+.hqpc button.hqrv.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.hqdl{display:flex;align-items:center;gap:8px;margin:2px 16px 2px;min-height:34px}.hqdl>.ic{width:16px;height:16px;flex:none;color:var(--mut)}.hqdl .hqdt2{flex:1;min-width:0;font-size:13px;line-height:1.5}
+.hqdm{flex:none;width:32px;height:32px;min-width:0;min-height:0;padding:0;margin:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:transparent!important;border:1px solid var(--bd);color:var(--mut)!important;box-shadow:none}.hqdm .ic{width:15px;height:15px}
+.hzst{display:flex;margin:8px 14px;padding:10px 2px;border-radius:16px;background:var(--card);border:1px solid color-mix(in srgb,var(--pri) 9%,var(--bd))}
+.hzsi{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px;position:relative;text-align:center}.hzsi[role=button]{cursor:pointer}
+.hzsi+.hzsi::before{content:"";position:absolute;inset-inline-start:0;top:14%;bottom:14%;width:1px;background:var(--bd)}
+.hzsi b{font-size:18px;line-height:1.3}.hzsi span{font-size:11px;color:var(--mut);padding:0 2px;line-height:1.3}
+.hzavg{margin:0 18px 4px;font-size:12px}
+/* رأس صغير للمجموعة والطالب */
+.hzh.hzg,.hzh.hzs2{margin:4px 14px 8px;padding:12px 14px}.hzh.hzg .hzh1{gap:12px}.hzh.hzg .hqgi{width:48px;height:48px;border-radius:15px}.hzh.hzg .hqgi .ic{width:24px;height:24px}
+.hzh.hzs2 .hqa.big{width:56px;height:56px}.hzh.hzs2 .hzcur{margin-top:10px;padding:9px 12px}.hzh.hzs2 .hzchs{margin-top:5px}
+.hzh .hqxi{margin-inline-start:auto;flex:none}
+.hzsc2{margin:10px 18px 2px}.hzsc2 b{display:flex;align-items:center;gap:8px}.hzsx{display:inline-flex;align-items:center;gap:8px}
+.hzso{width:auto;max-width:130px;margin:0;padding:5px 26px 5px 10px;min-height:0;height:auto;font-size:12.5px;border-radius:99px;background-color:transparent;border:1px solid var(--bd);color:var(--mut)}
+.hzs{margin:6px 14px;padding:10px}
+/* لوحة اليوم في صفحة الطالب */
+.hzdy{margin:8px 14px;padding:12px 12px 10px}.hzdy .hvsg{margin-top:8px}.hzdy .hvau{margin:6px 2px 0}
+.hzadd,button.hzadd{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin:10px 0 0;padding:10px 12px;min-height:0;font-size:14.5px}.hzadd .ic{width:18px;height:18px}.hzadd:disabled{opacity:.45}
+.hzabn{margin:6px 2px 0;color:var(--aa);font-size:12.5px;line-height:1.6}
+/* أقسام قابلة للطيّ */
+.hzac{margin:8px 14px;padding:0;overflow:hidden}
+.hzac>.hzah{display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:12px 14px;min-height:0;background:transparent!important;border:0;box-shadow:none!important;color:var(--tx)!important;text-align:start;border-radius:0}
+.hzah b{font-size:14.5px;flex:none}.hzah .hzas{flex:1;min-width:0;font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:start}
+.hzah .ch{margin-inline-start:0;flex:none;display:inline-flex;transition:transform .2s;transform:rotate(-90deg)}.hzac.open .hzah .ch{transform:rotate(90deg)}
+html[dir=ltr] .hzah .ch{transform:rotate(90deg)}html[dir=ltr] .hzac.open .hzah .ch{transform:rotate(-90deg)}
+.hzab{display:none;padding:0 14px 14px}.hzac.open .hzab{display:block}.hzab .hzjc{margin:0}.hzab .hvac1{margin-top:2px}
+.hzab .hvgo{margin:4px 0 0;font-size:13px;padding:9px 6px}
+/* حالة الحضور بجانب الاسم داخل القوائم */
+.hqsts{display:inline-block;font-size:11.5px;font-weight:700;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--mut) 16%,transparent);color:var(--mut)}
+.hqsts.sp{background:color-mix(in srgb,var(--ap) 15%,transparent);color:var(--ap)}.hqsts.sl{background:color-mix(in srgb,var(--al) 16%,transparent);color:var(--al)}
+.hqsts.se{background:color-mix(in srgb,var(--ae) 16%,transparent);color:var(--ae)}.hqsts.sa{background:color-mix(in srgb,var(--aa) 15%,transparent);color:var(--aa)}
+/* تحذير: الطالب غائب في خانة نافذة الإنجاز */
+.hqabw{display:flex;align-items:center;gap:8px;justify-content:space-between;margin:2px 0 6px;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,var(--aa) 12%,transparent);color:var(--aa);font-size:12.5px;line-height:1.5}
+.hqabw>span{display:flex;align-items:center;gap:6px;min-width:0}.hqabw .ic{width:16px;height:16px;flex:none}
+/* معاينة تقرير الحضور */
+.hqarc{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:8px;text-align:center;font-size:11px;color:var(--mut)}.hqarc span{display:flex;flex-direction:column;align-items:center;gap:1px}.hqarc b{font-size:19px;color:var(--tx)}
+.hqarc .cp b{color:var(--ap)}.hqarc .cl b{color:var(--al)}.hqarc .ce b{color:var(--ae)}.hqarc .ca b{color:var(--aa)}
+.hvact button{font-size:13px}
+/* الرسوم البيانية */
+.hqcm{padding:2px 14px 4px}.hqcr{margin:2px 18px 4px;font-size:12px}
+.hqcc{margin:8px 14px;padding:14px 12px}.hqcc>b{font-size:15px}.hqcc>.m{margin:2px 0 8px;font-size:12px}
+.hqsvw{overflow-x:auto;overflow-y:hidden;margin:4px -4px 0;scrollbar-width:none}.hqsvw::-webkit-scrollbar{display:none}
+.hqsvc{display:block;width:100%;height:auto;overflow:visible}.hqsvc text{font-family:var(--ff);font-size:11px;fill:var(--mut)}.hqsvc .hqcv{fill:var(--tx);font-weight:700;font-size:12px}
+.hqsvc .hqgl{stroke:var(--bd);stroke-width:1;opacity:.7}.hqsvc .hqgb{stroke:var(--mut);stroke-width:1;opacity:.5}.hqsvc .hqcl{stroke:var(--mut);stroke-width:1;stroke-dasharray:3 3}
+.hqbg{cursor:pointer}.hqsvc rect{cursor:pointer}
+.hqtp{min-height:22px;margin-top:6px;font-size:12.5px;line-height:1.7}.hqtp b{color:var(--tx)}.hqtv{display:inline-flex;align-items:center;gap:5px;margin-inline-start:10px}.hqtv i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.hqlg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;font-size:12px;color:var(--tx)}.hqlg span{display:inline-flex;align-items:center;gap:6px}.hqlg i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.hzbr{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--bd) 70%,transparent);cursor:pointer}.hzbr:first-of-type{border-top:0}
+.hzbn{width:18px;text-align:center;color:var(--mut);font-size:12.5px;font-weight:700;flex:none}.hzbr .hqa{width:34px;height:34px;flex:none}
+.hzbm{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}.hzbh{display:flex;align-items:baseline;gap:8px;min-width:0}.hzbh b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hzbh .m{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hzbt{display:block;height:8px;border-radius:99px;background:color-mix(in srgb,var(--mut) 16%,transparent);overflow:hidden}.hzbt i{display:block;height:100%;border-radius:99px}
+.hzbv{flex:none;min-width:38px;text-align:end;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
+/* صف فترات التقرير: 4 أعمدة (يوم/أسبوع/شهر/أخرى) + حلقة أصغر في بطاقة الطالب */
+.hqxc.hqrp{grid-template-columns:repeat(4,1fr)}
+.hzh.hzs2 .hzr{width:72px;height:72px}
+.hqcr{margin:4px 14px 6px!important;gap:8px}.hqcr .hqrv{padding:6px 12px}

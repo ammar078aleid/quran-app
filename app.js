@@ -342,8 +342,13 @@ function remCount(){const off=S.remOff||{};let n=(S.rem||[]).filter(r=>r.hm&&!r.
  REM_SRC.filter(x=>!off[x[0]]).forEach(x=>{const h=x[2]();if(h)n+=Math.max(1,(String(h).match(/<div class="c[ "]/g)||[]).length)});return n}
 /* جرس صغير بجانب الساعة والاسم بالرقم: يُحدَّث بعد كل رسم (مؤجّلاً ومجمّعاً) وكل دقيقة. الضغطة الأولى تفتح قائمة التذكيرات والثانية تطويها */
 let remBT=0,remPopO=0;
-function remBellUi(){if(remBT)return;remBT=setTimeout(()=>{remBT=0;try{const row=document.querySelector('#dtr');if(!row)return;let b=$('#hdBell');
-  if(!b){b=document.createElement('button');b.id='hdBell';b.type='button';b.className='hdbell';b.onclick=remBell;row.insertBefore(b,row.firstChild)}
+/* يحجز مكان الساعة والاسم (#dtb) في الهيدر كي يتوسّط الجرس المسافة الفارغة بين اسم التطبيق والساعة (هوامش auto) */
+function remHdFit(){try{const hd=document.querySelector('header'),d=$('#dtb'),dn=$('#dan');if(!hd||!d)return;const m=hd.firstElementChild,br=hd.querySelector('.brand'),W=hd.clientWidth||innerWidth;
+  if(dn&&m&&br){const av=W-14-m.offsetWidth-br.offsetWidth-18-40-24;dn.style.maxWidth=Math.max(56,Math.min(130,av-8))+'px'}
+  hd.style.setProperty('--hde',Math.round(d.offsetWidth+20)+'px')}catch(e){dbg(e)}}
+addEventListener('resize',()=>remHdFit());
+function remBellUi(){if(remBT)return;remBT=setTimeout(()=>{remBT=0;try{const hd=document.querySelector('header');if(!hd)return;let b=$('#hdBell');
+  if(!b){b=document.createElement('button');b.id='hdBell';b.type='button';b.className='hdbell';b.onclick=remBell;const br=hd.querySelector('.brand');br?br.after(b):hd.appendChild(b);try{new ResizeObserver(()=>remHdFit()).observe($('#dtb'))}catch(e){dbg(e)}}remHdFit();
   const n=remCount(),k=n+'|'+S.lang;if(b._k!==k){b._k=k;b.innerHTML=svg('bell')+(n?`<i>${n>9?'9+':n}</i>`:'');b.classList.toggle('z',!n);b.setAttribute('aria-label',trL('التذكيرات')+(n?' ('+n+')':''))}
   if(remPopO)remPopUi()}catch(e){dbg(e)}},120)}
 function remPopHtml(){const off=S.remOff||{},cs=[remHomeHtml(),...REM_SRC.filter(x=>!off[x[0]]).map(x=>x[2]())].filter(Boolean);
@@ -470,7 +475,7 @@ function tmNew(id){$('#sh').innerHTML=shW(`<b>مدة تايمر المهمة</b>
 function tmAdd(id){const v=parseT($('#tmv').value);if(!(v>0))return;tkG(id).tm=mkT(v);save();$('#sh').innerHTML='';draw()}
 const tmM=(k,id)=>((k=='t'?S.tasks:S.cont).find(x=>x.id==id)||{}).tm;
 function tmTick(){[...(S.tasks||[]).filter(t=>t.tm).map(t=>['t',t.id,t.tm,t.s]),...(S.cont||[]).map(c=>['c',c.id,c.tm,c.name])].forEach(([k,id,m,nm])=>{if(!m.run)return;const l=mLeft(m);
- if(l<=0&&!m.ex){m.ex=m.end;save();ringStart();tmBanner(k,id,nm)}
+ if(l<=0&&!m.ex){m.ex=m.end;save();ringStart();tmBanner(k,id,nm);notif('⏳ انتهى الوقت',{body:nm})}
  else if(m.ex&&l>0){m.ov=(m.ov||0)+(Date.now()-m.ex)/1000;m.ex=0}
  const e=document.getElementById((k=='t'?'tm':'ct')+id);if(e){const z=mShow(m);e.textContent=z.t;e.style.color=z.red?'var(--bad)':''}})}
 setInterval(tmTick,1000);
@@ -506,7 +511,7 @@ function tGo(){const m=tG();tMsg='';
  save();tDraw()}
 function tReset(){const m=tG();tMsg='';m.run=false;m.left=m.dur;save();tDraw()}
 setInterval(()=>{const m=S.timer;if(!m||!m.run)return;const l=tL(),e=document.getElementById('tmx');if(e)e.textContent=fmt(l);
- if(l<=0){m.run=false;m.left=0;save();beep()
+ if(l<=0){m.run=false;m.left=0;save();beep();notif('⏰ انتهى المؤقت')
  $('#ban').innerHTML=`<div class="c" style="border-color:var(--pri)"><b>⏰ انتهى المؤقت</b><div class="row" style="margin-top:8px"><button type="button" onclick="ringStop();$('#ban').innerHTML=''">إغلاق</button></div></div>`;tDraw()}},1000);
 /* ---------- الاختبار ---------- */
 function pickQ(){
@@ -3211,7 +3216,9 @@ function natBuild(){const out=[],now=Date.now();let id=1;
   if(a.once){const d=new Date();d.setHours(h,m,0,0);if(d.getTime()<=now)d.setDate(d.getDate()+1);out.push({id:id++,kind:'alarm',title,body,once:true,at:d.getTime()})}
   else(a.days||[]).forEach(i=>out.push({id:id++,kind:'alarm',title,body,once:false,wd:i+1,h,m}))});
  (S.rem||[]).filter(r=>!r.done&&Date.parse(r.at)>now).forEach(r=>out.push({id:id++,kind:'remind',title:'📌 تذكير: '+r.t,body:'حان موعد التذكير',once:true,at:Date.parse(r.at)}));
- /* لا إشعار عند انتهاء المؤقتات خارج التطبيق (يبقى تنبيه «انتهى الوقت» داخل التطبيق فقط) */
+ /* إشعار انتهاء مؤقّت المهمة/المتسابق والمؤقّت الرئيسي (يصل حتى والتطبيق مغلق أو ممسوح من الخلفية) */
+ [...(S.tasks||[]).filter(t=>t.tm).map(t=>[t.tm,t.s]),...(S.cont||[]).filter(c=>c.tm).map(c=>[c.tm,c.name])].forEach(([m,nm])=>{if(m.run&&!m.ex){const l=mLeft(m);if(l>0)out.push({id:id++,kind:'timer',title:'⏳ انتهى الوقت',body:String(nm||'المهمة'),once:true,at:Math.round((now+l*1000)/1000)*1000})}});
+ if(S.timer&&S.timer.run){const l=tL();if(l>0)out.push({id:id++,kind:'timer',title:'⏰ انتهى المؤقت',body:'انتهى الوقت المحدد',once:true,at:Math.round((now+l*1000)/1000)*1000})}
  try{remDaily(now).forEach(x=>out.push({id:id++,kind:'daily',title:x.title,body:x.body,once:true,at:x.at}))}catch(e){dbg(e)}
  /* «افتقدناك»: إشعار واحد بعد 24 ساعة من آخر مرة كان التطبيق فيها مفتوحاً (يتأجّل كلما فتحت التطبيق) — يعمل فقط مع نسخة الأندرويد التي تدعمه */
  if(awayOn()&&natD&&natD.away)out.push({id:id++,kind:'away',title:'لقد افتقدناك، أين أنت؟',body:'وِردك ينتظرك — افتح التطبيق وأكمل من حيث توقفت.',once:true,at:Math.round((now+864e5)/6e4)*6e4});
@@ -3657,8 +3664,8 @@ async function nbLockSet(){const a=$('#nbp').value,b=$('#nbp2').value,q=qRead('n
 Object.assign(IC,{group:'<circle cx="12" cy="7.5" r="3"/><circle cx="5" cy="10" r="2.3"/><circle cx="19" cy="10" r="2.3"/><path d="M7 20v-2a5 5 0 0 1 10 0v2M1.5 18.5v-1a3.5 3.5 0 0 1 4-3.4M22.5 18.5v-1a3.5 3.5 0 0 0-4-3.4"/>'});
 const HQ_AYC=[7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
 const HQ_CUM=(()=>{const c=[0];HQ_AYC.forEach(n=>c.push(c[c.length-1]+n));return c})();
-const HQ_PER=[['all','كل الفترات'],['30','آخر 30 يوماً'],['7','آخر 7 أيام'],['1','اليوم']];
-let hqV={v:'grp',g:0,s:0,per:'all',cmp:0,cg:0,rv:0,po:0,cf:'',ct:'',ek:'j'},hqFm=null,hqCr=null,hqEnt=null,hqOf=null;
+const HQ_PER=[['1','اليوم'],['7','أسبوع'],['30','شهر'],['all','الكل']];
+let hqV={v:'grp',g:0,s:0,per:'1',cmp:0,cg:0,rv:0,po:0,cf:'',ct:'',ek:'j'},hqFm=null,hqCr=null,hqEnt=null,hqOf=null;
 const hqD=()=>(S.hq=S.hq&&Array.isArray(S.hq.g)?S.hq:{g:[]});
 const hqSn=c=>String(SUR[c-1]||'').replace(/_/g,' ');
 const hqGrp=id=>hqD().g.find(x=>x.id==id);
@@ -3716,12 +3723,12 @@ const hqHasToday=(s,td)=>(s.log||[]).some(e=>e.d==td&&!!e.v==!!hqV.rv);
 const hqDaysTxt=g=>{const d=hqDaysClean(g.days);if(d.length==7)return'كل الأيام';if(d.join()=='0,1,2,3,4')return'الأحد - الخميس';return HQ_DO.filter(x=>d.includes(x)).map(x=>HQ_DN[x]).join('، ')};
 const hqBadge=(s,dy,td)=>dy!='on'?'':hqHasToday(s,td)?`<span class="hqck" title="${hqW('سمّع اليوم','راجع اليوم')}">${svg('check')}</span>`:`<span class="hqnb">${svg('hourglass')}<span>${hqW('لم يسمّع','لم يراجع')}</span></span>`;
 function hqDayChip(g){const dy=hqDayState(g),L=g.st||[];if(dy=='off')return `<div class="hqdc"><span class="hqnb hqoff">${svg('pause')}<span>الدوام معطّل اليوم</span></span></div>`;if(dy!='on'||!L.length)return'';const td=ymd(new Date()),N=L.filter(s=>!hqHasToday(s,td)).length;return `<div class="hqdc">${N?`<span class="hqnb">${svg('hourglass')}<span>${hqW('لم يسمّع','لم يراجع')} ${N} من ${L.length}</span></span>`:`<span class="hqnb hqdone">${svg('check')}<span>${hqW('سمّع الجميع','راجع الجميع')}</span></span>`}</div>`}
-function hqDayCard(g,dy){const L=g.st||[],td=ymd(new Date());
- if(dy=='none')return `<div class="c hqdy"><span class="hqdi">${svg('calendar')}</span><span class="hqdt"><b>أيام الدوام</b><div class="m">حدّد أيام دوام المجموعة ليظهر لك من لم يسمّع في كل يوم.</div></span><button type="button" class="g hqrb" onclick="hqGEdit(${g.id})">تحديد</button></div>`;
- if(dy=='rest')return `<div class="m hqrest">${svg('calendar')}<span>اليوم خارج أيام الدوام • ${hqDaysTxt(g)}</span></div>`;
- if(dy=='off'){const o=hqOffRec(g);return `<div class="c hqdy hqdo"><span class="hqdi">${svg('pause')}</span><span class="hqdt"><b>الدوام معطّل اليوم</b><div class="m">${esc(o.r||'')}</div></span><button type="button" class="g hqrb" onclick="hqOffUndo(${g.id})">إلغاء التعطيل</button></div>`}
+function hqDayCard(g,dy){const L=g.st||[],td=ymd(new Date()),ln=(ic,txt,btn)=>`<div class="hqdl">${svg(ic)}<span class="hqdt2">${txt}</span>${btn||''}</div>`;
+ if(dy=='none')return ln('calendar','<span class="m">حدّد أيام دوام المجموعة ليظهر من لم يسمّع</span>',`<button type="button" class="g hqrb" onclick="hqGEdit(${g.id})">تحديد</button>`);
+ if(dy=='rest')return ln('calendar',`<span class="m">اليوم خارج أيام الدوام • ${hqDaysTxt(g)}</span>`);
+ if(dy=='off'){const o=hqOffRec(g);return ln('pause',`<span class="m"><b>الدوام معطّل اليوم</b>${o.r?' — '+esc(o.r):''}</span>`,`<button type="button" class="g hqrb" onclick="hqOffUndo(${g.id})">إلغاء التعطيل</button>`)}
  const N=L.filter(s=>!hqHasToday(s,td)).length;
- return `<div class="c hqdy"><span class="hqdi">${svg('calendar')}</span><span class="hqdt"><b>اليوم يوم دوام</b><div class="m">${L.length?(N?`${hqW('سمّع','راجع')} ${L.length-N} من ${L.length} • ${hqW('لم يسمّع','لم يراجع')} ${N}`:hqW('سمّع جميع الطلاب','راجع جميع الطلاب')):'أضف طلاب المجموعة ليظهر من لم يسمّع'}</div></span><button type="button" class="g hqrb" onclick="hqOffOpen(${g.id})">${svg('pause')} تعطيل</button></div>`}
+ return ln('calendar',`<span class="m">${L.length?(N?`${hqW('سمّع','راجع')} ${L.length-N} من ${L.length} • ${hqW('لم يسمّع','لم يراجع')} ${N}`:hqW('سمّع جميع الطلاب','راجع جميع الطلاب')):'أضف طلاباً ليظهر من لم يسمّع'}</span>`,`<button type="button" class="hqdm" onclick="hqOffOpen(${g.id})" aria-label="تعطيل دوام اليوم" title="تعطيل دوام اليوم">${svg('pause')}</button>`)}
 function hqOffOpen(gid){const g=hqGrp(gid);if(!g)return;hqOf={gid,r:''};hqOffSheet()}
 function hqOffSheet(){const P=hqOf,g=P&&hqGrp(P.gid);if(!g){$('#sh').innerHTML='';return}
  $('#sh').innerHTML=shW(`<b>تعطيل دوام اليوم</b><div class="m" style="margin:4px 0 8px">${esc(g.n)} • ${HQ_DN[new Date().getDay()]} ${hqLtr(ymd(new Date()))}</div><div class="m">سبب التعطيل (مطلوب)</div><textarea id="hqor" rows="3" maxlength="200" placeholder="مثال: ظرف طارئ، إجازة رسمية، انشغال المعلم" style="width:100%;box-sizing:border-box;line-height:1.8;font-size:14px" oninput="hqOf.r=this.value">${esc(P.r)}</textarea><div class="m" style="margin:2px 0 6px">لن يظهر «لم يسمّع» لأي طالب في المجموعة اليوم، ويمكنك إلغاء التعطيل متى شئت.</div><button type="button" onclick="hqOffSave()">تعطيل اليوم</button><button type="button" class="g" onclick="hqOf=null;$('#sh').innerHTML=''">إلغاء</button>`)}
@@ -3737,13 +3744,12 @@ const hqW=(a,b)=>hqV.rv?b:a;
 const hqLb=(n,k)=>S.lang=='en'?({p:['page','pages'],j:['juz','juz'],s:['full surah','full surahs'],n:['session','sessions']}[k][+n==1?0:1]):({p:'صفحة',j:'جزء',s:'سورة كاملة',n:'جلسة'}[k]);
 /* تصدير بالإنجليزية: بيانات المستخدم (أسماء/ملاحظات) تُحجَز برموز خاصة كي لا تُترجم، ثم تُترجم القوالب فقط */
 let hqUq=[];const hqU=x=>S.lang=='en'?(hqUq.push(String(x)),'\uE000'+(hqUq.length-1)+'\uE001'):x,hqFin=t=>{if(S.lang!='en')return t;const q=hqUq;hqUq=[];return trs(t).replace(/\uE000(\d+)\uE001/g,(m,i)=>q[i]!==undefined?q[i]:'')},hqDir=()=>S.lang=='en'?'ltr':'rtl',hqT=(a,b)=>S.lang=='en'?b:a;
-const hqPerTxt=()=>hqV.per=='c'?'فترة مخصصة':(HQ_PER.find(x=>x[0]==hqV.per)||HQ_PER[0])[1];
-const hqCdt=(w,v)=>`<input type="date" value="${esc(v)}" onchange="hqCd('${w}',this.value)">`;
-/* شريط الفترة: زر واحد يفتح كل الفترات (اليوم/7/30/أخرى بالتاريخ) + زر المراجعة بجانبه */
-const hqPerBar=np=>{const rb=`<button type="button" class="hqrv ${hqV.rv?'on':'g'}" onclick="hqRvT()" aria-pressed="${hqV.rv?'true':'false'}">${svg('repeat')}<span>المراجعة</span></button>`;
- if(np)return `<div class="hqpb">${rb}</div>`;
- return `<div class="hqpb"><button type="button" class="hqpm g${hqV.po?' open':''}" onclick="hqV.po=hqV.po?0:1;draw()" aria-expanded="${hqV.po?'true':'false'}"><span>${hqPerTxt()}</span></button>${rb}</div>`
- +(hqV.po?`<div class="hqch hqpp">${[...HQ_PER,['c','أخرى (حدّد التاريخ)']].map(([k,t])=>`<button type="button" class="${hqV.per==k?'on':'g'}" onclick="hqPSet('${k}')">${t}</button>`).join('')}</div>`:'')
+const hqCdt=(w,v)=>`<input type="date" value="${esc(v)}" max="${ymd(new Date())}" onchange="hqCd('${w}',this.value)">`;
+/* شريط الفترة: صف واحد هادئ (اليوم • أسبوع • شهر • الكل • أخرى). زر المراجعة يظهر فقط خارج المجموعة (الرئيسية والمقارنات) */
+const hqRvBtn=()=>`<button type="button" class="hqrv ${hqV.rv?'on':'g'}" onclick="hqRvT()" aria-pressed="${hqV.rv?'true':'false'}">${svg('repeat')}<span>المراجعة</span></button>`;
+const hqPerBar=mode=>{
+ if(mode=='rv')return `<div class="hqpb">${hqRvBtn()}</div>`;
+ return `<div class="hqch hqpc">${[...HQ_PER,['c','أخرى']].map(([k,t])=>`<button type="button" class="${hqV.per==k?'on':'g'}" onclick="hqPSet('${k}')">${t}</button>`).join('')}</div>`
  +(hqV.per=='c'?`<div class="hqcd"><label><span class="m">من</span>${hqCdt('f',hqV.cf)}</label><label><span class="m">إلى</span>${hqCdt('t',hqV.ct)}</label></div>`:'')};
 function hqPSet(k){hqV.per=k;hqV.po=0;if(k=='c'&&!hqV.cf&&!hqV.ct){const d=new Date();hqV.ct=ymd(d);d.setDate(d.getDate()-6);hqV.cf=ymd(d)}draw()}
 function hqCd(w,v){if(!/^\d{4}-\d{2}-\d{2}$/.test(v||''))return;if(w=='f'){hqV.cf=v;if(hqV.ct&&hqV.ct<v)hqV.ct=v}else{hqV.ct=v;if(hqV.cf&&hqV.cf>v)hqV.cf=v}draw()}
@@ -3754,27 +3760,17 @@ function hqPage(){
  if(hqV.v=='g'){const g=hqGrp(hqV.g);if(g)return hqGroup(g);hqV.v='grp'}
  return hqHome()}
 function hqBack(){if(tab!='hq')return false;if(hqV.v=='s'){hqV.v='g';draw();return true}if(hqV.v=='g'){hqV.v='grp';draw();return true}if(hqV.cmp&&hqV.cg){hqV.cg=0;draw();return true}if(hqV.cmp){hqV.cmp=0;draw();return true}return false}
-function hqHome(){const D=hqD(),tabs=`<div class="hqch" style="margin:6px 14px"><button type="button" class="${hqV.cmp?'':'on'}" onclick="hqV.cmp=0;draw()">المجموعات</button><button type="button" class="${hqV.cmp?'on':''}" onclick="hqV.cmp=1;hqV.cg=0;draw()">مقارنات</button></div>`;
- return hqHead('متابعة الطلاب',"go('home')",hqV.cmp?'':(D.g.length?hqXIc(0,0):'')+'<button type="button" style="padding:4px 12px" onclick="hqGNew()">+ مجموعة</button>')+tabs+(hqV.cmp?hqCmp():hqPerBar(1)+hqList(D))}
+function hqOpenG(id){hqV.v='g';hqV.g=id;hqV.gt='st';hqV.per='1';hqV.po=0;draw();window.scrollTo(0,0)}
+function hqHome(){const D=hqD(),tabs=`<div class="hqch" style="margin:6px 14px"><button type="button" class="${hqV.cmp?'':'on'}" onclick="hqV.cmp=0;draw()">المجموعات</button><button type="button" class="${hqV.cmp?'on':''}" onclick="hqV.cmp=1;hqV.cg=0;hqV.per='7';hqV.po=0;draw()">مقارنات</button></div>`;
+ return hqHead('متابعة الطلاب',"go('home')",hqV.cmp?'':(D.g.length?hqARIc(0,0)+hqXIc(0,0):'')+'<button type="button" style="padding:4px 12px" onclick="hqGNew()">+ مجموعة</button>')+tabs+(hqV.cmp?hqCmp():hqPerBar('rv')+hqList(D))}
 function hqList(D){if(!D.g.length)return `<div class="c" style="text-align:center"><div class="m" style="margin:6px 0 12px">لا توجد مجموعات بعد. أنشئ مجموعة (مثل «النسور» أو «الصقور») ثم أضف طلابها.</div><button type="button" onclick="hqGNew()">+ إنشاء أول مجموعة</button></div>`;
- return D.g.map(g=>{const t=hqGSum(g,'all');return `<div class="c hqg" onclick="hqV.v='g';hqV.g=${g.id};draw()"><div class="row sp" style="flex-wrap:nowrap"><span class="row" style="gap:10px;flex-wrap:nowrap;min-width:0">${hqGAv(g)}<span style="min-width:0"><b>${esc(g.n)}</b><div class="m">${hqSJ(t.k)} • ${hqN(t.pg,t.ap)} صفحة</div>${hqDayChip(g)}</span></span><span class="ch">${svg('chev')}</span></div></div>`}).join('')}
-/* ----- مقارنات ----- */
-function hqCmp(){const D=hqD();if(!D.g.length)return `<div class="c m" style="text-align:center">أنشئ مجموعات وسجّل إنجازات لتظهر المقارنات.</div>`;
- const G=D.g.map(g=>({g,t:hqGSum(g,hqV.per)})).sort((a,b)=>b.t.pg-a.t.pg||b.t.avg-a.t.avg),mx=Math.max(1,...G.map(x=>x.t.pg));
- const og=hqV.cg&&hqGrp(hqV.cg);
- if(og){const S2=(og.st||[]).map(s=>({s,t:hqSum(s,hqV.per)})).sort((a,b)=>b.t.pg-a.t.pg||b.t.n-a.t.n),m2=Math.max(1,...S2.map(x=>x.t.pg));
-  return hqPerBar()+`<div class="c"><div class="row sp"><b>ترتيب طلاب «${esc(og.n)}»</b><button type="button" class="g" style="padding:4px 12px" onclick="hqV.cg=0;draw()">كل المجموعات</button></div></div>`+(S2.length?S2.map((x,i)=>`<div class="c hqr" onclick="hqV.v='s';hqV.g=${og.id};hqV.s=${x.s.id};draw()"><div class="row" style="flex-wrap:nowrap;gap:10px">${hqMedal(i)}${hqAv(x.s)}<span style="flex:1;min-width:0"><b>${esc(x.s.n)}</b><div class="hqbar"><i style="width:${Math.round(x.t.pg/m2*100)}%"></i></div></span><span class="hqbd">${hqN(x.t.pg,x.t.ap)}<small>${hqLb(x.t.pg,'p')}</small></span></div></div>`).join(''):`<div class="c m" style="text-align:center">لا طلاب في هذه المجموعة.</div>`)}
- const ALL=[];D.g.forEach(g=>(g.st||[]).forEach(s=>ALL.push({g,s,t:hqSum(s,hqV.per)})));ALL.sort((a,b)=>b.t.pg-a.t.pg||b.t.n-a.t.n);const top=ALL.filter(x=>x.t.pg>0).slice(0,15);
- return hqPerBar()+`<div class="c"><b>ترتيب المجموعات</b><div class="m">حسب مجموع الصفحات • اضغط مجموعة لترتيب طلابها</div></div>`
- +G.map((x,i)=>`<div class="c hqr" onclick="hqV.cg=${x.g.id};draw()"><div class="row" style="flex-wrap:nowrap;gap:10px">${hqMedal(i)}<span style="flex:1;min-width:0"><b>${esc(x.g.n)}</b><div class="hqbar"><i style="width:${Math.round(x.t.pg/mx*100)}%"></i></div><div class="m">${hqSJ(x.t.k)} • متوسط ${hqN(x.t.avg)} صفحة للطالب</div></span><span class="hqbd">${hqN(x.t.pg,x.t.ap)}<small>${hqLb(x.t.pg,'p')}</small></span></div></div>`).join('')
- +`<div class="c"><b>${hqW('أعلى الطلاب إنجازاً','أعلى الطلاب مراجعةً')}</b><div class="m">من كل المجموعات</div></div>`
- +(top.length?top.map((x,i)=>`<div class="c hqr" onclick="hqV.v='s';hqV.g=${x.g.id};hqV.s=${x.s.id};draw()"><div class="row" style="flex-wrap:nowrap;gap:10px">${hqMedal(i)}${hqAv(x.s)}<span style="flex:1;min-width:0"><b>${esc(x.s.n)}</b><div class="m">${esc(x.g.n)}</div></span><span class="hqbd">${hqN(x.t.pg,x.t.ap)}<small>${hqLb(x.t.pg,'p')}</small></span></div></div>`).join(''):`<div class="c m" style="text-align:center">${hqW('لا إنجازات في هذه الفترة.','لا مراجعات في هذه الفترة.')}</div>`)}
+ return D.g.map(g=>{const t=hqGSum(g,'all');return `<div class="c hqg" onclick="hqOpenG(${g.id})"><div class="row sp" style="flex-wrap:nowrap"><span class="row" style="gap:10px;flex-wrap:nowrap;min-width:0">${hqGAv(g)}<span style="min-width:0"><b>${esc(g.n)}</b><div class="m">${hqSJ(t.k)} • ${hqN(t.pg,t.ap)} صفحة</div>${hqDayChip(g)}</span></span><span class="ch">${svg('chev')}</span></div></div>`}).join('')}
 /* ----- مجموعات: إضافة وتعديل ----- */
-function hqGNew(){hqFm={grp:1,id:0,n:'',im:'',days:[]};hqGSheet()}
-function hqGEdit(id){const g=hqGrp(id);if(!g)return;hqFm={grp:1,id,n:g.n,im:g.im||'',days:hqDaysClean(g.days)};hqGSheet()}
+function hqGNew(){hqFm={grp:1,id:0,n:'',im:'',days:[],wa:''};hqGSheet()}
+function hqGEdit(id){const g=hqGrp(id);if(!g)return;hqFm={grp:1,id,n:g.n,im:g.im||'',days:hqDaysClean(g.days),wa:g.wa||''};hqGSheet()}
 function hqShBack(){if(hqFm&&hqFm.grp)hqGSheet();else hqSSheet()}
-function hqGSheet(){const F=hqFm;$('#sh').innerHTML=shW(`<b>${F.id?'تعديل المجموعة':'مجموعة جديدة'}</b><div class="row" style="gap:12px;flex-wrap:nowrap;margin:8px 0">${F.im?hqAv({n:F.n,im:F.im},'big'):`<span class="hqgi" style="width:72px;height:72px;border-radius:50%">${svg('group')}</span>`}<span class="row" style="gap:8px"><button type="button" class="g" style="padding:6px 12px" onclick="$('#hqf').click()">${F.im?'تغيير الصورة':'إضافة صورة'}</button>${F.im?`<button type="button" class="g" style="padding:6px 12px" onclick="hqCropOpen(hqFm.im)">قص/تعديل</button><button type="button" class="g" style="padding:6px 12px;color:var(--bad)" onclick="hqFm.im='';hqGSheet()">إزالة</button>`:''}</span></div><input id="hqf" type="file" accept="image/*" style="display:none" onchange="hqPick(this)"><input id="hqgn" value="${esc(F.n)}" placeholder="اسم المجموعة (مثل: النسور)" maxlength="40" oninput="hqFm.n=this.value"><div class="m" style="margin-top:10px">أيام الدوام (اختياري)</div><div class="m" style="font-size:12px">في هذه الأيام يظهر بجانب كل طالب لم يسمّع «لم يسمّع».</div><div class="hqdg">${HQ_DO.map(d=>`<button type="button" class="${(F.days||[]).includes(d)?'on':'g'}" data-d="${d}" onclick="hqDayT(${d})">${HQ_DN[d]}</button>`).join('')}</div><div class="row" style="gap:8px;margin-bottom:6px"><button type="button" class="g hqrb" onclick="hqDaySet([0,1,2,3,4])">الأحد - الخميس</button><button type="button" class="g hqrb" onclick="hqDaySet([])">مسح الأيام</button></div><button type="button" onclick="hqGSave()">حفظ</button>${F.id?`<button type="button" class="r" onclick="hqGDel(${F.id})">حذف المجموعة</button>`:''}<button type="button" class="g" onclick="hqFm=null;$('#sh').innerHTML=''">إلغاء</button>`)}
-function hqGSave(){const F=hqFm;if(!F)return;const n=(F.n||'').trim();if(!n){toast('اكتب اسم المجموعة');return}const D=hqD();const dys=hqDaysClean(F.days);if(F.id){const g=hqGrp(F.id);if(g){g.n=n;g.im=F.im||'';g.days=dys}}else D.g.push({id:S.id++,n,im:F.im||'',st:[],days:dys});hqFm=null;save();$('#sh').innerHTML='';draw()}
+function hqGSheet(){const F=hqFm;$('#sh').innerHTML=shW(`<b>${F.id?'تعديل المجموعة':'مجموعة جديدة'}</b><div class="row" style="gap:12px;flex-wrap:nowrap;margin:8px 0">${F.im?hqAv({n:F.n,im:F.im},'big'):`<span class="hqgi" style="width:72px;height:72px;border-radius:50%">${svg('group')}</span>`}<span class="row" style="gap:8px"><button type="button" class="g" style="padding:6px 12px" onclick="$('#hqf').click()">${F.im?'تغيير الصورة':'إضافة صورة'}</button>${F.im?`<button type="button" class="g" style="padding:6px 12px" onclick="hqCropOpen(hqFm.im)">قص/تعديل</button><button type="button" class="g" style="padding:6px 12px;color:var(--bad)" onclick="hqFm.im='';hqGSheet()">إزالة</button>`:''}</span></div><input id="hqf" type="file" accept="image/*" style="display:none" onchange="hqPick(this)"><input id="hqgn" value="${esc(F.n)}" placeholder="اسم المجموعة (مثل: النسور)" maxlength="40" oninput="hqFm.n=this.value"><div class="m" style="margin-top:10px">${svg('link')} ${hqT('رابط مجموعة الواتساب (اختياري)','WhatsApp group link (optional)')}</div><input id="hqgw" type="url" dir="ltr" value="${esc(F.wa||'')}" placeholder="https://chat.whatsapp.com/…" oninput="hqFm.wa=this.value" autocomplete="off"><div class="m" style="font-size:12px">${hqT('يُستعمل لإرسال تقرير المجموعة إلى مجموعة الواتساب.','Used to send the group report to the WhatsApp group.')}</div><div class="m" style="margin-top:10px">أيام الدوام (اختياري)</div><div class="m" style="font-size:12px">في هذه الأيام يظهر بجانب كل طالب لم يسمّع «لم يسمّع».</div><div class="hqdg">${HQ_DO.map(d=>`<button type="button" class="${(F.days||[]).includes(d)?'on':'g'}" data-d="${d}" onclick="hqDayT(${d})">${HQ_DN[d]}</button>`).join('')}</div><div class="row" style="gap:8px;margin-bottom:6px"><button type="button" class="g hqrb" onclick="hqDaySet([0,1,2,3,4])">الأحد - الخميس</button><button type="button" class="g hqrb" onclick="hqDaySet([])">مسح الأيام</button></div><button type="button" onclick="hqGSave()">حفظ</button>${F.id?`<button type="button" class="r" onclick="hqGDel(${F.id})">حذف المجموعة</button>`:''}<button type="button" class="g" onclick="hqFm=null;$('#sh').innerHTML=''">إلغاء</button>`)}
+function hqGSave(){const F=hqFm;if(!F)return;const n=(F.n||'').trim();if(!n){toast('اكتب اسم المجموعة');return}const D=hqD();const dys=hqDaysClean(F.days),wa=hqWaLink(F.wa);if(wa===null){toast('رابط واتساب غير صالح — الصق رابط الدعوة (chat.whatsapp.com/…)');return}if(F.id){const g=hqGrp(F.id);if(g){g.n=n;g.im=F.im||'';g.days=dys;if(wa)g.wa=wa;else delete g.wa}}else{const g={id:S.id++,n,im:F.im||'',st:[],days:dys};if(wa)g.wa=wa;D.g.push(g)}hqFm=null;save();$('#sh').innerHTML='';draw()}
 function hqDayT(d){const F=hqFm;if(!F)return;const a=hqDaysClean(F.days),i=a.indexOf(d);if(i<0)a.push(d);else a.splice(i,1);F.days=hqDaysClean(a);hqDayUi()}
 function hqDaySet(a){const F=hqFm;if(!F)return;F.days=hqDaysClean(a);hqDayUi()}
 function hqDayUi(){const a=hqDaysClean(hqFm&&hqFm.days);document.querySelectorAll('.hqdg button').forEach(b=>{b.className=a.includes(+b.dataset.d)?'on':'g'})}
@@ -3818,6 +3814,7 @@ function hqRAdd(){const E=hqEnt;if(!E||E.k!='p')return;const A=$('#hqra'),B=$('#
  const set=new Set(E.ps);for(let p=a;p<=b;p++)set.add(p);E.ps=[...set].sort((x,y)=>x-y);A.value='';B.value='';hqSelUi();hqScr(a)}
 const hqSnL=L=>L.slice(0,6).map(hqSn).join('، ')+(L.length>6?' (+'+(L.length-6)+')':'');
 function hqEntSave(){const E=hqEnt;if(!E)return;const o=hqEntObj(E);if(!o){toast(hqEntMsg(E));return}const s=hqStu(hqGrp(E.gid),E.sid);if(!s)return;
+ if(hqAtAbs(hqGrp(E.gid),E.sid,E.d||ymd(new Date()))){toast(hqT('الطالب غائب في هذا التاريخ — لا يمكن تسجيل إنجاز له','The student is absent on this date — cannot log a session'));hqAbUi();return}
  o.id=E.id||S.id++;o.d=E.d||ymd(new Date());if(E.v)o.v=1;s.log=s.log||[];
  if(E.id){const i=s.log.findIndex(x=>x.id==E.id);if(i>=0)s.log[i]=o;else s.log.push(o)}else s.log.push(o);
  hqV.ek=E.k;hqEnt=null;save();$('#sh').innerHTML='';toast(E.v?'تم حفظ المراجعة':'تم حفظ الإنجاز');draw()}
@@ -3908,26 +3905,67 @@ async function hqXGo(kind){const D=hqXData();if(!D){toast('تعذّر تجهيز
 const hqDy=n=>n==1?'يوم':n==2?'يومين':n<=10?n+' أيام':n+' يوماً';
 const hqPhone=v=>{let d=String(v||'').replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[^\d]/g,'');if(d.startsWith('00'))d=d.slice(2);else if(/^07\d{8}$/.test(d))d='962'+d.slice(1);return d};
 const hqGn=s=>{const f=!!(s&&s.f);return{t:f?'الطالبة':'الطالب',tl:f?'للطالبة':'للطالب',b:f?'ابنتكم':'ابنكم',h:f?'ها':'ه',j:f?'ويجعلها':'ويجعله',l:f?'لها':'له',fy:f?'فيها':'فيه'}};
+/* ---------- فترة التقرير: يوم • أسبوع • شهر • أخرى (من/إلى) — تُستعمل في تقارير الأولياء والمجموعة والحضور ---------- */
+const HQ_RPK=[['d','يوم','Day'],['w','أسبوع','Week'],['m','شهر','Month'],['c','أخرى','Custom']],HQ_DRX=/^\d{4}-\d{2}-\d{2}$/;
+const hqRpNew=k=>{const f=new Date();f.setDate(f.getDate()-6);return{k:k||'w',f:ymd(f),t:ymd(new Date())}};
+/* الفترة الفعلية {k,f,t,n}: يوم = اليوم • أسبوع = آخر 7 أيام • شهر = آخر 30 يوماً • أخرى = من/إلى (حدّ أقصى 400 يوم) */
+function hqRpR(P){const td=ymd(new Date());let f,t=td;
+ if(P.k=='c'){f=HQ_DRX.test(P.f||'')?P.f:td;t=HQ_DRX.test(P.t||'')?P.t:td;if(t>td)t=td;if(f>t)f=t}
+ else{const n=P.k=='d'?1:P.k=='m'?30:7,d=new Date();d.setDate(d.getDate()-(n-1));f=ymd(d)}
+ let n=Math.round((Date.parse(t)-Date.parse(f))/864e5)+1;if(n>400){const d=new Date(t+'T12:00:00');d.setDate(d.getDate()-399);f=ymd(d);n=400}
+ return{k:P.k,f,t,n}}
+/* الفترة الافتراضية للتقرير = الفترة المعروضة الآن في الصفحة */
+function hqRpFromPer(){const p=String(hqV.per),P=hqRpNew('w');if(p=='1')P.k='d';else if(p=='30')P.k='m';else if(p=='c'&&hqV.cf&&hqV.ct){P.k='c';P.f=hqV.cf;P.t=hqV.ct}return P}
+function hqRpSet(P,k,v){if(v===undefined){if(HQ_RPK.some(x=>x[0]==k))P.k=k;return}if(!HQ_DRX.test(v||''))return;const td=ymd(new Date());if(v>td)v=td;if(k=='f'){P.f=v;if(!HQ_DRX.test(P.t||'')||P.t<v)P.t=v}else{P.t=v;if(!HQ_DRX.test(P.f||'')||P.f>v)P.f=v}}
+const hqRpUi=(P,fn)=>`<div class="hqch hqxc hqrp" style="padding:4px 0">${HQ_RPK.map(([k,a,b])=>`<button type="button" class="${P.k==k?'on':'g'}" onclick="${fn}('${k}')">${hqT(a,b)}</button>`).join('')}</div>`
+ +(P.k=='c'?`<div class="hqcd" style="padding:2px 0 6px"><label><span class="m">${hqT('من','From')}</span><input type="date" value="${esc(P.f||'')}" max="${ymd(new Date())}" onchange="${fn}('f',this.value)"></label><label><span class="m">${hqT('إلى','To')}</span><input type="date" value="${esc(P.t||'')}" max="${ymd(new Date())}" onchange="${fn}('t',this.value)"></label></div>`:'');
+/* وصف الفترة المقروء (للعناوين) */
+const hqRpLbl=R=>R.n==1?hqT('يوم '+R.t,'Day '+R.t):hqT('من '+R.f+' إلى '+R.t,'From '+R.f+' to '+R.t);
+/* ---------- رابط مجموعة الواتساب: g.wa (يُرسَل تقرير المجموعة إليها) ---------- */
+function hqWaLink(v){v=String(v||'').trim();if(!v)return'';v=v.replace(/^http:\/\//i,'https://');if(!/^https:\/\//i.test(v))v='https://'+v.replace(/^\/+/,'');return/^https:\/\/(chat\.whatsapp\.com|wa\.me|whatsapp\.com|api\.whatsapp\.com)\/[A-Za-z0-9_\-.\/?=&%#+:~@]+$/i.test(v)?v:null}
+function hqWaOpen(url){try{const w=window.open(url,'_blank');if(!w)location.href=url}catch(e){location.href=url}}
+/* ---------- حالة الحضور داخل التقرير ---------- */
+const HQ_ATL={p:['حاضر','Present'],l:['متأخر','Late'],e:['بعذر','Excused'],a:['غائب','Absent']};
+const hqAtT=k=>HQ_ATL[k]?hqT(HQ_ATL[k][0],HQ_ATL[k][1]):hqT('غير مسجّل','Unmarked');
+const hqDm=d=>d.slice(8)+'/'+d.slice(5,7);
+/* حضور الطالب في الفترة: يوم واحد ← حالته • أكثر ← إحصاء وأيام الغياب */
+function hqPrAt(g,s,R){const C=hqCtx(g,R);if(R.n==1){const o=hqAtOf(C,s,R.t);return{one:1,st:o.s,auto:o.auto}}
+ const A=hqAtSt(C,s);return{one:0,A,held:C.H.length,abs:C.H.filter(d=>hqAtOf(C,s,d).s=='a').reverse()}}
 /* ---------- نص تقرير ولي الأمر ---------- */
-function hqPrData(g,s,n){const d0=new Date();d0.setDate(d0.getDate()-(n-1));return{from:ymd(d0),to:ymd(new Date()),L:(s.log||[]).filter(e=>hqIn(e,n)).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.id-b.id),t:hqSum(s,n)}}
-function hqPrTextEn(g,s,n){const f=!!(s&&s.f),rv=!!hqV.rv,nm=s.n,D=hqPrData(g,s,n),t=D.t,L=D.L,son=f?'daughter':'son',her=f?'her':'him',
- hd=rv?(n==7?'Weekly review report':n==14?'Two-week review report':n==30?'Monthly review report':'Review report for the last '+n+' days'):(n==7?'Weekly report':n==14?'Two-week report':n==30?'Monthly report':'Report for the last '+n+' days'),
- o=['Peace be upon you, and the mercy and blessings of Allah','To the parent of '+nm+':','',hd+' — '+g.n,'Period: from '+D.from+' to '+D.to,''];
- if(!t.n){o.push(nm+(rv?' has not logged any review in this period.':' has not logged any achievement in this period.'),'Please follow up with your '+son+' at home, and let us know if there is an excuse.')}
- else{o.push('• Days of '+(rv?'review':'achievement')+': '+t.nd+' of '+n,'• Sessions: '+t.n,'• '+(rv?'Reviewed':'Memorized & reviewed')+': '+hqN(t.pg,t.ap)+' pages');if(t.jz)o.push('• Complete juz: '+t.jz);if(t.sr)o.push('• Complete surahs: '+t.sr);
-  o.push('',rv?'Highlights of what was reviewed:':'Highlights of what was achieved:');L.slice(-6).forEach(e=>o.push('- '+e.d.slice(8)+'/'+e.d.slice(5,7)+': '+trs(hqDescT(e))));if(L.length>6)o.push(rv?'… and other reviews in this period':'… and other achievements in this period');
-  const r=t.nd/n;o.push('',r>=.7?"Masha'Allah, outstanding performance and great consistency — may Allah bless "+her+'.':r>=.4?'Good performance; we hope for more consistency to firm up the memorization.':'We hope for more attention and follow-up at home, and we are with you for any help.','','We ask Allah to bless your '+son+' and make '+her+' one of the people of the Quran.')}
- return o.concat(['','Peace be upon you, and the mercy and blessings of Allah','— '+g.n]).join('\n')}
-function hqPrText(g,s,n,mode){if(S.lang=='en')return hqPrTextEn(g,s,n);const w=hqGn(s),nm=s.n,sal=['السلام عليكم ورحمة الله وبركاته','ولي أمر '+w.t+': '+nm,''],end=['والسلام عليكم ورحمة الله وبركاته','— '+g.n];
- const D=hqPrData(g,s,n),t=D.t,L=D.L,hd=hqV.rv?(n==7?'تقرير مراجعة أسبوعي':n==14?'تقرير مراجعة لآخر أسبوعين':n==30?'تقرير مراجعة شهري':'تقرير مراجعة لآخر '+hqDy(n)):(n==7?'تقرير أسبوعي':n==14?'تقرير لآخر أسبوعين':n==30?'تقرير شهري':'تقرير لآخر '+hqDy(n)),o=sal.concat([hd+' — '+g.n,'الفترة: من ‎'+D.from+' إلى ‎'+D.to,'']);
- if(!t.n){o.push('لم يُسجَّل '+w.tl+' '+nm+(hqV.rv?' أي مراجعة في هذه الفترة.':' أي إنجاز في هذه الفترة.'),'نرجو متابعة '+w.b+' في البيت، وإبلاغنا إن كان هناك عذر.')}
- else{o.push(hqW('• أيام الإنجاز: ','• أيام المراجعة: ')+t.nd+' من '+n,'• عدد الجلسات: '+t.n,hqW('• المحفوظ والمراجَع: ','• المراجَع: ')+hqN(t.pg,t.ap)+' صفحة');if(t.jz)o.push('• أجزاء كاملة: '+t.jz);if(t.sr)o.push('• سور كاملة: '+t.sr);
-  o.push('',hqW('أبرز ما أُنجز:','أبرز ما روجع:'));L.slice(-6).forEach(e=>o.push('- '+e.d.slice(8)+'/'+e.d.slice(5,7)+': '+hqDescT(e)));if(L.length>6)o.push(hqW('… وإنجازات أخرى في هذه الفترة','… ومراجعات أخرى في هذه الفترة'));
-  const r=t.nd/n;o.push('',r>=.7?'ما شاء الله، أداء مميّز وانتظام جميل، بارك الله '+w.fy+'.':r>=.4?'أداء جيد، ونرجو مزيداً من الانتظام لتثبيت الحفظ.':'نرجو مزيداً من الاهتمام والمتابعة في البيت، ونحن معكم لأي مساعدة.','','نسأل الله أن يبارك في '+w.b+' '+w.j+' من أهل القرآن.')}
- return o.concat(['',...end]).join('\n')}
+function hqPrData(g,s,R){const per={f:R.f,t:R.t};return{from:R.f,to:R.t,L:(s.log||[]).filter(e=>hqIn(e,per)).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.id-b.id),t:hqSum(s,per)}}
+function hqPrHd(R){const rv=!!hqV.rv,k=R.n==1?'d':R.k=='c'?'c':R.k;
+ return S.lang=='en'?(rv?'Review report':'Report')+(k=='d'?' — daily':k=='w'?' — weekly':k=='m'?' — monthly':' — for the period'):(rv?'تقرير مراجعة ':'تقرير ')+(k=='d'?'يومي':k=='w'?'أسبوعي':k=='m'?'شهري':'للفترة')}
+function hqPrText(g,s,R,mode){const T=hqT,en=S.lang=='en',rv=!!hqV.rv,f=!!s.f,nm=s.n,w=hqGn(s),D=hqPrData(g,s,R),t=D.t,L=D.L,one=R.n==1,at=hqPrAt(g,s,R),son=f?'daughter':'son',her=f?'her':'him',
+  st=one?at.st:'',abs=st=='a'||st=='e',
+  o=en?['Peace be upon you, and the mercy and blessings of Allah','To the parent of '+nm+':','']:['السلام عليكم ورحمة الله وبركاته','ولي أمر '+w.t+': '+nm,''];
+ o.push(hqPrHd(R)+' — '+g.n,one?T('التاريخ: ‎'+R.t,'Date: '+R.t):T('الفترة: من ‎'+R.f+' إلى ‎'+R.t,'Period: from '+R.f+' to '+R.t),'');
+ if(one&&st)o.push(T('• الحضور: ','• Attendance: ')+(st=='a'?T('غائب','Absent'):st=='e'?T('غائب بعذر','Absent (excused)'):st=='l'?T('حاضر متأخراً','Present (late)'):T('حاضر','Present')));
+ if(abs&&!t.n){
+  if(st=='a')o.push('',T('غاب'+(f?'ت':'')+' '+w.t+' '+nm+' عن الحلقة في هذا اليوم.',nm+' was absent from the circle on this day.'),T('نرجو الاطمئنان على '+w.b+' وإبلاغنا بسبب الغياب.','Please check on your '+son+' and let us know the reason for the absence.'));
+  else o.push('',T('تغيّب'+(f?'ت':'')+' '+w.t+' '+nm+' عن الحلقة بعذر.',nm+' was absent from the circle with an excuse.'),T('ونتطلع إلى حضور '+w.b+' في الحلقة القادمة بإذن الله.','We look forward to seeing your '+son+' at the next session, God willing.'))}
+ else if(!t.n){
+  o.push(T('لم يُسجَّل '+w.tl+' '+nm+(rv?' أي مراجعة في هذه الفترة.':' أي إنجاز في هذه الفترة.'),nm+(rv?' has not logged any review in this period.':' has not logged any achievement in this period.')),T('نرجو متابعة '+w.b+' في البيت، وإبلاغنا إن كان هناك عذر.','Please follow up with your '+son+' at home, and let us know if there is an excuse.'))}
+ else{
+  if(!one)o.push(en?'• Days of '+(rv?'review':'achievement')+': '+t.nd+' of '+R.n:hqW('• أيام الإنجاز: ','• أيام المراجعة: ')+t.nd+' من '+R.n);
+  o.push(T('• عدد الجلسات: '+t.n,'• Sessions: '+t.n),en?'• '+(rv?'Reviewed':'Memorized & reviewed')+': '+hqN(t.pg,t.ap)+' pages':hqW('• المحفوظ والمراجَع: ','• المراجَع: ')+hqN(t.pg,t.ap)+' صفحة');
+  if(t.jz)o.push(T('• أجزاء كاملة: '+t.jz,'• Complete juz: '+t.jz));if(t.sr)o.push(T('• سور كاملة: '+t.sr,'• Complete surahs: '+t.sr))}
+ let low=false;
+ if(!one&&at.A&&at.held){const A=at.A;o.push(T('• الحضور: حاضر '+A.p+' • متأخر '+A.l+' • بعذر '+A.e+' • غائب '+A.a,'• Attendance: present '+A.p+' • late '+A.l+' • excused '+A.e+' • absent '+A.a));
+  if(A.rate!=null){o.push(T('• نسبة الحضور: '+A.rate+'%','• Attendance rate: '+A.rate+'%'));low=A.rate<60}
+  if(at.abs.length)o.push(T('• أيام الغياب: ','• Absent on: ')+at.abs.slice(-6).map(hqDm).join(T('، ',', ')))}
+ if(t.n){
+  o.push('',en?(rv?'Highlights of what was reviewed:':'Highlights of what was achieved:'):hqW('أبرز ما أُنجز:','أبرز ما روجع:'));
+  L.slice(-6).forEach(e=>o.push('- '+hqDm(e.d)+': '+(en?trs(hqDescT(e)):hqDescT(e))));
+  if(L.length>6)o.push(en?(rv?'… and other reviews in this period':'… and other achievements in this period'):hqW('… وإنجازات أخرى في هذه الفترة','… ومراجعات أخرى في هذه الفترة'));
+  const r=one?1:t.nd/R.n;
+  o.push('',one?T('ما شاء الله، بارك الله '+w.fy+'.',"Masha'Allah, may Allah bless "+her+'.'):r>=.7?T('ما شاء الله، أداء مميّز وانتظام جميل، بارك الله '+w.fy+'.',"Masha'Allah, outstanding performance and great consistency — may Allah bless "+her+'.'):r>=.4?T('أداء جيد، ونرجو مزيداً من الانتظام لتثبيت الحفظ.','Good performance; we hope for more consistency to firm up the memorization.'):T('نرجو مزيداً من الاهتمام والمتابعة في البيت، ونحن معكم لأي مساعدة.','We hope for more attention and follow-up at home, and we are with you for any help.'));
+  if(low)o.push(T('ونرجو الحرص على الحضور المنتظم للحلقة.','Please also help ensure regular attendance at the circle.'));
+  o.push('',T('نسأل الله أن يبارك في '+w.b+' '+w.j+' من أهل القرآن.','We ask Allah to bless your '+son+' and make '+her+' one of the people of the Quran.'))}
+ else if(low)o.push('',T('ونرجو الحرص على الحضور المنتظم للحلقة.','Please help ensure regular attendance at the circle.'));
+ return o.concat(['',...(en?['Peace be upon you, and the mercy and blessings of Allah','— '+g.n]:['والسلام عليكم ورحمة الله وبركاته','— '+g.n])]).join('\n')}
 function hqPrHtml(L){const e=esc,th=HQ_TH,td=HQ_TD;
- const en=S.lang=='en';return `<div dir="${hqDir()}" data-notr style="font-family:sans-serif;color:#111">`+L.map((x,i)=>{const D=hqPrData(x.g,x.s,x.n);
-  return `<div style="${i?'page-break-before:always;':''}"><h1 style="font-size:21px;margin:0 0 4px">${en?(hqV.rv?'Student review report':'Student report'):(hqV.rv?'تقرير مراجعة':'تقرير')+' '+hqGn(x.s).t}: ${e(x.s.n)}</h1><div style="color:#555;font-size:13px;margin-bottom:14px">${e(x.g.n)} • ${en?'Period from '+hqLtr(D.from)+' to '+hqLtr(D.to):'الفترة من '+hqLtr(D.from)+' إلى '+hqLtr(D.to)}</div>
+ const en=S.lang=='en';return `<div dir="${hqDir()}" data-notr style="font-family:sans-serif;color:#111">`+L.map((x,i)=>{const D=hqPrData(x.g,x.s,x.R);
+  return `<div style="${i?'page-break-before:always;':''}"><h1 style="font-size:21px;margin:0 0 4px">${en?(hqV.rv?'Student review report':'Student report'):(hqV.rv?'تقرير مراجعة':'تقرير')+' '+hqGn(x.s).t}: ${e(x.s.n)}</h1><div style="color:#555;font-size:13px;margin-bottom:14px">${e(x.g.n)} • ${x.R.n==1?(en?'Date ':'التاريخ ')+hqLtr(D.to):en?'Period from '+hqLtr(D.from)+' to '+hqLtr(D.to):'الفترة من '+hqLtr(D.from)+' إلى '+hqLtr(D.to)}</div>
 <div style="white-space:pre-wrap;line-height:2;font-size:14.5px;border:1px solid #c5d3c8;border-radius:10px;padding:14px 18px;background:#f9fbf9">${e(x.t)}</div>`
   +(D.L.length?`<h2 style="font-size:15px;margin:18px 0 6px">${en?(hqV.rv?'Review details':'Achievement details'):hqW('تفاصيل الإنجازات','تفاصيل المراجعات')}</h2><table style="width:100%;border-collapse:collapse"><thead><tr><th ${th(';width:92px')}>${en?'Date':'التاريخ'}</th><th ${th()}>${en?(hqV.rv?'Review':'Achievement'):hqW('الإنجاز','المراجعة')}</th><th ${th(';width:64px')}>${en?'Pages':'الصفحات'}</th></tr></thead><tbody>${D.L.map(q=>{const v=hqEv(q);return `<tr style="page-break-inside:avoid"><td ${td}>${q.d}</td><td ${td}>${e(en?trs(hqDescT(q)):hqDescT(q))}</td><td ${td}>${hqN(v.pg,v.ap)}</td></tr>`}).join('')}</tbody></table>`:'')
   +`<div style="margin-top:18px;font-size:10.5px;color:#888;border-top:1px solid #ddd;padding-top:6px">${en?'Generated by Quran Keeper app':'أُنشئ بواسطة تطبيق مُثبِّت القرآن'} • ${hqLtr(ymd(new Date()))}</div></div>`}).join('')+`</div>`}
@@ -3936,29 +3974,72 @@ const hqPrIc=(gid,sid)=>`<button type="button" class="hqxi" onclick="${sid?`hqPr
 const hqIc2=(gid,sid)=>`<span class="hqxw">${hqPrIc(gid,sid)}${hqXIc(gid,sid)}</span>`;
 /* ----- نافذة تقرير طالب واحد (النص قابل للتعديل) ----- */
 let hqPr=null,hqPa=null;
-function hqPrOpen(gid,sid,mode,days,fromAll){const g=hqGrp(gid),s=hqStu(g,sid);if(!s)return;const d=days>0?days:7;hqPr={gid,sid,days:d,mode:mode||'wk',t:'',all:!!fromAll};hqPr.t=hqPrText(g,s,d,hqPr.mode);hqPrSheet()}
-function hqPrSheet(){const P=hqPr,g=P&&hqGrp(P.gid),s=g&&hqStu(g,P.sid);if(!s){$('#sh').innerHTML='';return}const wk=P.mode=='wk',
- ch=wk?`<div class="m" style="margin-top:8px">الفترة</div><div class="hqch hqxc" style="padding:4px 0">${[[7,'أسبوع'],[14,'أسبوعان'],[30,'شهر']].map(([d,t])=>`<button type="button" class="${P.days==d?'on':'g'}" onclick="hqPrDays(${d})">${t}</button>`).join('')}</div>`:'';
- $('#sh').innerHTML=shW(`<b>تقرير ولي الأمر</b><div class="m" style="margin-top:4px">${esc(s.n)} • ${esc(g.n)}</div>${ch}
+function hqPrOpen(gid,sid,mode,P,fromAll){const g=hqGrp(gid),s=hqStu(g,sid);if(!s)return;hqPr={gid,sid,P:P&&P.k?{k:P.k,f:P.f,t:P.t}:hqRpFromPer(),mode:mode||'wk',t:'',all:!!fromAll};hqPr.t=hqPrText(g,s,hqRpR(hqPr.P),hqPr.mode);hqPrSheet()}
+function hqPrSheet(){const P=hqPr,g=P&&hqGrp(P.gid),s=g&&hqStu(g,P.sid);if(!s){$('#sh').innerHTML='';return}
+ $('#sh').innerHTML=shW(`<b>تقرير ولي الأمر</b><div class="m" style="margin-top:4px">${esc(s.n)} • ${esc(g.n)}</div><div class="m" style="margin-top:8px">الفترة</div>${hqRpUi(P.P,'hqPrPer')}
 <div class="m" style="margin-top:8px">نص الرسالة (يمكنك تعديله قبل الإرسال)</div><textarea id="hqpt" rows="11" style="width:100%;box-sizing:border-box;line-height:1.8;font-size:14px" oninput="hqPr.t=this.value">${esc(P.t)}</textarea>
 <div class="m" style="margin-top:8px">رقم ولي الأمر (واتساب) — يُحفظ للمرة القادمة</div><input id="hqpp" type="tel" inputmode="tel" dir="ltr" value="${esc(s.ph||'')}" placeholder="962791234567 أو 0791234567" onchange="hqPrPh(this.value)">
-<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" style="flex:1;min-width:110px" onclick="hqPrGo('wa')">واتساب</button><button type="button" class="g" style="flex:1;min-width:90px" onclick="hqPrGo('copy')">${svg('copy')} نسخ</button>${wk?`<button type="button" class="g" style="flex:1;min-width:90px" onclick="hqPrGo('pdf')">${svg('file')} PDF</button>`:''}</div>
+<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" style="flex:1;min-width:110px" onclick="hqPrGo('wa')">واتساب</button><button type="button" class="g" style="flex:1;min-width:90px" onclick="hqPrGo('copy')">${svg('copy')} نسخ</button><button type="button" class="g" style="flex:1;min-width:90px" onclick="hqPrGo('pdf')">${svg('file')} PDF</button></div>
 ${P.all?`<button type="button" class="g" onclick="hqPrAllSheet()">رجوع للقائمة</button>`:''}<button type="button" class="g" onclick="$('#sh').innerHTML=''">إغلاق</button>`)}
-function hqPrDays(d){const P=hqPr,g=hqGrp(P.gid),s=hqStu(g,P.sid);if(!s)return;P.days=d;P.t=hqPrText(g,s,d,P.mode);hqPrSheet()}
+function hqPrPer(k,v){const P=hqPr,g=P&&hqGrp(P.gid),s=g&&hqStu(g,P.sid);if(!s)return;hqRpSet(P.P,k,v);P.t=hqPrText(g,s,hqRpR(P.P),P.mode);hqPrSheet()}
 function hqPrPh(v){const s=hqStu(hqGrp(hqPr&&hqPr.gid),hqPr&&hqPr.sid);if(!s)return;s.ph=hqPhone(v);save();const i=$('#hqpp');if(i)i.value=s.ph}
 async function hqPrGo(k){const P=hqPr,g=P&&hqGrp(P.gid),s=g&&hqStu(g,P.sid);if(!s)return;const ta=$('#hqpt');if(ta)P.t=ta.value;const t=P.t;
  if(k=='copy'){toast(await hqCopyTxt(t)?'تم نسخ الرسالة':'تعذّر النسخ');return}
- if(k=='wa'){const pi=$('#hqpp'),ph=hqPhone(pi?pi.value:s.ph);if(ph!=(s.ph||'')){s.ph=ph;save()}const url='https://wa.me/'+ph+'?text='+encodeURIComponent(t);try{const w=window.open(url,'_blank');if(!w)location.href=url}catch(e){location.href=url}return}
- if(k=='pdf')await hqPrint(hqPrHtml([{g,s,t,n:P.days}]),(hqV.rv?hqT('تقرير-مراجعة-','review-report-'):hqT('تقرير-','report-'))+s.n+'-'+ymd(new Date()))}
-/* ----- كل طلاب المجموعة: قائمة سريعة + PDF لكل الطلاب (صفحة لكل طالب) ----- */
-function hqPrAllOpen(gid){const g=hqGrp(gid);if(!g||!(g.st||[]).length){toast('لا طلاب في هذه المجموعة');return}hqPa={gid,days:7};hqPrAllSheet()}
+ if(k=='wa'){const pi=$('#hqpp'),ph=hqPhone(pi?pi.value:s.ph);if(ph!=(s.ph||'')){s.ph=ph;save()}hqWaOpen('https://wa.me/'+ph+'?text='+encodeURIComponent(t));return}
+ if(k=='pdf')await hqPrint(hqPrHtml([{g,s,t,R:hqRpR(P.P)}]),(hqV.rv?hqT('تقرير-مراجعة-','review-report-'):hqT('تقرير-','report-'))+s.n+'-'+ymd(new Date()))}
+/* ----- كل طلاب المجموعة: قائمة سريعة + تقرير المجموعة (للواتساب) + PDF لكل الطلاب ----- */
+function hqPrAllOpen(gid){const g=hqGrp(gid);if(!g||!(g.st||[]).length){toast('لا طلاب في هذه المجموعة');return}hqPa={gid,P:hqRpFromPer(),m:'par',t:''};hqPrAllSheet()}
+function hqPrAllPer(k,v){const P=hqPa;if(!P)return;hqRpSet(P.P,k,v);P.t='';hqPrAllSheet()}
+function hqPrAllM(m){const P=hqPa;if(!P)return;P.m=m;hqPrAllSheet()}
 function hqPrAllSheet(){const P=hqPa,g=P&&hqGrp(P.gid);if(!g){$('#sh').innerHTML='';return}
- const rows=(g.st||[]).map(s=>{const t=hqSum(s,P.days);return `<div class="row" style="flex-wrap:nowrap;gap:8px;padding:8px 0;border-top:1px solid var(--bd)">${hqAv(s)}<div style="flex:1;min-width:0"><b>${esc(s.n)}</b><div class="m">${t.n?hqN(t.pg,t.ap)+' صفحة • '+t.nd+' من '+P.days+' أيام':'لا إنجاز في الفترة'}${s.ph?'':' • بلا رقم'}</div></div><button type="button" class="g hqrb" onclick="hqPrOpen(${g.id},${s.id},'wk',${P.days},1)">إرسال</button></div>`}).join('');
- $('#sh').innerHTML=shW(`<b>تقارير أولياء الأمور — ${esc(g.n)}</b><div class="hqch hqxc" style="padding:8px 0 4px">${[[7,'أسبوع'],[14,'أسبوعان'],[30,'شهر']].map(([d,t])=>`<button type="button" class="${P.days==d?'on':'g'}" onclick="hqPa.days=${d};hqPrAllSheet()">${t}</button>`).join('')}</div>${rows}
-<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" style="flex:1;min-width:130px" onclick="hqPrAllGo('pdf')">${svg('file')} PDF لكل الطلاب</button><button type="button" class="g" style="flex:1;min-width:110px" onclick="hqPrAllGo('copy')">${svg('copy')} نسخ الكل</button></div><button type="button" class="g" onclick="$('#sh').innerHTML=''">إغلاق</button>`)}
-async function hqPrAllGo(k){const P=hqPa,g=P&&hqGrp(P.gid);if(!g)return;const L=(g.st||[]).map(s=>({g,s,n:P.days,t:hqPrText(g,s,P.days,'wk')}));if(!L.length)return;
+ const R=hqRpR(P.P),C=hqCtx(g,R),per={f:R.f,t:R.t},one=R.n==1;
+ const tabs=`<div class="hqch hqxc" style="padding:4px 0;grid-template-columns:1fr 1fr"><button type="button" class="${P.m=='par'?'on':'g'}" onclick="hqPrAllM('par')">${hqT('أولياء الأمور','Parents')}</button><button type="button" class="${P.m=='grp'?'on':'g'}" onclick="hqPrAllM('grp')">${hqT('المجموعة','Group')}</button></div>`;
+ let body='';
+ if(P.m=='par'){
+  body=(g.st||[]).map(s=>{const t=hqSum(s,per),o=one?hqAtOf(C,s,R.t):null,A=one?null:hqAtSt(C,s),sub=one?(o.s?`<span class="hqsts s${o.s}">${hqAtT(o.s)}</span> • `:'')+(t.n?hqN(t.pg,t.ap)+hqT(' صفحة',' pages'):hqT('لا إنجاز','No progress')):(t.n?hqN(t.pg,t.ap)+hqT(' صفحة • '+t.nd+' من '+R.n+' أيام',' pages • '+t.nd+' of '+R.n+' days'):hqT('لا إنجاز في الفترة','No progress in this period'))+(A&&A.rate!=null?' • '+hqT('حضور ','Attendance ')+A.rate+'%':'');
+   return `<div class="row" style="flex-wrap:nowrap;gap:8px;padding:8px 0;border-top:1px solid var(--bd)">${hqAv(s)}<div style="flex:1;min-width:0"><b>${esc(s.n)}</b><div class="m">${sub}${s.ph?'':hqT(' • بلا رقم',' • No number')}</div></div><button type="button" class="g hqrb" onclick="hqPrOpen(${g.id},${s.id},'wk',hqPa.P,1)">${hqT('إرسال','Send')}</button></div>`}).join('')
+   +`<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" style="flex:1;min-width:130px" onclick="hqPrAllGo('pdf')">${svg('file')} PDF لكل الطلاب</button><button type="button" class="g" style="flex:1;min-width:110px" onclick="hqPrAllGo('copy')">${svg('copy')} نسخ الكل</button></div>`}
+ else{
+  if(!P.t)P.t=hqGrpText(g,R);
+  const wa=g.wa||'';
+  body=`<div class="m" style="margin-top:4px">${hqT('نص رسالة المجموعة (يمكنك تعديله قبل الإرسال)','Group message (editable before sending)')}</div><textarea id="hqgt" rows="12" style="width:100%;box-sizing:border-box;line-height:1.8;font-size:14px" oninput="hqPa.t=this.value">${esc(P.t)}</textarea>
+<div class="m" style="margin-top:8px">${svg('link')} ${hqT('رابط مجموعة الواتساب — يُحفظ للمجموعة','WhatsApp group link — saved for this group')}</div><input id="hqwl" type="url" dir="ltr" value="${esc(wa)}" placeholder="https://chat.whatsapp.com/…" onchange="hqWaSave(this.value)" autocomplete="off">
+<button type="button" style="width:100%;margin-top:8px" onclick="hqGrpGo('wa')">${svg('chat')} ${hqT('إرسال للمجموعة (واتساب)','Send to WhatsApp group')}</button>
+<div class="hqch hqxc" style="padding:6px 0 0"><button type="button" class="g" onclick="hqGrpGo('copy')">${svg('copy')} ${hqT('نسخ','Copy')}</button><button type="button" class="g" onclick="hqGrpGo('share')">${svg('share')} ${hqT('مشاركة','Share')}</button><button type="button" class="g" onclick="hqGrpGo('pdf')">${svg('file')} PDF</button></div>
+<div class="m" style="margin:6px 2px 0;font-size:12px;line-height:1.7">${hqT('يُنسخ النص ثم يُفتح واتساب على المجموعة — الصق الرسالة وأرسلها (واتساب لا يسمح بوضع النص داخل المجموعة تلقائياً).','The text is copied, then WhatsApp opens on the group — paste and send (WhatsApp does not allow pre-filling a group chat).')}</div>`}
+ $('#sh').innerHTML=shW(`<b>${hqT('تقارير — ','Reports — ')}${esc(g.n)}</b>${tabs}${hqRpUi(P.P,'hqPrAllPer')}${body}<button type="button" class="g" onclick="$('#sh').innerHTML=''">إغلاق</button>`)}
+async function hqPrAllGo(k){const P=hqPa,g=P&&hqGrp(P.gid);if(!g)return;const R=hqRpR(P.P),L=(g.st||[]).map(s=>({g,s,R,t:hqPrText(g,s,R,'wk')}));if(!L.length)return;
  if(k=='copy'){toast(await hqCopyTxt(L.map(x=>x.t).join('\n\n════════════\n\n'))?'تم نسخ تقارير كل الطلاب':'تعذّر النسخ');return}
  await hqPrint(hqPrHtml(L),(hqV.rv?hqT('تقارير-مراجعة-أولياء-الأمور-','parent-review-reports-'):hqT('تقارير-أولياء-الأمور-','parent-reports-'))+g.n+'-'+ymd(new Date()))}
+/* ----- تقرير المجموعة نفسها (نص للواتساب + PDF) ----- */
+function hqGrpText(g,R){const T=hqT,rv=!!hqV.rv,C=hqCtx(g,R),per={f:R.f,t:R.t},one=R.n==1,L=g.st||[],
+ row=L.map(s=>({s,x:hqSum(s,per),a:one?hqAtOf(C,s,R.t).s:'',A:one?null:hqAtSt(C,s)})).sort((a,b)=>b.x.pg-a.x.pg||(a.s.n||'').localeCompare(b.s.n||'')),
+ c={p:0,l:0,e:0,a:0,u:0};row.forEach(r=>{if(one)c[r.a||'u']++;else{c.p+=r.A.p;c.l+=r.A.l;c.e+=r.A.e;c.a+=r.A.a}});
+ const den=c.p+c.l+c.a,rate=den?Math.round((c.p+c.l)/den*100):null,tot=hqGSum(g,per),
+ k=one?'d':R.k=='c'?'c':R.k,hd=S.lang=='en'?(rv?'Review report':'Report')+' — '+g.n+(k=='d'?' — daily':k=='w'?' — weekly':k=='m'?' — monthly':' — for the period'):(rv?'تقرير مراجعة مجموعة «':'تقرير مجموعة «')+g.n+'» — '+(k=='d'?'يومي':k=='w'?'أسبوعي':k=='m'?'شهري':'للفترة'),
+ o=[T('السلام عليكم ورحمة الله وبركاته','Peace be upon you, and the mercy and blessings of Allah'),hd,one?T('التاريخ: ‎'+R.t,'Date: '+R.t):T('الفترة: من ‎'+R.f+' إلى ‎'+R.t,'Period: from '+R.f+' to '+R.t),''];
+ if(c.p+c.l+c.e+c.a)o.push(T('• الحضور: حاضر '+c.p+' • متأخر '+c.l+' • بعذر '+c.e+' • غائب '+c.a+(one&&c.u?' • غير مسجّل '+c.u:''),'• Attendance: present '+c.p+' • late '+c.l+' • excused '+c.e+' • absent '+c.a+(one&&c.u?' • unmarked '+c.u:'')));
+ if(rate!=null&&!one)o.push(T('• نسبة الحضور: '+rate+'%','• Attendance rate: '+rate+'%'));
+ o.push(T(hqW('• المنجز: ','• المراجَع: ')+hqN(tot.pg,tot.ap)+' صفحة'+(tot.jz?' • '+hqZ(tot.jz):'')+(tot.sr?' • '+tot.sr+' '+hqLb(tot.sr,'s'):'')+' • '+tot.act+' من '+L.length+' '+hqW('أنجزوا','راجعوا'),'• '+(rv?'Reviewed':'Achieved')+': '+hqN(tot.pg,tot.ap)+' pages'+(tot.jz?' • '+tot.jz+' juz':'')+(tot.sr?' • '+tot.sr+' surahs':'')+' • '+tot.act+' of '+L.length+(rv?' reviewed':' achieved')));
+ o.push('',T('الطلاب:','Students:'));
+ row.forEach((r,i)=>o.push((i+1)+'. '+r.s.n+' — '+(r.x.n?hqN(r.x.pg,r.x.ap)+' '+T('صفحة','pages'):T('لا إنجاز','no progress'))+(one?(r.a?' — '+hqAtT(r.a):''):(r.A&&r.A.rate!=null?' — '+T('حضور ','attendance ')+r.A.rate+'%':''))));
+ const ab=row.filter(r=>one?(r.a=='a'||r.a=='e'):r.A&&r.A.a>0).map(r=>r.s.n);if(ab.length)o.push('',T('الغياب: ','Absent: ')+ab.join(T('، ',', ')));
+ o.push('',T('بارك الله فيكم وفي أبنائكم، ونسأل الله لهم التوفيق.','May Allah bless you and your children, and grant them success.'),'— '+g.n);
+ return o.join('\n')}
+function hqGrpHtml(g,R,t){const e=esc,th=HQ_TH,td=HQ_TD,en=S.lang=='en',C=hqCtx(g,R),per={f:R.f,t:R.t},one=R.n==1,
+ rows=(g.st||[]).map(s=>({s,x:hqSum(s,per),a:one?hqAtOf(C,s,R.t).s:'',A:one?null:hqAtSt(C,s)})).sort((a,b)=>b.x.pg-a.x.pg);
+ return `<div dir="${hqDir()}" data-notr style="font-family:sans-serif;color:#111"><h1 style="font-size:21px;margin:0 0 4px">${en?'Group report':'تقرير المجموعة'}: ${e(g.n)}</h1><div style="color:#555;font-size:13px;margin-bottom:14px">${one?(en?'Date ':'التاريخ ')+hqLtr(R.t):(en?'Period from ':'الفترة من ')+hqLtr(R.f)+(en?' to ':' إلى ')+hqLtr(R.t)}</div>
+<div style="white-space:pre-wrap;line-height:2;font-size:14.5px;border:1px solid #c5d3c8;border-radius:10px;padding:14px 18px;background:#f9fbf9">${e(t)}</div>
+<h2 style="font-size:15px;margin:18px 0 6px">${en?'Students':'الطلاب'}</h2><table style="width:100%;border-collapse:collapse"><thead><tr><th ${th()}>${en?'Student':'الطالب'}</th><th ${th(';width:70px')}>${en?'Pages':'الصفحات'}</th><th ${th(';width:110px')}>${en?'Attendance':'الحضور'}</th></tr></thead><tbody>${rows.map(r=>`<tr style="page-break-inside:avoid"><td ${td}>${e(r.s.n)}</td><td ${td}>${r.x.n?hqN(r.x.pg,r.x.ap):'—'}</td><td ${td}>${one?(r.a?hqAtT(r.a):'—'):(r.A&&r.A.rate!=null?r.A.rate+'%':'—')}</td></tr>`).join('')}</tbody></table>
+<div style="margin-top:18px;font-size:10.5px;color:#888;border-top:1px solid #ddd;padding-top:6px">${en?'Generated by Quran Keeper app':'أُنشئ بواسطة تطبيق مُثبِّت القرآن'} • ${hqLtr(ymd(new Date()))}</div></div>`}
+function hqWaSave(v){const g=hqPa&&hqGrp(hqPa.gid);if(!g)return;const u=hqWaLink(v),i=$('#hqwl');if(u===null){toast(hqT('رابط واتساب غير صالح — الصق رابط الدعوة (chat.whatsapp.com/…)','Invalid WhatsApp link — paste the invite link (chat.whatsapp.com/…)'));return}g.wa=u;if(!u)delete g.wa;save();if(i)i.value=u;toast(u?hqT('تم حفظ رابط المجموعة','Group link saved'):hqT('أُزيل رابط المجموعة','Group link removed'))}
+async function hqGrpGo(k){const P=hqPa,g=P&&hqGrp(P.gid);if(!g)return;const ta=$('#hqgt');if(ta)P.t=ta.value;const t=P.t||'',wi=$('#hqwl');
+ if(wi&&wi.value.trim()!=(g.wa||'')){const u=hqWaLink(wi.value);if(u!==null){if(u)g.wa=u;else delete g.wa;save()}}
+ if(k=='copy'){toast(await hqCopyTxt(t)?'تم نسخ الرسالة':'تعذّر النسخ');return}
+ if(k=='share'){try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e&&e.name=='AbortError')return}toast(await hqCopyTxt(t)?'تم نسخ الرسالة':'تعذّر النسخ');return}
+ if(k=='wa'){if(!g.wa){toast(hqT('أضف رابط مجموعة الواتساب أولاً','Add the WhatsApp group link first'));if(wi)wi.focus();return}
+  const ok=await hqCopyTxt(t);toast(ok?hqT('نُسخت الرسالة — الصقها في المجموعة','Message copied — paste it in the group'):hqT('تعذّر النسخ تلقائياً — انسخ النص يدوياً','Could not copy — copy the text manually'));setTimeout(()=>hqWaOpen(g.wa),ok?700:200);return}
+ if(k=='pdf')await hqPrint(hqGrpHtml(g,hqRpR(P.P),t),(hqV.rv?hqT('تقرير-مراجعة-','review-report-'):hqT('تقرير-','report-'))+g.n+'-'+ymd(new Date()))}
 
 /* ===== متابعة الطالب: تقدّم الأجزاء (كم أنجز وكم بقي) + التصميم الجديد ===== */
 /* hqT(عربي،إنجليزي): نص حسب اللغة مباشرة (معرّف في 12-students.js) */
@@ -3991,14 +4072,8 @@ function hqSessT(r,avg){if(!(avg>=1)||!(r>0))return'';const k=Math.max(1,Math.ce
 const hqQp=cov=>{let n=0;for(let p=1;p<=604;p++)n+=cov[p];return n?Math.max(1,Math.round(n/6.04)):0};
 function hqDayL(d){const td=ymd(new Date()),y=new Date();y.setDate(y.getDate()-1);if(d==td)return hqT('اليوم','Today');if(d==ymd(y))return hqT('أمس','Yesterday');const w=new Date(d+'T12:00:00');
  return(isNaN(w)?'':hqT(HQ_DN[w.getDay()],['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][w.getDay()])+' • ')+hqLtr(d)}
-/* آخر 7 أيام: نقطة لكل يوم فيه إنجاز (اليوم أولاً) */
-function hqWeek(s){const ds=new Set((s.log||[]).filter(e=>!!e.v==!!hqV.rv).map(e=>e.d)),o=[];
- for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()-i);o.push(`<span class="hzwd${ds.has(ymd(d))?' on':''}${i==0?' td':''}"><i></i><small>${d.getDate()}</small></span>`)}
- return `<div class="hzwk">${o.join('')}</div>`}
 const hqBar=(t,back,act)=>`<div class="hzbar"><button type="button" class="hzbk" onclick="${back}" aria-label="${hqT('رجوع','Back')}">${svg('chev')}</button><span class="hqht"><b>${t}</b>${hqV.rv?`<span class="hqtag">${hqT('مراجعة','Review')}</span>`:''}</span><span class="hqxw">${act||''}</span></div>`;
 const hqEdIc=(on)=>`<button type="button" class="hqxi" onclick="${on}" aria-label="${hqT('تعديل','Edit')}">${svg('edit')}</button>`;
-const hqTile=(ic,n,l,oc)=>`<div class="hzt"${oc?` onclick="${oc}" role="button" tabindex="0"`:''}><span class="hzti">${svg(ic)}</span><b>${hqLtr(n)}</b><span class="hzl">${l}</span></div>`;
-const hqFab=(oc,t)=>`<button type="button" class="hzfab" onclick="${oc}">${svg('plus')}<span>${t}</span></button>`;
 /* ----- بطاقة الجزء الحالي (قابلة للضغط) ----- */
 function hqCurCard(g,s,cur,avg){if(!cur)return'';const p=hqPct(cur.d,cur.t),st=hqSessT(cur.r,avg);
  return `<div class="hzcur" onclick="hqJzOpen(${g.id},${s.id},${cur.j})" role="button" tabindex="0"><div class="row sp" style="flex-wrap:nowrap"><b>${hqT('الجزء الحالي: ','Current juz: ')}${cur.j}</b><span class="hzcp">${p}%</span></div><div class="hqbar"><i style="width:${p}%"></i></div><div class="m">${hqT('أنجز '+cur.d+' من '+cur.t+' صفحة • متبقٍ '+hqPgs(cur.r),'Done '+cur.d+' of '+cur.t+' pages • '+hqPgs(cur.r)+' left')}${st?' • '+st:''}</div></div>`}
@@ -4027,15 +4102,6 @@ const hqEnC=(g,s,e)=>{const v=hqEv(e);return `<div class="hze2"><span class="hzk
 function hqLog(g,s,L){if(!L.length)return `<div class="c hze0"><span class="hzti">${svg('lines')}</span><div class="m">${hqW('لا إنجازات مسجّلة في هذه الفترة.','لا مراجعات مسجّلة في هذه الفترة.')}</div><button type="button" onclick="hqEntOpen(${g.id},${s.id},0)">${hqW('+ إنجاز','+ مراجعة')}</button></div>`;
  const days=[];L.forEach(e=>{const l=days[days.length-1];if(l&&l.d==e.d)l.L.push(e);else days.push({d:e.d,L:[e]})});
  return days.map(D=>{let pg=0,ap=false;D.L.forEach(e=>{const v=hqEv(e);pg+=v.pg;if(v.ap)ap=true});return `<div class="hzdh"><b>${hqDayL(D.d)}</b><span class="m">${hqN(pg,ap)} ${hqLb(pg,'p')}</span></div>`+D.L.map(e=>hqEnC(g,s,e)).join('')}).join('')}
-function hqStudent(g,s){const x=hqSum(s,hqV.per),xa=hqSum(s,'all'),L=(s.log||[]).filter(e=>hqIn(e,hqV.per)).slice().sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:b.id-a.id),dy=hqDayState(g),td=ymd(new Date());
- const jz=hqJz(s,hqV.rv),cur=hqCur(s,hqV.rv,jz),avg=xa.n?xa.pg/xa.n:0,full=jz.filter((z,i)=>i&&z.r==0).length,q=hqQp(jz.cov),
-  last=xa.last?hqT(hqW('آخر إنجاز','آخر مراجعة'),hqV.rv?'Last review':'Last session')+': '+hqDayL(xa.last):hqT(hqW('لا إنجازات بعد','لا مراجعات بعد'),hqV.rv?'No reviews yet':'No sessions yet');
- return hqBar(esc(g.n),"hqV.v='g';draw()",hqEdIc(`hqSEdit(${g.id},${s.id})`)+hqIc2(g.id,s.id))
- +`<div class="hzh"><div class="hzh1"><span class="hzr" style="--p:${q}">${hqAv(s,'big')}</span><span class="hzn"><div class="hqnm"><b class="hzt1">${esc(s.n)}</b>${hqBadge(s,dy,td)}</div><div class="m">${last}</div><div class="hzchs">${full?`<span class="hzch">${hqKindT(full)}</span>`:''}${q?`<span class="hzch">${q}% ${hqT('من المصحف','of the Quran')}</span>`:''}</div></span></div>${hqCurCard(g,s,cur,avg)}<div class="hzwh"><span class="m">${hqT('آخر 7 أيام','Last 7 days')}</span>${hqWeek(s)}</div></div>`+hqPerBar()
- +`<div class="hzts">${hqTile('lines',hqN(x.pg,x.ap),hqLb(x.pg,'p'),`hqLists('p',${g.id},${s.id})`)}${hqTile('grid',hqN(x.jz),hqLb(x.jz,'j'),`hqLists('j',${g.id},${s.id})`)}${hqTile('book',hqN(x.sr),hqLb(x.sr,'s'),`hqLists('s',${g.id},${s.id})`)}${hqTile('calendar',x.n,hqLb(x.n,'n'))}</div>`
- +(x.n?`<div class="m hzavg">${x.nd} يوم • المتوسط ${hqN(Math.round(x.pg/x.n*10)/10)} صفحة للجلسة</div>`:'')
- +hqAtCard(g,s)+hqJzGrid(g,s,jz,cur)
- +`<div class="hzsec"><b>${hqT(hqV.rv?'سجل المراجعات':'سجل الإنجازات',hqV.rv?'Review log':'Progress log')}</b><span class="m">${L.length}</span></div>`+hqLog(g,s,L)+'<div style="height:78px"></div>'+hqFab(`hqEntOpen(${g.id},${s.id},0)`,hqT(hqW('إنجاز','مراجعة'),hqV.rv?'Review':'Session'))}
 
 /* ===== متابعة الطلاب (4): نافذة الإنجاز بتحديد موحّد وارتفاع ثابت ===== */
 /* الصفحات هي الأصل: اختيار جزء أو سورة أو صفحة ينعكس على الباقي. E.ps صفحات صريحة، E.ss سور صريحة (تُحفظ كسور إن لم يُختر غيرها) */
@@ -4072,8 +4138,8 @@ function hqEntSheet(){const E=hqEnt;if(!E)return;
  const so=SUR.map((n,i)=>`<option value="${i+1}" ${E.c==i+1?'selected':''}>${i+1}. ${esc(hqSn(i+1))}</option>`).join(''),N=HQ_AYC[E.c-1]||1,
  num=(f,l)=>`<div style="flex:1;min-width:0"><div class="m">${l}</div><input type="number" inputmode="numeric" min="1" max="${N}" value="${E[f]>0?E[f]:''}" oninput="hqEf('${f}',this.value)"></div>`;
  const body=E.k=='a'?`<div class="m">السورة</div><select onchange="hqEs(+this.value)">${so}</select><div class="row" style="gap:8px;flex-wrap:nowrap">${num('a','من آية')}${num('b','إلى آية')}</div><div class="row" style="gap:10px;align-items:center;margin:2px 0 4px"><button type="button" class="g hqrb" onclick="hqAWhole()">السورة كاملة</button><span class="m">عدد آيات السورة: ${N}</span></div>`:hqGridUi(E);
- $('#sh').innerHTML=`<div class="sh" onclick="if(event.target==this)$('#sh').innerHTML=''"><div class="hqes" style="max-height:90%;overflow-y:auto"><div class="hqeh"><b>${E.id?(E.v?'تعديل المراجعة':'تعديل الإنجاز'):(E.v?'مراجعة جديدة':'إنجاز جديد')}</b><div class="hqch" style="margin:8px 0">${HQ_EK.map(([k,t])=>`<button type="button" class="${E.k==k?'on':'g'}" onclick="hqEk('${k}')">${t}</button>`).join('')}</div></div><div class="hqeb">${body}</div><div class="hqef"><div id="hqpv" class="c hqpv"></div><div class="row" style="gap:8px;flex-wrap:nowrap"><div style="flex:none;width:150px"><div class="m">التاريخ</div><input type="date" value="${esc(E.d)}" onchange="hqEnt.d=this.value||ymd(new Date())"></div><div style="flex:1;min-width:0"><div class="m">ملاحظة (اختياري)</div><input maxlength="120" value="${esc(E.n)}" oninput="hqEnt.n=this.value"></div></div><div class="hqsv"><button type="button" onclick="hqEntSave()">حفظ</button><button type="button" class="g" onclick="$('#sh').innerHTML=''">إلغاء</button></div></div></div></div>`;
- hqSelUi();if(E.k!='a'){const eff=[...hqEffSet(E)].sort((a,b)=>a-b),f=E.k=='s'?(E.ss[0]||0):E.k=='p'?(eff[0]||0):0;if(f)hqScr(f)}}
+ $('#sh').innerHTML=`<div class="sh" onclick="if(event.target==this)$('#sh').innerHTML=''"><div class="hqes" style="max-height:90%;overflow-y:auto"><div class="hqeh"><b>${E.id?(E.v?'تعديل المراجعة':'تعديل الإنجاز'):(E.v?'مراجعة جديدة':'إنجاز جديد')}</b><div class="hqch" style="margin:8px 0">${HQ_EK.map(([k,t])=>`<button type="button" class="${E.k==k?'on':'g'}" onclick="hqEk('${k}')">${t}</button>`).join('')}</div></div><div class="hqeb">${body}</div><div class="hqef"><div id="hqpv" class="c hqpv"></div><div id="hqab"></div><div class="row" style="gap:8px;flex-wrap:nowrap"><div style="flex:none;width:150px"><div class="m">التاريخ</div><input type="date" value="${esc(E.d)}" onchange="hqEnt.d=this.value||ymd(new Date());hqAbUi()"></div><div style="flex:1;min-width:0"><div class="m">ملاحظة (اختياري)</div><input maxlength="120" value="${esc(E.n)}" oninput="hqEnt.n=this.value"></div></div><div class="hqsv"><button type="button" onclick="hqEntSave()">حفظ</button><button type="button" class="g" onclick="$('#sh').innerHTML=''">إلغاء</button></div></div></div></div>`;
+ hqSelUi();hqAbUi();if(E.k!='a'){const eff=[...hqEffSet(E)].sort((a,b)=>a-b),f=E.k=='s'?(E.ss[0]||0):E.k=='p'?(eff[0]||0):0;if(f)hqScr(f)}}
 function hqScr(p){const g=$('#hqgs'),c=g&&g.querySelector('[data-i="'+p+'"]');if(g&&c)g.scrollTop=Math.max(0,c.offsetTop-g.clientHeight/2+c.offsetHeight/2)}
 function hqGt(ev){const E=hqEnt;if(!E||E.k=='a')return;const b=ev.target.closest&&ev.target.closest('[data-i],[data-jz],[data-jzr]');if(!b)return;
  if(b.dataset.jzr){hqPJr(+b.dataset.jzr);return}
@@ -4141,8 +4207,8 @@ function hqLists(kind,gid,sid){const g=hqGrp(gid);if(!g)return;const sts=sid?[hq
 const HQ_AS=[['p','حاضر','Present','check'],['l','متأخر','Late','hourglass'],['e','بعذر','Excused','pause'],['a','غائب','Absent','userx']];
 const hqIsWork=(g,d)=>{const w=new Date(d+'T12:00:00').getDay();return hqDaysClean(g.days).includes(w)&&!(g.off||[]).some(x=>x&&x.d==d)};
 /* سياق حساب لمجموعة: الأيام المعدودة (دوام أو فيها تسجيل) من الأحدث، وتواريخ تسميع كل طالب */
-function hqCtx(g,n){const ds={},all=new Set();(g.st||[]).forEach(s=>{const z=new Set((s.log||[]).map(e=>e.d));ds[s.id]=z;z.forEach(d=>all.add(d))});
- const H=[];for(let i=0;i<n;i++){const x=new Date();x.setDate(x.getDate()-i);const d=ymd(x),a=g.att&&g.att[d];if(hqIsWork(g,d)||all.has(d)||(a&&Object.keys(a).length))H.push(d)}return{g,n,ds,H}}
+function hqCtx(g,n){const R=n&&typeof n=='object'?n:null,N=R?Math.min(400,R.n):n,ds={},all=new Set();(g.st||[]).forEach(s=>{const z=new Set((s.log||[]).map(e=>e.d));ds[s.id]=z;z.forEach(d=>all.add(d))});
+ const H=[],a0=R?new Date(R.t+'T12:00:00'):new Date();for(let i=0;i<N;i++){const x=new Date(a0);x.setDate(x.getDate()-i);const d=ymd(x),a=g.att&&g.att[d];if(hqIsWork(g,d)||all.has(d)||(a&&Object.keys(a).length)||(R&&R.n==1))H.push(d)}return{g,n:N,ds,H}}
 const hqAtOf=(C,s,d)=>{const m=C.g.att&&C.g.att[d]&&C.g.att[d][s.id];return m?{s:m,auto:0}:C.ds[s.id]&&C.ds[s.id].has(d)?{s:'p',auto:1}:{s:'',auto:0}};
 /* إحصاء الحضور: النسبة = (حاضر+متأخر) ÷ (حاضر+متأخر+غائب) • «بعذر» وغير المسجّل لا يدخلان في النسبة */
 function hqAtSt(C,s,nd){const t={p:0,l:0,e:0,a:0,u:0,n:C.H.length};const td=ymd(new Date());let k=0,brk=false;
@@ -4150,7 +4216,14 @@ function hqAtSt(C,s,nd){const t={p:0,l:0,e:0,a:0,u:0,n:C.H.length};const td=ymd(
   if(!brk){if(x=='p'||x=='l')k++;else if(x=='e'||(d==td&&!x)){}else brk=true}});
  const den=t.p+t.l+t.a;t.rate=den?Math.round((t.p+t.l)/den*100):null;t.streak=k;t.dots=C.H.slice(0,nd||10).reverse().map(d=>hqAtOf(C,s,d).s||'u');return t}
 const hqAtDate=()=>{const td=ymd(new Date());return hqV.ad&&hqV.ad<td?hqV.ad:td};
-function hqAtSet(gid,sid,d,st){const g=hqGrp(gid);if(!g||!hqStu(g,sid))return;g.att=g.att||{};const a=g.att[d]=g.att[d]||{};if(a[sid]==st)delete a[sid];else a[sid]=st;if(!Object.keys(a).length)delete g.att[d];
+/* غائب/بعذر لا يجتمع مع إنجاز مسجّل في اليوم نفسه: إن وُجد إنجاز يُطلب حذفه أولاً */
+const hqAtAbs=(g,sid,d)=>{const m=g&&g.att&&g.att[d]&&g.att[d][sid];return m=='a'||m=='e'?m:''};
+function hqAbUi(){const el=$('#hqab'),E=hqEnt;if(!el||!E)return;const g=hqGrp(E.gid),ab=hqAtAbs(g,E.sid,E.d||ymd(new Date()));
+ el.innerHTML=ab?`<div class="hqabw"><span>${svg('userx')}<span>${ab=='a'?hqT('الطالب غائب في هذا التاريخ — لا يمكن تسجيل إنجاز.','The student is absent on this date — cannot log a session.'):hqT('الطالب غائب بعذر في هذا التاريخ — لا يمكن تسجيل إنجاز.','The student is excused on this date — cannot log a session.')}</span></span><button type="button" class="g hqrb" onclick="hqAbFix()">${hqT('اجعله حاضراً','Mark present')}</button></div>`:''}
+function hqAbFix(){const E=hqEnt;if(!E)return;const g=hqGrp(E.gid);if(!g)return;const d=E.d||ymd(new Date());g.att=g.att||{};(g.att[d]=g.att[d]||{})[E.sid]='p';save();hqAbUi()}
+function hqAtSet(gid,sid,d,st){const g=hqGrp(gid),s0=g&&hqStu(g,sid);if(!s0)return;
+ if((st=='a'||st=='e')&&!(g.att&&g.att[d]&&g.att[d][sid]==st)&&(s0.log||[]).some(e=>e.d==d)){toast(hqT('لا يمكن تسجيله غائباً: لديه إنجاز مسجّل في هذا اليوم — احذف الإنجاز أولاً.','Cannot mark absent: there is a session logged on this day — delete it first.'));return}
+ g.att=g.att||{};const a=g.att[d]=g.att[d]||{};if(a[sid]==st)delete a[sid];else a[sid]=st;if(!Object.keys(a).length)delete g.att[d];
  const c=new Date();c.setDate(c.getDate()-400);const lim=ymd(c);Object.keys(g.att).forEach(k=>{if(k<lim)delete g.att[k]});save();hqAtRefresh()}
 function hqAtAll(gid,d){const g=hqGrp(gid);if(!g)return;g.att=g.att||{};const a=g.att[d]=g.att[d]||{};(g.st||[]).forEach(s=>{if(!a[s.id])a[s.id]='p'});save();hqAtRefresh();toast(hqT('تم تسجيل الجميع حاضرين','Everyone marked present'))}
 function hqAtClr(gid,d){const g=hqGrp(gid);if(!g)return;ask(hqT('مسح تسجيل حضور هذا اليوم؟ (يبقى من سمّع حاضراً تلقائياً)','Clear this day\'s attendance marks? (Students who recited stay present automatically)'),()=>{if(g.att)delete g.att[d];save();hqAtRefresh()},hqT('نعم، امسح','Yes, clear'))}
@@ -4170,18 +4243,11 @@ function hqAtView(g){const L=g.st||[],d=hqAtDate(),C=hqCtx(g,30),td=ymd(new Date
  const chips=[['p',c.p],['l',c.l],['e',c.e],['a',c.a],['u',c.u]].map(([k,n])=>`<span class="hvc c${k}"><b>${n}</b>${k=='u'?hqT('غير مسجّل','Unmarked'):hqT(HQ_AS.find(x=>x[0]==k)[1],HQ_AS.find(x=>x[0]==k)[2])}</span>`).join('');
  return `<div id="hvat" class="hvat"><div class="hvdn"><button type="button" class="hvnb" onclick="hqAtNav(-1)" aria-label="${hqT('اليوم السابق','Previous day')}">${svg('chev')}</button><div class="hvdt"><b>${dn}</b><span>${hqLtr(d)}</span>${d==td?`<em>${hqT('اليوم','Today')}</em>`:`<button type="button" class="g hvtd" onclick="hqAtToday()">${hqT('اليوم','Today')}</button>`}</div><button type="button" class="hvnb nx" onclick="hqAtNav(1)" ${d>=td?'disabled':''} aria-label="${hqT('اليوم التالي','Next day')}">${svg('chev')}</button></div>`
  +`<div class="hvdc">${hqAtDayChip(g,d)}</div>`
- +(L.length?`<div class="hvcs">${chips}</div><div class="hvact"><button type="button" onclick="hqAtAll(${g.id},'${d}')">${svg('check')} ${hqT('الكل حاضر','All present')}</button><button type="button" class="g" onclick="hqAtClr(${g.id},'${d}')">${hqT('مسح التسجيل','Clear marks')}</button></div>`+L.map(s=>hqAtRow(C,s,d)).join('')
+ +(L.length?`<div class="hvcs">${chips}</div><div class="hvact"><button type="button" onclick="hqAtAll(${g.id},'${d}')">${svg('check')} ${hqT('الكل حاضر','All present')}</button><button type="button" class="g" onclick="hqAtClr(${g.id},'${d}')">${hqT('مسح التسجيل','Clear marks')}</button><button type="button" class="g" onclick="hqAROpen(${g.id},0)">${svg('file')} ${hqT('تقرير PDF','PDF report')}</button></div>`+L.map(s=>hqAtRow(C,s,d)).join('')
  :`<div class="c hze0"><span class="hzti">${svg('group')}</span><div class="m">${hqT('لا طلاب في هذه المجموعة بعد.','No students in this group yet.')}</div><button type="button" onclick="hqSNew(${g.id})">+ ${hqT('طالب','Student')}</button></div>`)
  +`<div class="hvlg"><span><i class="p"></i>${hqT('حاضر','Present')}</span><span><i class="l"></i>${hqT('متأخر','Late')}</span><span><i class="e"></i>${hqT('بعذر','Excused')}</span><span><i class="a"></i>${hqT('غائب','Absent')}</span><span><i class="u"></i>${hqT('غير مسجّل','Unmarked')}</span></div><div class="m hvnt">${hqT('النقاط: آخر 10 أيام دوام. النسبة تُحسب من آخر 30 يوماً، ولا يدخل فيها «بعذر» ولا غير المسجّل.','Dots: last 10 class days. The rate covers the last 30 days; excused and unmarked days are not counted.')}</div></div>`}
 /* شارة حضور اليوم على بطاقة الطالب (غائب/بعذر/متأخر)، وإلا شارة «سمّع/لم يسمّع» */
 function hqAtChip(g,s,td){const m=g.att&&g.att[td]&&g.att[td][s.id];const x=HQ_AS.find(a=>a[0]==m);return m&&m!='p'?`<span class="hvbd s${m}">${svg(x[3])}<span>${hqT(x[1],x[2])}</span></span>`:''}
-/* بطاقة الحضور في صفحة الطالب */
-function hqAtCard(g,s){const C=hqCtx(g,30),A=hqAtSt(C,s,14);
- return `<div class="c hvac"><div class="row sp" style="flex-wrap:nowrap"><b>${hqT('الحضور والدوام','Attendance')}</b><span class="m">${hqT('آخر 30 يوماً','Last 30 days')}</span></div>`
- +(A.n?`<div class="hvac1"><span class="hvring" style="--p:${A.rate==null?0:A.rate}"><b>${A.rate==null?'—':A.rate+'%'}</b></span><span class="hvstt"><span class="sp2"><b>${A.p}</b>${hqT('حاضر','Present')}</span><span class="sl"><b>${A.l}</b>${hqT('متأخر','Late')}</span><span class="se"><b>${A.e}</b>${hqT('بعذر','Excused')}</span><span class="sa"><b>${A.a}</b>${hqT('غائب','Absent')}</span></span></div>${hqDots(A.dots)}${A.streak?`<div class="hvsk">${svg('flame')}<span>${hqT(A.streak+(A.streak==1?' يوم متواصل':' أيام متواصلة'),A.streak+(A.streak==1?' day in a row':' days in a row'))}</span></div>`:''}`
- :`<div class="m" style="margin:8px 0">${hqT('لا أيام دوام مسجّلة بعد. حدّد أيام دوام المجموعة أو سجّل حضوراً.','No class days yet. Set the group\'s class days or mark attendance.')}</div>`)
- +`<button type="button" class="g hvgo" onclick="hqAtGo(${g.id})">${svg('calendar')} ${hqT('تسجيل الحضور','Take attendance')}</button></div>`}
-
 /* ===== الترتيب ===== */
 const HQ_RM=[['pg','الصفحات','Pages'],['cv','حفظ المصحف','Quran %'],['at','الحضور','Attendance'],['st','الالتزام','Streak']];
 const hqPerDays=()=>/^\d+$/.test(String(hqV.per))?+hqV.per:30;
@@ -4202,22 +4268,170 @@ function hqRank(g){const m=hqV.rkm||'pg',R=hqRkRows(g,m),mx=Math.max(1,...R.map(
  return chips+(pod||`<div class="c hze0"><span class="hzti">${svg('trophy')}</span><div class="m">${m=='at'?hqT('سجّل الحضور ليظهر الترتيب.','Take attendance to see the ranking.'):hqT('لا بيانات في هذه الفترة.','No data in this period.')}</div></div>`)+(rows?`<div class="hvrl">${rows}</div>`:'')+`<div class="m hvnt">${m=='at'?hqT('الحضور من آخر '+hqPerDays()+' يوماً','Attendance over the last '+hqPerDays()+' days'):m=='cv'?hqT('نسبة ما أنجزه كل طالب من المصحف (بلا تكرار)','Share of the Quran each student has covered (no repeats)'):m=='st'?hqT('أيام الدوام المتتالية بحضور','Consecutive class days attended'):hqT('مجموع الصفحات في الفترة المختارة','Total pages in the selected period')}</div>`}
 
 /* ===== صفحة المجموعة بالتصميم الجديد: الطلاب • الحضور • الترتيب ===== */
+
+/* ---------- متابعة الطلاب (تصميم هادئ): صفحة المجموعة • صفحة الطالب • تقرير الحضور PDF • المقارنات بالرسم البياني ---------- */
+Object.assign(IC,{link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'});
+/* ----- مكوّنات صغيرة مشتركة ----- */
+const hqStrip=a=>`<div class="hzst">${a.map(([n,l,oc])=>`<div class="hzsi"${oc?` onclick="${oc}" role="button" tabindex="0"`:''}><b>${hqLtr(n)}</b><span>${l}</span></div>`).join('')}</div>`;
+const hqAcOpen=k=>!!(hqV.ac&&hqV.ac[k]);
+function hqAcT(k,el){hqV.ac=hqV.ac||{};hqV.ac[k]=hqV.ac[k]?0:1;const c=el&&el.closest('.hzac');if(c){c.classList.toggle('open',!!hqV.ac[k]);el.setAttribute('aria-expanded',hqV.ac[k]?'true':'false')}}
+const hqAcc=(k,title,sum,body)=>`<div class="c hzac${hqAcOpen(k)?' open':''}"><button type="button" class="hzah" onclick="hqAcT('${k}',this)" aria-expanded="${hqAcOpen(k)}"><b>${title}</b><span class="hzas">${sum}</span><span class="ch">${svg('chev')}</span></button><div class="hzab">${body}</div></div>`;
+function hqWaOpenG(id){const g=hqGrp(id);if(g&&g.wa)hqWaOpen(g.wa)}
+/* ----- صف طالب داخل المجموعة ----- */
 function hqSc(g,s,dy,td,rk){const x=hqSum(s,hqV.per),jz=hqJz(s,hqV.rv),cur=hqCur(s,hqV.rv,jz),p=cur?hqPct(cur.d,cur.t):0,ac=hqAtChip(g,s,td);
  return `<div class="hzs" onclick="hqV.v='s';hqV.s=${s.id};draw()"><span class="hzsm">${hqAv(s)}${rk?`<span class="hvmk m${rk}">${rk}</span>`:''}</span><span class="hzb"><div class="hqnm"><b>${esc(s.n)}</b>${ac||hqBadge(s,dy,td)}</div><div class="m">${x.n?`${hqN(x.pg,x.ap)} صفحة • ${hqJ(x.n)}`:hqW('لا إنجاز في هذه الفترة','لا مراجعة في هذه الفترة')}</div>${cur?`<div class="hzpb"><i style="width:${p}%"></i></div><div class="m hzcm">${hqT('الجزء '+cur.j+' • بقي '+hqPgs(cur.r),'Juz '+cur.j+' • '+hqPgs(cur.r)+' left')}</div>`:''}</span><button type="button" class="hzq" onclick="event.stopPropagation();hqEntOpen(${g.id},${s.id},0)" aria-label="${hqT(hqW('إضافة إنجاز','إضافة مراجعة'),hqV.rv?'Add review':'Add session')}">${svg('plus')}</button><span class="ch">${svg('chev')}</span></div>`}
-function hqStList(g,dy,td){const L=g.st||[];if(!L.length)return `<div class="c hze0"><span class="hzti">${svg('group')}</span><div class="m">لا طلاب في هذه المجموعة. اضغط «+ طالب».</div><button type="button" onclick="hqSNew(${g.id})">+ طالب</button></div>`;
+function hqStList(g,dy,td){const L=g.st||[];if(!L.length)return `<div class="c hze0"><span class="hzti">${svg('group')}</span><div class="m">${hqT('لا طلاب في هذه المجموعة بعد.','No students in this group yet.')}</div><button type="button" onclick="hqSNew(${g.id})">+ ${hqT('طالب','Student')}</button></div>`;
  const so=hqV.so||'pg';let A=L.map(s=>({s,pg:hqSum(s,hqV.per).pg}));
  if(so=='pg')A.sort((a,b)=>b.pg-a.pg||(a.s.n||'').localeCompare(b.s.n||''));else if(so=='abc')A.sort((a,b)=>(a.s.n||'').localeCompare(b.s.n||''));
- const sc=[['pg','الأكثر إنجازاً','Most progress'],['abc','الأبجدي','A–Z'],['add','ترتيب الإضافة','Added order']].map(([k,a,b])=>`<button type="button" class="${so==k?'on':'g'}" onclick="hqV.so='${k}';draw()">${hqT(a,b)}</button>`).join('');
- return `<div class="hqch hvrc">${sc}</div>`+A.map((o,i)=>hqSc(g,o.s,dy,td,so=='pg'&&i<3&&o.pg>0?i+1:0)).join('')}
+ return A.map((o,i)=>hqSc(g,o.s,dy,td,so=='pg'&&i<3&&o.pg>0&&hqV.per!='1'?i+1:0)).join('')}
+const hqSoSel=()=>{const so=hqV.so||'pg';return `<select class="hzso" onchange="hqV.so=this.value;draw()" aria-label="${hqT('ترتيب القائمة','Sort')}">${[['pg','الأكثر إنجازاً','Most progress'],['abc','الأبجدي','A–Z'],['add','ترتيب الإضافة','Added order']].map(([k,a,b])=>`<option value="${k}"${so==k?' selected':''}>${hqT(a,b)}</option>`).join('')}</select>`};
+/* ----- صفحة المجموعة: رأس صغير • تبويبات • فترة بصف واحد • شريط إحصاءات • قائمة ----- */
 function hqGroup(g){const t=hqGSum(g,hqV.per),L=g.st||[],dy=hqDayState(g),td=ymd(new Date()),gt=hqV.gt=['at','rk'].includes(hqV.gt)?hqV.gt:'st';
  const C=hqCtx(g,1),ct=hqAtCnt(C,td),pres=ct.p+ct.l,tdc=dy=='on'||ct.p+ct.l+ct.e+ct.a?`<span class="hzch">${svg('calendar')} ${hqT('حضور اليوم '+pres+'/'+L.length,'Present today '+pres+'/'+L.length)}</span>`:'';
  const seg=`<div class="hvseg3" role="tablist">${[['st','users',hqT('الطلاب','Students')],['at','calendar',hqT('الحضور','Attendance')],['rk','trophy',hqT('الترتيب','Ranking')]].map(([k,ic,tt])=>`<button type="button" class="${gt==k?'on':''}" onclick="hqV.gt='${k}';draw()" role="tab" aria-selected="${gt==k}">${svg(ic)}<span>${tt}</span></button>`).join('')}</div>`;
  let body='';
- if(gt=='st')body=hqDayCard(g,dy)+hqPerBar()+`<div class="hzts">${hqTile('lines',hqN(t.pg,t.ap),hqLb(t.pg,'p'),`hqLists('p',${g.id},0)`)}${hqTile('grid',hqN(t.jz),hqLb(t.jz,'j'),`hqLists('j',${g.id},0)`)}${hqTile('book',hqN(t.sr),hqLb(t.sr,'s'),`hqLists('s',${g.id},0)`)}${hqTile('users',t.act+'/'+t.k,hqW('طلاب أنجزوا','طلاب راجعوا'))}</div>`+`<div class="hzsec"><b>${hqT('الطلاب','Students')}</b><span class="m">${L.length}</span></div>`+hqStList(g,dy,td)+'<div style="height:78px"></div>'+hqFab(`hqSNew(${g.id})`,hqT('طالب','Student'));
- else if(gt=='at')body=hqAtView(g)+'<div style="height:30px"></div>';
- else body=hqPerBar()+hqRank(g)+'<div style="height:30px"></div>';
- return hqBar(hqT('متابعة الطلاب','Students'),"hqV.v='grp';draw()",hqEdIc(`hqGEdit(${g.id})`)+(L.length?hqIc2(g.id,0):''))
- +`<div class="hzh"><div class="hzh1">${hqGAv(g,'big')}<span class="hzn"><b class="hzt1">${esc(g.n)}</b><div class="m">${hqSJ(t.k)}</div>${tdc?`<div class="hzchs">${tdc}</div>`:''}</span></div></div>`+seg+body}
+ if(gt=='st')body=hqDayCard(g,dy)+hqPerBar()+hqStrip([[hqN(t.pg,t.ap),hqLb(t.pg,'p'),`hqLists('p',${g.id},0)`],[hqN(t.jz),hqLb(t.jz,'j'),`hqLists('j',${g.id},0)`],[hqN(t.sr),hqLb(t.sr,'s'),`hqLists('s',${g.id},0)`],[t.act+'/'+t.k,hqW('طلاب أنجزوا','طلاب راجعوا')]])
+  +`<div class="hzsec hzsc2"><b>${hqT('الطلاب','Students')}<span class="m">${L.length}</span></b><span class="hzsx">${L.length>1?hqSoSel():''}<button type="button" class="g hqrb" onclick="hqSNew(${g.id})">+ ${hqT('طالب','Student')}</button></span></div>`+hqStList(g,dy,td)+'<div style="height:24px"></div>';
+ else if(gt=='at')body=hqAtView(g)+'<div style="height:24px"></div>';
+ else body=hqPerBar()+hqRank(g)+'<div style="height:24px"></div>';
+ return hqBar(hqT('متابعة الطلاب','Students'),"hqV.v='grp';draw()",hqEdIc(`hqGEdit(${g.id})`)+(L.length?hqARIc(g.id,0)+hqIc2(g.id,0):''))
+ +`<div class="hzh hzg"><div class="hzh1">${hqGAv(g,'big')}<span class="hzn"><b class="hzt1">${esc(g.n)}</b><div class="m">${hqSJ(t.k)}</div>${tdc?`<div class="hzchs">${tdc}</div>`:''}</span>${g.wa?`<button type="button" class="hqxi" onclick="hqWaOpenG(${g.id})" aria-label="${hqT('فتح مجموعة الواتساب','Open WhatsApp group')}" title="${hqT('فتح مجموعة الواتساب','Open WhatsApp group')}">${svg('chat')}</button>`:''}</div></div>`+seg+body}
+/* ----- شبكة تقدّم الأجزاء (داخل القسم القابل للطيّ) ----- */
+function hqJzGridIn(g,s,jz,cur){const cells=jz.slice(1).map(z=>`<button type="button" class="hzj${z.r==0?' dn':z.d?' pt':''}${cur&&cur.j==z.j?' cr':''}" style="--p:${hqPct(z.d,z.t)}" onclick="hqJzOpen(${g.id},${s.id},${z.j})" aria-label="${hqT('الجزء ','Juz ')}${z.j}: ${hqPct(z.d,z.t)}%"><b>${z.j}</b></button>`).join('');
+ return `<div class="hzjc"><div class="hzjg">${cells}</div><div class="hzlg"><span><i class="dn"></i>${hqT('مكتمل','Complete')}</span><span><i class="pt"></i>${hqT('جارٍ','In progress')}</span><span><i></i>${hqT('لم يبدأ','Not started')}</span></div><div class="m" style="margin-top:6px">${hqT('اضغط على جزء لترى كم بقي منه','Tap a juz to see what is left')}</div></div>`}
+/* ----- لوحة «اليوم» في صفحة الطالب: حضور اليوم + زر إنجاز ----- */
+function hqStDay(g,s){const td=ymd(new Date()),C=hqCtx(g,1),o=hqAtOf(C,s,td),ab=hqAtAbs(g,s.id,td),
+ seg=HQ_AS.map(([k,a,b,ic])=>`<button type="button" class="s${k}${o.s==k?' on':''}${o.s==k&&o.auto?' au':''}" onclick="hqAtSet(${g.id},${s.id},'${td}','${k}')" aria-pressed="${o.s==k}">${svg(ic)}<span>${hqT(a,b)}</span></button>`).join('');
+ return `<div class="c hzdy"><div class="row sp" style="flex-wrap:nowrap"><b>${hqT('اليوم','Today')}</b><span class="m">${hqDNm(td)+' '+hqDm(td)}</span></div><div class="hvsg">${seg}</div>`
+ +(o.auto?`<div class="m hvau">${hqT('حاضر تلقائياً لأنه سمّع اليوم — اضغط «حاضر» لتثبيته','Present automatically (recited today) — tap Present to confirm')}</div>`:'')
+ +`<button type="button" class="hzadd" onclick="hqEntOpen(${g.id},${s.id},0)"${ab?' disabled':''}>${svg('plus')} ${hqT(hqW('إنجاز جديد','مراجعة جديدة'),hqV.rv?'New review':'New session')}</button>`
+ +(ab?`<div class="m hzabn">${hqT(ab=='a'?'الطالب غائب اليوم — لا يمكن تسجيل إنجاز.':'الطالب غائب بعذر اليوم — لا يمكن تسجيل إنجاز.',ab=='a'?'Absent today — cannot log a session.':'Excused today — cannot log a session.')}</div>`:'')+`</div>`}
+/* ----- صفحة الطالب ----- */
+function hqStudent(g,s){const x=hqSum(s,hqV.per),xa=hqSum(s,'all'),L=(s.log||[]).filter(e=>hqIn(e,hqV.per)).slice().sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:b.id-a.id),dy=hqDayState(g),td=ymd(new Date());
+ const jz=hqJz(s,hqV.rv),cur=hqCur(s,hqV.rv,jz),avg=xa.n?xa.pg/xa.n:0,full=jz.filter((z,i)=>i&&z.r==0).length,q=hqQp(jz.cov),
+  last=xa.last?hqT(hqW('آخر إنجاز','آخر مراجعة'),hqV.rv?'Last review':'Last session')+': '+hqDayL(xa.last):hqT(hqW('لا إنجازات بعد','لا مراجعات بعد'),hqV.rv?'No reviews yet':'No sessions yet'),
+  A=hqAtSt(hqCtx(g,30),s,14),
+  atSum=A.n?(A.rate==null?'—':A.rate+'%')+' • '+hqT('حاضر','Present')+' '+(A.p+A.l)+' • '+hqT('غائب','Absent')+' '+A.a:hqT('لا أيام دوام بعد','No class days yet'),
+  atBody=(A.n?`<div class="hvac1"><span class="hvring" style="--p:${A.rate==null?0:A.rate}"><b>${A.rate==null?'—':A.rate+'%'}</b></span><span class="hvstt"><span class="sp2"><b>${A.p}</b>${hqT('حاضر','Present')}</span><span class="sl"><b>${A.l}</b>${hqT('متأخر','Late')}</span><span class="se"><b>${A.e}</b>${hqT('بعذر','Excused')}</span><span class="sa"><b>${A.a}</b>${hqT('غائب','Absent')}</span></span></div>${hqDots(A.dots)}${A.streak?`<div class="hvsk">${svg('flame')}<span>${hqT(A.streak+(A.streak==1?' يوم متواصل':' أيام متواصلة'),A.streak+(A.streak==1?' day in a row':' days in a row'))}</span></div>`:''}`:`<div class="m" style="margin:4px 0 8px">${hqT('لا أيام دوام مسجّلة بعد. حدّد أيام دوام المجموعة أو سجّل حضوراً.','No class days yet. Set the group\'s class days or mark attendance.')}</div>`)
+   +`<div class="row" style="gap:8px;flex-wrap:nowrap"><button type="button" class="g hvgo" style="flex:1" onclick="hqAtGo(${g.id})">${svg('calendar')} ${hqT('تسجيل الحضور','Take attendance')}</button><button type="button" class="g hvgo" style="flex:1" onclick="hqAROpen(${g.id},${s.id})">${svg('file')} ${hqT('تقرير الحضور','Attendance report')}</button></div>`;
+ return hqBar(esc(g.n),"hqV.v='g';draw()",hqEdIc(`hqSEdit(${g.id},${s.id})`)+hqIc2(g.id,s.id))
+ +`<div class="hzh hzs2"><div class="hzh1"><span class="hzr" style="--p:${q}">${hqAv(s,'big')}</span><span class="hzn"><div class="hqnm"><b class="hzt1">${esc(s.n)}</b>${hqBadge(s,dy,td)}</div><div class="m">${last}</div><div class="hzchs">${full?`<span class="hzch">${hqKindT(full)}</span>`:''}${q?`<span class="hzch">${q}% ${hqT('من المصحف','of the Quran')}</span>`:''}</div></span></div>${hqCurCard(g,s,cur,avg)}</div>`
+ +hqStDay(g,s)+hqPerBar()
+ +hqStrip([[hqN(x.pg,x.ap),hqLb(x.pg,'p'),`hqLists('p',${g.id},${s.id})`],[hqN(x.jz),hqLb(x.jz,'j'),`hqLists('j',${g.id},${s.id})`],[hqN(x.sr),hqLb(x.sr,'s'),`hqLists('s',${g.id},${s.id})`],[x.n,hqLb(x.n,'n')]])
+ +(x.n?`<div class="m hzavg">${hqT(x.nd+' يوم • المتوسط '+hqN(Math.round(x.pg/x.n*10)/10)+' صفحة للجلسة',x.nd+' days • average '+hqN(Math.round(x.pg/x.n*10)/10)+' pages per session')}</div>`:'')
+ +hqAcc('at',hqT('الحضور والدوام','Attendance'),atSum,atBody)
+ +hqAcc('jz',hqV.rv?hqT('مراجعة الأجزاء','Juz review'):hqT('تقدّم الأجزاء','Juz progress'),hqT(full+' من 30 مكتمل',full+' of 30 complete'),hqJzGridIn(g,s,jz,cur))
+ +`<div class="hzsec"><b>${hqT(hqV.rv?'سجل المراجعات':'سجل الإنجازات',hqV.rv?'Review log':'Progress log')}</b><span class="m">${L.length}</span></div>`+hqLog(g,s,L)+'<div style="height:24px"></div>'}
+/* ===== تقرير الحضور والدوام (PDF / نص): مجموعة • كل المجموعات • طالب — يوم / أسبوع / شهر / أخرى ===== */
+let hqAR=null;
+const hqARIc=(gid,sid)=>`<button type="button" class="hqxi" onclick="hqAROpen(${gid||0},${sid||0})" aria-label="${hqT('تقرير الحضور','Attendance report')}" title="${hqT('تقرير الحضور','Attendance report')}">${svg('calendar')}</button>`;
+function hqAROpen(gid,sid){hqAR={gid:gid||0,sid:sid||0,P:hqRpFromPer()};hqARSheet()}
+function hqARPer(k,v){if(!hqAR)return;hqRpSet(hqAR.P,k,v);hqARSheet()}
+function hqARData(){const X=hqAR;if(!X)return null;const R=hqRpR(X.P);
+ const mk=(g,sid)=>{const C=hqCtx(g,R),sts=(sid?[hqStu(g,sid)].filter(Boolean):(g.st||[])).map(s=>({s,A:hqAtSt(C,s,10),o:R.n==1?hqAtOf(C,s,R.t):null,abs:C.H.filter(d=>hqAtOf(C,s,d).s=='a').reverse()})),T={p:0,l:0,e:0,a:0,u:0};
+  sts.forEach(x=>{T.p+=x.A.p;T.l+=x.A.l;T.e+=x.A.e;T.a+=x.A.a;T.u+=x.A.u});const den=T.p+T.l+T.a;T.rate=den?Math.round((T.p+T.l)/den*100):null;return{g,C,sts,T}};
+ if(!X.gid){const G=hqD().g.filter(g=>(g.st||[]).length).map(g=>mk(g,0));return G.length?{R,all:1,one:0,G}:null}
+ const g=hqGrp(X.gid);if(!g)return null;const m=mk(g,X.sid);return m.sts.length?{R,all:0,one:!!X.sid,G:[m]}:null}
+const hqARTot=D=>{const T={p:0,l:0,e:0,a:0,u:0};D.G.forEach(m=>['p','l','e','a','u'].forEach(k=>{T[k]+=m.T[k]}));const den=T.p+T.l+T.a;T.rate=den?Math.round((T.p+T.l)/den*100):null;return T};
+function hqARSheet(){const X=hqAR;if(!X)return;const G=hqD().g,all=!X.gid,g=all?null:hqGrp(X.gid);if(!all&&!g){$('#sh').innerHTML='';return}
+ $('#sh').innerHTML=shW(`<b>${hqT('تقرير الحضور والدوام','Attendance report')}</b>
+<div class="m" style="margin-top:6px">${hqT('المجموعة','Group')}</div><select onchange="hqAR.gid=+this.value;hqAR.sid=0;hqARSheet()"><option value="0"${all?' selected':''}>${hqT('كل المجموعات','All groups')} (${G.length})</option>${G.map(q=>`<option value="${q.id}"${X.gid==q.id?' selected':''}>${esc(q.n)}</option>`).join('')}</select>
+${all?'':`<div class="m" style="margin-top:8px">${hqT('الطالب','Student')}</div><select onchange="hqAR.sid=+this.value;hqARPrev()"><option value="0"${X.sid?'':' selected'}>${hqT('كل طلاب المجموعة','All students in the group')} (${(g.st||[]).length})</option>${(g.st||[]).map(s=>`<option value="${s.id}"${X.sid==s.id?' selected':''}>${esc(s.n)}</option>`).join('')}</select>`}
+<div class="m" style="margin-top:8px">${hqT('الفترة','Period')}</div>${hqRpUi(X.P,'hqARPer')}
+<div id="hqarp" class="c hqpv"></div>
+<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:4px"><button type="button" style="flex:1;min-width:120px" onclick="hqARGo('pdf')">${svg('file')} PDF</button><button type="button" class="g" style="flex:1;min-width:120px" onclick="hqARGo('copy')">${svg('copy')} ${hqT('نسخ كنص','Copy as text')}</button></div>
+<button type="button" class="g" onclick="$('#sh').innerHTML=''">${hqT('إغلاق','Close')}</button>`);hqARPrev()}
+function hqARPrev(){const p=$('#hqarp');if(!p)return;const D=hqARData();if(!D){p.innerHTML=`<div class="m">${hqT('لا طلاب في الاختيار الحالي.','No students in the current selection.')}</div>`;return}
+ const T=hqARTot(D),k=D.G.reduce((a,x)=>a+x.sts.length,0);
+ p.innerHTML=`<b>${hqRpLbl(D.R)}</b><div class="m">${D.all?D.G.length+' '+hqT('مجموعة','groups')+' • ':''}${k} ${hqT('طالب','students')}</div><div class="hqarc">${['p','l','e','a'].map(c=>`<span class="c${c}"><b>${T[c]}</b>${hqAtT(c)}</span>`).join('')}<span class="cr"><b>${T.rate==null?'—':T.rate+'%'}</b>${hqT('النسبة','Rate')}</span></div>`+(T.p+T.l+T.e+T.a?'':`<div class="m" style="color:var(--bad)">${hqT('لا حضور مسجّل في هذه الفترة (سيصدر التقرير بلا بيانات).','No attendance recorded in this period (the report will be empty).')}</div>`)}
+const HQ_ACL={p:'#2e7d32',l:'#e08a00',e:'#1e6fd0',a:'#d13b3b',u:'#777'};
+const hqAcS=k=>`<b style="color:${HQ_ACL[k||'u']}">${k?hqAtT(k):'—'}</b>`;
+const HQ_DNE=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const hqDNm=d=>{const w=new Date(d+'T12:00:00').getDay();return hqT(HQ_DN[w],HQ_DNE[w])};
+function hqARHtml(D){const e=esc,th=HQ_TH,td=HQ_TD,R=D.R,one=R.n==1,T=hqARTot(D),sc=D.all?hqT('كل المجموعات','All groups'):D.G[0].g.n+(D.one?' — '+D.G[0].sts[0].s.n:''),
+ bx=(n,l,c)=>`<td style="text-align:center;padding:10px 6px;border:1px solid #c5d3c8;background:#f6faf7"><div style="font-size:20px;font-weight:700;color:${c}">${n}</div><div style="font-size:11.5px;color:#555">${l}</div></td>`;
+ let h=`<div dir="${hqDir()}" data-notr style="font-family:sans-serif;color:#111"><h1 style="font-size:22px;margin:0 0 4px">${hqT('تقرير الحضور والدوام','Attendance report')}</h1><div style="color:#555;font-size:13px;margin-bottom:12px">${e(sc)} • ${one?hqT('اليوم ','Day ')+hqLtr(R.t):hqT('الفترة من ','Period from ')+hqLtr(R.f)+hqT(' إلى ',' to ')+hqLtr(R.t)}</div>
+<table style="width:100%;border-collapse:collapse;margin-bottom:14px"><tr>${bx(T.p,hqAtT('p'),HQ_ACL.p)}${bx(T.l,hqAtT('l'),HQ_ACL.l)}${bx(T.e,hqAtT('e'),HQ_ACL.e)}${bx(T.a,hqAtT('a'),HQ_ACL.a)}${bx(T.rate==null?'—':T.rate+'%',hqT('نسبة الحضور','Attendance rate'),'#1b5e20')}</tr></table>`;
+ D.G.forEach((m,gi)=>{
+  h+=`<div style="${gi?'page-break-before:always;':''}"><h2 style="font-size:16px;margin:8px 0 6px">${e(m.g.n)} <span style="font-weight:400;color:#555;font-size:12.5px">— ${hqT('نسبة الحضور','attendance rate')} ${m.T.rate==null?'—':m.T.rate+'%'}</span></h2>`;
+  if(one)h+=`<table style="width:100%;border-collapse:collapse"><thead><tr><th ${th()}>${hqT('الطالب','Student')}</th><th ${th(';width:130px')}>${hqT('الحالة','Status')}</th></tr></thead><tbody>${m.sts.map(x=>`<tr style="page-break-inside:avoid"><td ${td}>${e(x.s.n)}</td><td ${td}>${hqAcS(x.o.s)}${x.o.auto?` <span style="color:#777;font-size:11px">(${hqT('سمّع','recited')})</span>`:''}</td></tr>`).join('')}</tbody></table>`;
+  else h+=`<table style="width:100%;border-collapse:collapse"><thead><tr><th ${th()}>${hqT('الطالب','Student')}</th><th ${th(';width:48px')}>${hqAtT('p')}</th><th ${th(';width:48px')}>${hqAtT('l')}</th><th ${th(';width:48px')}>${hqAtT('e')}</th><th ${th(';width:48px')}>${hqAtT('a')}</th><th ${th(';width:56px')}>${hqT('النسبة','Rate')}</th><th ${th()}>${hqT('أيام الغياب','Absent days')}</th></tr></thead><tbody>${m.sts.map(x=>`<tr style="page-break-inside:avoid"><td ${td}>${e(x.s.n)}</td><td ${td}>${x.A.p}</td><td ${td}>${x.A.l}</td><td ${td}>${x.A.e}</td><td ${td}>${x.A.a}</td><td ${td}><b>${x.A.rate==null?'—':x.A.rate+'%'}</b></td><td ${td}>${x.abs.length?e(x.abs.slice(-8).map(hqDm).join(hqT('، ',', '))+(x.abs.length>8?' …':'')):'—'}</td></tr>`).join('')}</tbody></table>`;
+  if(D.one){const x=m.sts[0],days=m.C.H.slice().reverse();h+=`<h2 style="font-size:15px;margin:16px 0 6px">${hqT('تفصيل الأيام','Day by day')}</h2>`+(days.length?`<table style="width:100%;border-collapse:collapse"><thead><tr><th ${th(';width:96px')}>${hqT('التاريخ','Date')}</th><th ${th(';width:90px')}>${hqT('اليوم','Day')}</th><th ${th()}>${hqT('الحالة','Status')}</th></tr></thead><tbody>${days.map(d=>{const o=hqAtOf(m.C,x.s,d);return `<tr style="page-break-inside:avoid"><td ${td}>${d}</td><td ${td}>${hqDNm(d)}</td><td ${td}>${hqAcS(o.s)}${o.auto?` <span style="color:#777;font-size:11px">(${hqT('حاضر تلقائياً لأنه سمّع','present automatically — recited')})</span>`:''}</td></tr>`}).join('')}</tbody></table>`:`<p style="font-size:13px;color:#777">${hqT('لا أيام دوام في هذه الفترة.','No class days in this period.')}</p>`)}
+  h+='</div>'});
+ return h+`<p style="margin-top:14px;font-size:11.5px;color:#666;line-height:1.8">${hqT('نسبة الحضور = (حاضر + متأخر) ÷ (حاضر + متأخر + غائب). لا يدخل في النسبة «بعذر» ولا اليوم غير المسجَّل. من سمّع في يوم يُعدّ حاضراً تلقائياً ما لم يُسجَّل غير ذلك.','Rate = (present + late) ÷ (present + late + absent). Excused and unmarked days are not counted. A student who recited that day counts as present unless marked otherwise.')}</p><div style="margin-top:12px;font-size:10.5px;color:#888;border-top:1px solid #ddd;padding-top:6px">${hqT('أُنشئ بواسطة تطبيق مُثبِّت القرآن','Generated by Quran Keeper app')} • ${hqLtr(ymd(new Date()))}</div></div>`}
+function hqARText(D){const R=D.R,one=R.n==1,T=hqARTot(D),o=[hqT('تقرير الحضور والدوام','Attendance report')+' — '+(D.all?hqT('كل المجموعات','All groups'):D.G[0].g.n+(D.one?' — '+D.G[0].sts[0].s.n:'')),one?hqT('اليوم: ‎'+R.t,'Day: '+R.t):hqT('الفترة: من ‎'+R.f+' إلى ‎'+R.t,'Period: from '+R.f+' to '+R.t),
+ hqT('المجموع: حاضر '+T.p+' • متأخر '+T.l+' • بعذر '+T.e+' • غائب '+T.a+(T.rate==null?'':' • النسبة '+T.rate+'%'),'Total: present '+T.p+' • late '+T.l+' • excused '+T.e+' • absent '+T.a+(T.rate==null?'':' • rate '+T.rate+'%'))];
+ D.G.forEach(m=>{o.push('','════════════',hqT('المجموعة: ','Group: ')+m.g.n+(m.T.rate==null?'':' — '+m.T.rate+'%'));
+  m.sts.forEach(x=>{o.push(one?'  - '+x.s.n+': '+(x.o.s?hqAtT(x.o.s):hqT('غير مسجّل','Unmarked')):'  - '+x.s.n+': '+(x.A.rate==null?'—':x.A.rate+'%')+' ('+hqT('حاضر '+x.A.p+' • متأخر '+x.A.l+' • بعذر '+x.A.e+' • غائب '+x.A.a,'present '+x.A.p+' • late '+x.A.l+' • excused '+x.A.e+' • absent '+x.A.a)+')'+(x.abs.length?' — '+hqT('غاب: ','absent: ')+x.abs.slice(-6).map(hqDm).join(hqT('، ',', ')):''))})});
+ return o.join('\n')}
+async function hqARGo(k){const D=hqARData();if(!D){toast(hqT('لا طلاب في الاختيار الحالي','No students in the current selection'));return}
+ const base=hqT('حضور-','attendance-')+(D.all?hqT('كل-المجموعات','all-groups'):D.G[0].g.n+(D.one?'-'+D.G[0].sts[0].s.n:''))+'-'+ymd(new Date());
+ if(k=='copy'){toast(await hqCopyTxt(hqARText(D))?'تم نسخ التقرير — الصقه في أي تطبيق':'تعذّر النسخ');return}
+ await hqPrint(hqARHtml(D),base)}
+/* ===== المقارنات: رسوم بيانية (أعمدة للمجموعات • خط للنشاط اليومي • أشرطة لأعلى الطلاب) ===== */
+const HQ_CM=[['pg','الصفحات','Pages'],['av','متوسط للطالب','Avg per student'],['at','الحضور','Attendance']];
+const hqGc=g=>`var(--hc${Math.max(0,hqD().g.findIndex(x=>x.id==g.id))%6+1})`;
+/* الفترة المختارة كمدى تواريخ {f,t,n} */
+function hqPerRg(){const td=ymd(new Date()),p=String(hqV.per);let f,t=td;
+ if(p=='c'&&hqV.cf&&hqV.ct){f=hqV.cf;t=hqV.ct}
+ else if(p=='all'){let m='';hqD().g.forEach(g=>(g.st||[]).forEach(s=>(s.log||[]).forEach(e=>{if(!!e.v==!!hqV.rv&&(!m||e.d<m))m=e.d})));f=m||td}
+ else{const n=p=='30'?30:p=='7'?7:1,d=new Date();d.setDate(d.getDate()-(n-1));f=ymd(d)}
+ return hqRpR({k:'c',f,t})}
+const hqCmU=m=>m=='at'?'%':'';
+const hqNice=(mx,cap)=>{if(cap)return cap;if(!(mx>0))return 4;const v=mx*1.08;for(const b of [4,5,8,10,15,20,25,40,50,80,100,150,200,300,400,500,800,1000,1500,2000,3000,5000])if(b>=v)return b;return Math.ceil(v/1000)*1000};
+function hqCmV(g,m,R){const per={f:R.f,t:R.t},L=g.st||[];
+ if(m=='at'){const C=hqCtx(g,R);let p=0,l=0,a=0;L.forEach(s=>{const A=hqAtSt(C,s);p+=A.p;l+=A.l;a+=A.a});const d=p+l+a;return d?Math.round((p+l)/d*100):null}
+ const t=hqGSum(g,per);return m=='av'?Math.round(t.avg*10)/10:Math.round(t.pg*10)/10}
+function hqCmSv(g,s,m,R){if(m=='at'){const A=hqAtSt(hqCtx(g,R),s);return A.rate==null?null:A.rate}return Math.round(hqSum(s,{f:R.f,t:R.t}).pg*10)/10}
+/* اتجاه يومي: لكل مجموعة قيمة كل يوم من النافذة (أحدث 7 أو 30 يوماً ضمن الفترة) */
+function hqCmTrend(m,R,gs){const W=R.n<=1?7:Math.min(R.n,30),dates=[],a0=new Date(R.t+'T12:00:00');for(let i=W-1;i>=0;i--){const x=new Date(a0);x.setDate(a0.getDate()-i);dates.push(ymd(x))}
+ return{dates,series:gs.map(g=>{const L=g.st||[],C=m=='at'?hqCtx(g,{f:dates[0],t:dates[W-1],n:W}):null;
+  return{n:g.n,c:hqGc(g),v:dates.map(d=>{
+   if(m=='at'){if(!L.length||!C.H.includes(d))return null;let p=0,l=0,a=0;L.forEach(s=>{const x=hqAtOf(C,s,d).s;if(x=='p')p++;else if(x=='l')l++;else if(x=='a')a++});const t=p+l+a;return t?Math.round((p+l)/t*100):null}
+   let pg=0;L.forEach(s=>{pg+=hqSum(s,{f:d,t:d}).pg});return m=='av'?(L.length?Math.round(pg/L.length*10)/10:0):Math.round(pg*10)/10})}})}}
+let hqChD=null;
+/* مقياس مشترك للرسمين */
+function hqSvgAxes(W,H,ps,pe,pt,pb,top,u,rtl){const yb=H-pb,yy=v=>yb-v/top*(yb-pt),xs=rtl?W-ps+6:ps-8,an='end',ax=rtl?W-ps:ps,x1=rtl?pe:ps,x2=rtl?W-ps:W-pe;
+ return [0,top/2,top].map((v,i)=>`<line x1="${x1}" x2="${x2}" y1="${yy(v)}" y2="${yy(v)}" class="${i?'hqgl':'hqgb'}"/><text x="${xs}" y="${yy(v)+4}" text-anchor="${an}">${hqN(v)}${u}</text>`).join('')}
+function hqSvgLine(ch){const dates=ch.dates,series=ch.series,u=ch.u,n=dates.length,W=360,H=196,ps=42,pe=12,pt=12,pb=26,rtl=S.lang!='en',yb=H-pb;let mx=0;series.forEach(s=>s.v.forEach(v=>{if(v!=null&&v>mx)mx=v}));
+ const top=hqNice(mx,u=='%'?100:0),X=i=>{const t=n>1?i/(n-1):.5;return Math.round((rtl?W-ps-t*(W-ps-pe):ps+t*(W-ps-pe))*10)/10},Y=v=>Math.round((yb-v/top*(yb-pt))*10)/10;
+ let sv=hqSvgAxes(W,H,ps,pe,pt,pb,top,u,rtl);
+ const lab=[...new Set([0,Math.floor((n-1)/2),n-1])];lab.forEach(i=>{const x=X(i);sv+=`<text x="${x}" y="${H-8}" text-anchor="${x<24?(rtl?'end':'start'):x>W-24?(rtl?'start':'end'):'middle'}">${hqDm(dates[i])}</text>`});
+ series.forEach(s=>{let seg=[],segs=[];s.v.forEach((v,i)=>{if(v==null){if(seg.length)segs.push(seg);seg=[]}else seg.push([X(i),Y(v),i])});if(seg.length)segs.push(seg);
+  segs.forEach(g=>{if(g.length>1){const d='M'+g.map(p=>p[0]+' '+p[1]).join('L');if(series.length==1)sv+=`<path d="${d}L${g[g.length-1][0]} ${yb}L${g[0][0]} ${yb}Z" fill="${s.c}" opacity=".13"/>`;sv+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`}});
+  let last=null;s.v.forEach((v,i)=>{if(v!=null)last=i});
+  s.v.forEach((v,i)=>{if(v!=null&&(n<=10||i==last))sv+=`<circle cx="${X(i)}" cy="${Y(v)}" r="${i==last?4.5:3.5}" fill="${s.c}" stroke="var(--card)" stroke-width="2"/>`})});
+ const sw=(W-ps-pe)/Math.max(1,n);sv+=`<line id="hqcl" x1="0" x2="0" y1="${pt}" y2="${yb}" class="hqcl" visibility="hidden"/>`;
+ for(let i=0;i<n;i++)sv+=`<rect x="${Math.round((X(i)-sw/2)*10)/10}" y="${pt}" width="${Math.round(sw*10)/10}" height="${yb-pt}" fill="transparent" onclick="hqCmTip(${i})"/>`;
+ hqChD=ch;
+ return `<div class="hqsvw"><svg class="hqsvc" viewBox="0 0 ${W} ${H}" role="img" aria-label="${hqT('رسم بياني للنشاط اليومي','Daily activity chart')}">${sv}</svg></div><div id="hqtp" class="hqtp m">${hqT('اضغط على يوم لعرض القيم','Tap a day to see the values')}</div>`
+ +(series.length>1?`<div class="hqlg">${series.map(s=>`<span><i style="background:${s.c}"></i>${esc(s.n)}</span>`).join('')}</div>`:'')}
+function hqCmTip(i){const ch=hqChD,tp=$('#hqtp'),cl=$('#hqcl');if(!ch||!tp)return;const svg0=cl&&cl.ownerSVGElement,n=ch.dates.length,W=360,ps=42,pe=12,rtl=S.lang!='en',t=n>1?i/(n-1):.5,x=rtl?W-ps-t*(W-ps-pe):ps+t*(W-ps-pe);
+ if(cl){cl.setAttribute('x1',x);cl.setAttribute('x2',x);cl.setAttribute('visibility','visible')}
+ tp.innerHTML=`<b>${hqDNm(ch.dates[i])} ${hqDm(ch.dates[i])}</b> `+ch.series.map(s=>`<span class="hqtv"><i style="background:${s.c}"></i>${ch.series.length>1?esc(s.n)+' ':''}<b>${s.v[i]==null?'—':hqN(s.v[i])+ch.u}</b></span>`).join('')}
+function hqSvgBars(rows,u){const n=rows.length,rtl=S.lang!='en',ps=40,pe=8,pt=24,pb=36,H=210,W=Math.max(336,n*66+ps+pe),yb=H-pb;let mx=0;rows.forEach(r=>{if(r.v!=null&&r.v>mx)mx=r.v});
+ const top=hqNice(mx,u=='%'?100:0),Y=v=>Math.round((yb-v/top*(yb-pt))*10)/10,sw=(W-ps-pe)/n,bw=Math.min(38,sw*.56);let sv=hqSvgAxes(W,H,ps,pe,pt,pb,top,u,rtl);
+ rows.forEach((r,i)=>{const cx=Math.round((rtl?W-ps-(i+.5)*sw:ps+(i+.5)*sw)*10)/10,x0=Math.round((cx-bw/2)*10)/10,nm=r.n.length>9?r.n.slice(0,8)+'…':r.n,yt=r.v==null?yb:Y(r.v),h=yb-yt,rr=Math.min(4,h);
+  sv+=`<g class="hqbg" onclick="hqV.cg=${r.id};draw()" role="button"><rect x="${Math.round((cx-sw/2)*10)/10}" y="${pt-18}" width="${Math.round(sw*10)/10}" height="${yb-pt+18+34}" fill="transparent"/>`
+   +(h>0?`<path d="M${x0} ${yb}V${yt+rr}Q${x0} ${yt} ${x0+rr} ${yt}H${x0+bw-rr}Q${x0+bw} ${yt} ${x0+bw} ${yt+rr}V${yb}Z" fill="${r.c}"/>`:'')
+   +`<text x="${cx}" y="${yt-6}" text-anchor="middle" class="hqcv">${r.v==null?'—':hqN(r.v)+u}</text><text x="${cx}" y="${yb+17}" text-anchor="middle">${esc(nm)}</text></g>`});
+ return `<div class="hqsvw"><svg class="hqsvc" viewBox="0 0 ${W} ${H}" style="${W>336?`width:${W}px;max-width:none`:'width:100%'}" role="img" aria-label="${hqT('رسم بياني لمقارنة المجموعات','Group comparison chart')}">${sv}</svg></div>`}
+const hqCmRows=(rows,u,mono)=>{const mx=Math.max(1,...rows.map(x=>x.v||0));return rows.map((x,i)=>`<div class="hzbr" onclick="hqV.v='s';hqV.g=${x.g.id};hqV.s=${x.s.id};draw()" role="button" tabindex="0"><span class="hzbn">${i+1}</span>${hqAv(x.s)}<span class="hzbm"><span class="hzbh"><b>${esc(x.s.n)}</b>${mono?'':`<span class="m">${esc(x.g.n)}</span>`}</span><span class="hzbt"><i style="width:${x.v>0?Math.max(2,Math.round(x.v/mx*100)):0}%;background:${hqGc(x.g)}"></i></span></span><span class="hzbv">${x.v==null?'—':hqN(x.v)+u}</span></div>`).join('')};
+function hqCmp(){const D=hqD();if(!D.g.length)return `<div class="c m" style="text-align:center">${hqT('أنشئ مجموعات وسجّل إنجازات لتظهر المقارنات.','Create groups and log sessions to see comparisons.')}</div>`;
+ const m=['pg','av','at'].includes(hqV.cmm)?hqV.cmm:'pg',u=hqCmU(m),R=hqPerRg(),og=hqV.cg&&hqGrp(hqV.cg),
+ sub={pg:hqT('مجموع الصفحات','Total pages'),av:hqT('متوسط الصفحات للطالب','Average pages per student'),at:hqT('نسبة الحضور %','Attendance rate %')}[m],
+ mch=`<div class="hqch hvrc hqcm">${HQ_CM.map(([k,a,b])=>`<button type="button" class="${m==k?'on':'g'}" onclick="hqV.cmm='${k}';draw()">${hqT(a,b)}</button>`).join('')}</div>`;
+ let h=hqPerBar('cmp')+mch+`<div class="row sp hqcr" style="flex-wrap:nowrap"><span class="m">${hqRpLbl(R)}</span>${hqRvBtn()}</div>`;
+ if(og){
+  const S2=(og.st||[]).map(s=>({s,g:og,v:hqCmSv(og,s,m,R)})).sort((a,b)=>(b.v==null?-1:b.v)-(a.v==null?-1:a.v)||(a.s.n||'').localeCompare(b.s.n||'')),tr=hqCmTrend(m,R,[og]);
+  return h+`<div class="c hqcc"><div class="row sp" style="flex-wrap:nowrap"><b>${hqT('طلاب «'+esc(og.n)+'»','Students of “'+esc(og.n)+'”')}</b><button type="button" class="g hqrb" onclick="hqV.cg=0;draw()">${hqT('كل المجموعات','All groups')}</button></div><div class="m">${sub}</div>`+(S2.length?hqCmRows(S2,u,1):`<div class="m" style="text-align:center;padding:10px">${hqT('لا طلاب في هذه المجموعة.','No students in this group.')}</div>`)+`</div>`
+  +`<div class="c hqcc"><b>${hqT('النشاط اليومي','Daily activity')}</b><div class="m">${sub}</div>${hqSvgLine({dates:tr.dates,series:tr.series,u})}</div>`}
+ const G=D.g.map(g=>({id:g.id,g,n:g.n,c:hqGc(g),v:hqCmV(g,m,R)})).sort((a,b)=>(b.v==null?-1:b.v)-(a.v==null?-1:a.v)||a.n.localeCompare(b.n)),has=G.some(x=>x.v>0),tr=has?hqCmTrend(m,R,D.g):null;
+ h+=`<div class="c hqcc"><b>${hqT('مقارنة المجموعات','Group comparison')}</b><div class="m">${sub} • ${hqT('اضغط عموداً لعرض طلاب المجموعة','tap a bar to see its students')}</div>`+(has?hqSvgBars(G,u):`<div class="m" style="text-align:center;padding:18px 6px">${hqT('لا بيانات في هذه الفترة.','No data in this period.')}</div>`)+`</div>`;
+ if(has&&tr){const allSeries=tr.series;h+=`<div class="c hqcc"><b>${hqT('النشاط اليومي','Daily activity')}</b><div class="m">${sub}</div>${hqSvgLine({dates:tr.dates,series:allSeries,u})}</div>`}
+ const ALL=[];D.g.forEach(g=>(g.st||[]).forEach(s=>ALL.push({g,s,v:hqCmSv(g,s,m,R)})));ALL.sort((a,b)=>(b.v==null?-1:b.v)-(a.v==null?-1:a.v)||(a.s.n||'').localeCompare(b.s.n||''));const top=ALL.filter(x=>x.v>0).slice(0,8);
+ h+=`<div class="c hqcc"><b>${hqW('أعلى الطلاب إنجازاً','أعلى الطلاب مراجعةً')}</b><div class="m">${hqT('من كل المجموعات','Across all groups')} • ${sub}</div>`+(top.length?hqCmRows(top,u,0):`<div class="m" style="text-align:center;padding:14px 6px">${hqW('لا إنجازات في هذه الفترة.','لا مراجعات في هذه الفترة.')}</div>`)+`</div>`;
+ return h}
 
 /* ---------- ودجت الشاشة الرئيسية: المهام • متابعة الصلاة • التذكيرات (أندرويد، يحتاج نسخة تدعمه) ----------
    التطبيق يرسل لقطة بيانات صغيرة (widData ← widExtra) إلى الودجت الأصلي. ضغطات الودجت (إنجاز مهمة / تسجيل صلاة)
