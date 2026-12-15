@@ -2588,7 +2588,7 @@ async function libView1(id,sp){const m=libM_(id);if(!m||LV)return;libThumbAbort(
  let err=null;try{await attempt(20000,12000)}catch(e){err=e;dbg(e,'open1');cleanup();if(LV!==L)return;}
  if(err){if(LV!==L)return;const pw=err&&err.name=='PasswordException';qlog('open:fail',String(err&&err.message));lvClose(true);toast(pw?'لم تُدخل كلمة سر صحيحة':'تعذّر قراءة الملف — سيُفتح بتطبيق آخر');if(!pw){const bb=await libBlob(m);if(bb)libShow(bb,m.name)}return}
  if(LV!==L){try{pdf.destroy()}catch(e){}return}
- L.pdf=pdf;L.lib=await libPdfJs();L.np=pdf.numPages;L.cur=Math.min(L.cur,L.np);if(p1){const v=p1.getViewport({scale:1});L.ratio=v.height/v.width}qlog('open:ready',{ms:Math.round(performance.now()-T0)});L.natP=libNatPrep(L,s);
+ L.pdf=pdf;L.lib=await libPdfJs();L.np=pdf.numPages;L.cur=Math.min(L.cur,L.np);if(p1){const v=p1.getViewport({scale:1});L.ratio=v.height/v.width}qlog('open:ready',{ms:Math.round(performance.now()-T0)});L.natP=libNatPrep(L,s);L.natP.then(()=>{L.natS=1;if(LV===L)lvIdle()},()=>{L.natS=1});
  if(LV!==L)return;if(m.np!=L.np){m.np=L.np;libPut(m)}
  lvLoadNote('',100);lvLayout();const ld=$('#lvLd');if(ld){ld.classList.add('out');setTimeout(()=>ld.remove(),300)}}
 function lvBuild(){const o=document.createElement('div');o.id='libV';o.className='lv bg-'+LV.bg+' fx-'+LV.fx+(LV.dir=='h'?' hz':'')+(libLowMem()?' lite':'');
@@ -2611,19 +2611,36 @@ function lvObserve(){if(LV.obs)LV.obs.disconnect();const h=LV.dir=='h';LV.obs=ne
 function lvPump(){if(!LV||!LV.pdf)return;while(LV.busy<((typeof libLowMem=='function'&&libLowMem())?1:2)){let best=0,bd=1e9;LV.want.forEach(i=>{if(LV.run.has(i)||LV.done.has(i)&&!LV.stale.has(i))return;const gg=LV.els[i-1];if(gg&&gg._nx>Date.now())return;const d=Math.abs(i-LV.cur);if(d>2&&lvFit()&&typeof libLowMem=='function'&&libLowMem())return;if(d<bd){bd=d;best=i}});if(!best)break;lvDraw(best)}}
 const libU2B=u=>{let t='';for(let i=0;i<u.length;i+=0x8000)t+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(t)};
 /* رسم أصلي عبر PdfRenderer في أندرويد: الملف يُنسخ للكاش مرة واحدة عند فتح الكتاب فقط (لا شيء عند فتح التطبيق)، ويبقى pdf.js احتياطياً */
+/* نسخ الكتاب المخزّن إلى كاش أندرويد: مرة واحدة وبالخلفية؛ لا يوقف رسم الصفحة الأولى، ولا يعود من الصفر إن أُغلق الكتاب ثم فُتح أثناء النسخ.
+   نسخة كتاب آخر تُلغي نسخة السابق (حتى لا يحذف تنظيف الكاش ملفاً قيد الكتابة). */
+let NATCP={},NATTOK=0,NATN=0,NATFU=1;
+function libNatCopy(m,s){const N=libNat(),k=m.id+':'+s.size;if(NATCP[k])return NATCP[k];const tok=++NATTOK;
+ const pr=(async()=>{const r=await N.cacheBegin({id:m.id,size:s.size});if(r.ready)return r.path;const b=await s.full(),CH=1572864;
+  for(let o=0;o<b.size;o+=CH){if(tok!==NATTOK)return null;const u=new Uint8Array(await b.slice(o,o+CH).arrayBuffer());await N.cacheAppend({path:r.path,data:libU2B(u)});await new Promise(f=>setTimeout(f,LV?0:30))}
+  return tok===NATTOK?r.path:null})();
+ NATCP[k]=pr;const done=()=>{if(NATCP[k]===pr)delete NATCP[k]};pr.then(done,done);return pr}
 async function libNatPrep(L,s){const N=libNat();if(!(N&&N.pdfRender&&N.pdfInfo&&N.cacheBegin&&natIs()))return null;
- try{let p=L.m.dev;if(!p){if(!(s&&s.full))return null;const r=await N.cacheBegin({id:L.m.id,size:s.size});p=r.path;if(!r.ready){const b=await s.full();for(let o=0;o<b.size;o+=786432){if(LV!==L)return null;const u=new Uint8Array(await b.slice(o,o+786432).arrayBuffer());await N.cacheAppend({path:p,data:libU2B(u)});await new Promise(f=>setTimeout(f,0))}}}
-  const info=await N.pdfInfo({path:p});if(!info||info.pages!=L.np){qlog('nat:pages',(info&&info.pages)+'/'+L.np);return null}L.natR=p;qlog('nat:ready');return p}catch(e){dbg(e,'natprep');qlog('nat:prep-fail',String(e&&e.message||e));L.natOff=true;return null}}
-async function libNatDraw(L,i,c,x,o){if(L.natOff||!L.natP)return false;try{let p=L.natR;if(!p){const w=L.m.dev?4000:30000;p=await Promise.race([L.natP,new Promise(f=>setTimeout(()=>f(null),w))]);if(!p)qlog('nat:wait-none')}if(!p||L.natOff)return false;
-  const N=libNat(),t0=performance.now(),r=await Promise.race([N.pdfRender(Object.assign({path:p,page:i-1,q:88},o)),new Promise((_,no)=>setTimeout(()=>no(new Error('nat timeout')),20000))]);
-  const im=new Image();im.src='data:image/jpeg;base64,'+r.data;await im.decode();x.drawImage(im,0,0,c.width,c.height);L.natBad=0;qlog('nat:ok',i+' '+Math.round(performance.now()-t0)+'ms');return true}
+ try{let p=L.m.dev;if(!p){if(!(s&&s.full))return null;p=await libNatCopy(L.m,s);if(!p||LV!==L)return null}
+  const info=await N.pdfInfo({path:p});if(!info||info.pages!=L.np){qlog('nat:pages',(info&&info.pages)+'/'+L.np);return null}L.natR=p;qlog('nat:ready');lvNatUp(L);return p}catch(e){dbg(e,'natprep');qlog('nat:prep-fail',String(e&&e.message||e));L.natOff=true;return null}}
+/* لما يجهز الرسم الأصلي بعد أن رُسمت صفحات بـ pdf.js: تُعاد الصفحات الظاهرة بالأصلي بصمت (الصورة القديمة تبقى حتى تُستبدل) */
+function lvNatUp(L){if(LV!==L||!L.natR||L.natOff)return;let n=0;L.done.forEach(i=>{const g=L.els[i-1];if(g&&!g._nat){L.stale.add(i);n++}});
+ L.want.forEach(i=>{const g=L.els[i-1];if(g&&g._nx>Date.now()){g._fail=0;g._nx=0;const rb=g._i&&g._i.querySelector('.lvrt');if(rb)rb.remove();n++}});qlog('nat:up',n);if(n)lvPump()}
+async function libNatDraw(L,i,c,x,o){if(L.natOff||!L.natP)return false;try{let p=L.natR;if(!p){if(L.natGr)return false;
+   /* مهلة قصيرة تكفي ملفاً جاهزاً بالكاش أو ملف جهاز؛ بعدها pdf.js يرسم فوراً ولا ننتظر نسخ الكتاب كله */
+   p=await Promise.race([L.natP,new Promise(f=>setTimeout(()=>f(null),L.m.dev?4000:700))]);if(!p){L.natGr=1;qlog('nat:wait-none');return false}}
+  if(!p||L.natOff)return false;
+  const N=libNat(),t0=performance.now(),rq=async fu=>{const r=await Promise.race([N.pdfRender(Object.assign({path:p,page:i-1,q:88},o,fu?{file:true}:{})),new Promise((_,no)=>setTimeout(()=>no(new Error('nat timeout')),20000))]);
+   const im=new Image();im.src=r.path?libFileUrl(r.path)+'?n='+(++NATN):'data:image/jpeg;base64,'+r.data;await im.decode();return im};
+  let im=null;if(NATFU){try{im=await rq(true)}catch(e){if(/nat timeout|page range|too big|render:/.test(String(e&&e.message||e)))throw e;NATFU=0;qlog('nat:file-off',String(e&&e.message||e))}}
+  if(!im)im=await rq(false);
+  x.drawImage(im,0,0,c.width,c.height);L.natBad=0;qlog('nat:ok',i+' '+Math.round(performance.now()-t0)+'ms');return true}
  catch(e){L.natBad=(L.natBad||0)+1;dbg(e,'natdraw');qlog('nat:fail',String(e&&e.message||e));if(L.natBad>=2)L.natOff=true;return false}}
 async function lvDraw(i){const L=LV,g=L.els[i-1];if(!g||g._nx>Date.now())return;L.run.add(i);L.busy++;const k=g._k=(g._k||0)+1;qlog('draw:s',i);
  try{const pg=await Promise.race([L.pdf.getPage(i),new Promise((_,no)=>setTimeout(()=>no(new Error('page timeout')),30000))]);if(LV!==L||g._k!==k)return;const v1=pg.getViewport({scale:1}),S=$('#lvS'),h=lvFit();if(!h)lvRatio(g,i,v1);else g._r=v1.height/v1.width;g._pw=v1.width;
   const cssW=h?Math.max(50,Math.min(lvTw()?S.clientWidth/2:S.clientWidth,(S.clientHeight-L.padT-L.padB)*v1.width/v1.height)):g.clientWidth,dpr=Math.min(window.devicePixelRatio||1,2);let sc=cssW/v1.width*dpr;const bz=1;const px=v1.width*v1.height*sc*sc,cap=(libLowMem()?2.2e6:3.2e6)*libCapK*((innerWidth>innerHeight&&libLowMem())?.62:1);if(px>cap)sc*=Math.sqrt(cap/px);
   const vp=pg.getViewport({scale:sc}),[c,x]=libCanvas(vp.width,vp.height);if(h){c.style.width=Math.round(cssW)+'px';c.style.height='auto'}
   qlog('render:s',i+' '+c.width+'x'+c.height);const t0=performance.now(),nd=await libNatDraw(L,i,c,x,{width:c.width});if(LV!==L||g._k!==k)return;if(!nd){const t=pg.render({canvasContext:x,viewport:vp});g._t=t;await Promise.race([t.promise,new Promise((_,no)=>setTimeout(()=>{try{t.cancel()}catch(x2){}no(new Error('render timeout'))},30000))]);if(LV!==L||g._k!==k)return}
-  libSlow('draw',i,performance.now()-t0,c.width+'x'+c.height);qlog('draw:e',i+' '+Math.round(performance.now()-t0)+'ms');g._fail=0;g._nx=0;const rb=g._i.querySelector('.lvrt');if(rb)rb.remove();lvPut(g,c);g.classList.add('ok');lvAnRender(i);L.done.add(i);L.stale.delete(i);lvTrim();await lvTL(L,pg,g,v1,cssW,k);try{pg.cleanup()}catch(e){}}
+  libSlow('draw',i,performance.now()-t0,c.width+'x'+c.height);qlog('draw:e',i+' '+Math.round(performance.now()-t0)+'ms');g._fail=0;g._nx=0;g._nat=nd?1:0;const rb=g._i.querySelector('.lvrt');if(rb)rb.remove();lvPut(g,c);g.classList.add('ok');lvAnRender(i);L.done.add(i);L.stale.delete(i);if(!nd&&L.natR&&!L.natOff)L.stale.add(i);lvTrim();await lvTL(L,pg,g,v1,cssW,k);try{pg.cleanup()}catch(e){}}
  catch(e){if(!(e&&e.name=='RenderingCancelledException')&&g._k===k){dbg(e);g._fail=(g._fail||0)+1;if(g._fail<3){g._nx=Date.now()+g._fail*700;setTimeout(()=>{if(LV===L)lvPump()},g._fail*700+40)}else{g._nx=9e15;lvFailUi(g,i)}}}
  finally{L.run.delete(i);L.busy--;if(LV===L){lvPump();lvIdle()}}}
 function lvFailUi(g,i){if(!g._i||g._i.querySelector('.lvrt'))return;qlog('draw:fail',{i});const b=document.createElement('button');b.type='button';b.className='lvrt';b.textContent='تعذّر عرض الصفحة — اضغط لإعادة المحاولة';b.onclick=ev=>{ev.stopPropagation();lvRetry(i)};g._i.appendChild(b);}
@@ -2632,7 +2649,7 @@ function lvFree(i){const g=LV&&LV.els[i-1];if(!g)return;g._k=(g._k||0)+1;g._fail
 /* نافذة الذاكرة: لا يبقى مرسوماً إلا ما هو ظاهر + الصفحة السابقة والتالية (cur-1 .. cur+1)، وما سواه يُحرَّر فوراً */
 function lvTrim(){const L=LV;if(!L)return;const k=lvTw()?2:1,keep=new Set(L.want);for(let d=-1;d<=k;d++)keep.add(L.cur+d);[...L.done].forEach(i=>{if(!keep.has(i)&&!L.run.has(i))lvFree(i)})}
 /* رسم استباقي صامت للصفحة التالية ثم السابقة في وقت خمول المعالج، فيصبح التقليب فورياً */
-function lvIdle(){const L=LV;if(!L||!L.pdf||L.busy||L.idl)return;L.idl=1;(window.requestIdleCallback||(f=>setTimeout(f,350)))(()=>{L.idl=0;if(LV!==L||L.busy||L.anim||L.fz>1||!L.pdf)return;for(const d of (lvTw()?[2,-1,3]:[1,-1])){const i=L.cur+d;if(i<1||i>L.np||L.run.has(i)||(L.done.has(i)&&!L.stale.has(i)))continue;lvDraw(i);break}},{timeout:1500})}
+function lvIdle(){const L=LV;if(!L||!L.pdf||L.busy||L.idl)return;if(L.natP&&!L.natS&&!L.m.dev)return;L.idl=1;(window.requestIdleCallback||(f=>setTimeout(f,350)))(()=>{L.idl=0;if(LV!==L||L.busy||L.anim||L.fz>1||!L.pdf)return;for(const d of (lvTw()?[2,-1,3]:[1,-1])){const i=L.cur+d;if(i<1||i>L.np||L.run.has(i)||(L.done.has(i)&&!L.stale.has(i)))continue;lvDraw(i);break}},{timeout:1500})}
 function lvRatio(g,i,v1){if(lvFit())return;const r=v1.height/v1.width,c=g._r||LV.ratio;if(Math.abs(r-c)/c<.004)return;const S=$('#lvS'),b=g.offsetHeight;g._r=r;g.style.aspectRatio='1/'+r;if(LV.m.an&&LV.m.an[i])lvAnRender(i);if(i<LV.cur){const d=g.offsetHeight-b;if(d)S.scrollTop+=d}}
 async function lvSizes(){const L=LV;if(!L||lvFit()||L.np>60)return;for(let s=1;s<=L.np;s+=4){while(LV===L&&L.busy)await new Promise(r=>setTimeout(r,250));if(LV!==L)return;const ids=[];for(let i=s;i<s+4&&i<=L.np;i++)ids.push(i);await Promise.all(ids.map(async i=>{try{const pg=await L.pdf.getPage(i);if(LV===L&&L.dir=='v')lvRatio(L.els[i-1],i,pg.getViewport({scale:1}))}catch(e){}}));await new Promise(r=>setTimeout(r,120))}}
 function lvScroll(){if(LV&&!LV.lf&&LV.z>=1.6)lvTileSoon();if(!LV||LV.raf||LV.anim||LV.rzp)return;LV.raf=requestAnimationFrame(()=>{if(!LV)return;LV.raf=0;if(LV.rzp)return;const S=$('#lvS'),h=LV.dir=='h';let best=LV.cur;

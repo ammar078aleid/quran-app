@@ -1,6 +1,6 @@
-/* Service Worker — مُثبِّت القرآن. النسخة: f911ab64 */
-const CACHE='qm-f911ab64',FONTS='qm-fonts';
-const SHELL=['./','index.html','app.css?v=f911ab64','app.js?v=f911ab64','i18n-en.js?v=f911ab64','manifest.webmanifest','icon-192.png','privacy.html','terms.html'];
+/* Service Worker — مُثبِّت القرآن. النسخة: 12ed04b7 */
+const CACHE='qm-12ed04b7',FONTS='qm-fonts';
+const SHELL=['./','index.html','app.css?v=12ed04b7','app.js?v=12ed04b7','i18n-en.js?v=12ed04b7','manifest.webmanifest','icon-192.png','privacy.html','terms.html'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>Promise.allSettled(SHELL.map(u=>c.add(new Request(u,{cache:'reload'}))))))});
 self.addEventListener('message',e=>{if(e.data&&e.data.type==='SKIP_WAITING')self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('qm-')&&k!==CACHE&&k!==FONTS).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
@@ -9,6 +9,8 @@ self.addEventListener('fetch',e=>{
  if(r.method==='POST'&&new URL(r.url).pathname.endsWith('/share-target')){e.respondWith((async()=>{try{const fd=await r.formData(),c=await caches.open('share-inbox');let i=0;for(const f of fd.getAll('files')){if(!f||!f.name)continue;await c.put(new Request(self.registration.scope+'_s/'+Date.now()+'_'+(i++)),new Response(f,{headers:{'X-Name':encodeURIComponent(f.name),'Content-Type':f.type||'application/octet-stream'}}))}}catch(x){}return Response.redirect(self.registration.scope+'?share=1',303)})());return}
  if(r.method!=='GET')return;const u=new URL(r.url);
  if(u.origin===location.origin&&/\/pdf(\.worker)?\.min\.mjs$/.test(u.pathname)){e.respondWith(caches.open(FONTS).then(c=>c.match(r).then(h=>h||fetch(r).then(x=>{if(x.ok)c.put(r,x.clone());return x}))));return}
+ /* صور صفحات القارئ وملفات الجهاز (_capacitor_file_) تمرّ مباشرة: لا تُخزَّن في Cache Storage وإلا امتلأ التخزين بكل صفحة تُعرض */
+ if(u.origin===location.origin&&u.pathname.indexOf('/_capacitor_file_/')===0)return;
  if(u.origin===location.origin){
   if(r.mode==='navigate'){
    const home=/\/(index\.html)?$/.test(u.pathname);

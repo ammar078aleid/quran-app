@@ -472,6 +472,7 @@ public class PdfScanPlugin extends Plugin {
 
   /* ===== رسم PDF أصلي عبر PdfRenderer (بدون ضغط على خيط الواجهة) ===== */
   private static final Object qLock = new Object();
+  private static int qRseq = 0; /* حلقة 24 ملفاً مؤقتاً لصور الصفحات (حد أقصى للكاش ≈ 24 صورة) */
   private static android.graphics.pdf.PdfRenderer qR = null;
   private static android.os.ParcelFileDescriptor qFd = null;
   private static String qPath = null;
@@ -527,6 +528,7 @@ public class PdfScanPlugin extends Plugin {
     final double ox = call.getData().optDouble("ox", 0);
     final double oy = call.getData().optDouble("oy", 0);
     final int qual = call.getData().optInt("q", 88);
+    final boolean asFile = call.getData().optBoolean("file", false);
     if (p == null || p.length() == 0) { call.reject("bad args"); return; }
     new Thread(() -> {
       synchronized (qLock) {
@@ -553,10 +555,21 @@ public class PdfScanPlugin extends Plugin {
           b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
           b.eraseColor(android.graphics.Color.WHITE);
           page.render(b, null, m, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-          java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream(Math.max(4096, w * h / 6));
-          b.compress(android.graphics.Bitmap.CompressFormat.JPEG, Math.max(40, Math.min(95, qual)), bo);
           JSObject o = new JSObject();
-          o.put("data", Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP));
+          if (asFile) {
+            /* بدل base64 عبر الجسر: ملف JPEG مؤقت يقرأه الويب برابط (convertFileSrc)؛ حلقة من 24 اسماً فقط فلا ينمو الكاش */
+            File rd = new File(getContext().getCacheDir(), "qrend");
+            if (!rd.exists()) rd.mkdirs();
+            qRseq = (qRseq + 1) % 24;
+            File out = new File(rd, "r" + qRseq + ".jpg");
+            FileOutputStream fo = new FileOutputStream(out, false);
+            try { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, Math.max(40, Math.min(95, qual)), fo); } finally { fo.close(); }
+            o.put("path", out.getAbsolutePath());
+          } else {
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream(Math.max(4096, w * h / 6));
+            b.compress(android.graphics.Bitmap.CompressFormat.JPEG, Math.max(40, Math.min(95, qual)), bo);
+            o.put("data", Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP));
+          }
           o.put("w", w); o.put("h", h); o.put("pw", pw); o.put("ph", ph);
           call.resolve(o);
         } catch (Throwable e) {
