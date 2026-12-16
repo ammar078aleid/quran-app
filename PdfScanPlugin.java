@@ -516,6 +516,59 @@ public class PdfScanPlugin extends Plugin {
     }).start();
   }
 
+  /* فتح أصلي أولاً: عدد الصفحات + أحجامها (بالنقاط، بعد التدوير) لنافذة صفحات from..from+count-1 (0-based) بنداء واحد.
+     فشله (ملف محمي بكلمة سر/تالف) يعني أن الواجهة ترجع لطريقة الفتح القديمة عبر pdf.js */
+  @PluginMethod
+  public void pdfSizes(PluginCall call) {
+    final String p = call.getString("path");
+    final int from = call.getData().optInt("from", 0);
+    final int cnt = call.getData().optInt("count", 1);
+    if (p == null || p.length() == 0) { call.reject("bad args"); return; }
+    new Thread(() -> {
+      synchronized (qLock) {
+        try {
+          qOpen(p);
+          int n = qR.getPageCount();
+          int f = Math.max(0, Math.min(from, Math.max(0, n - 1)));
+          int e = Math.min(n, f + Math.max(1, Math.min(cnt, 400)));
+          JSONArray arr = new JSONArray();
+          for (int i = f; i < e; i++) {
+            android.graphics.pdf.PdfRenderer.Page pg = qR.openPage(i);
+            try {
+              JSONArray r = new JSONArray();
+              r.put(pg.getWidth()); r.put(pg.getHeight());
+              arr.put(r);
+            } finally { pg.close(); }
+          }
+          JSObject o = new JSObject();
+          o.put("pages", n); o.put("from", f); o.put("sizes", arr);
+          call.resolve(o);
+        } catch (Throwable e) {
+          qClose();
+          call.reject("sizes: " + e);
+        }
+      }
+    }).start();
+  }
+
+  /* هل للكتاب المخزّن نسخة كاملة جاهزة بالكاش؟ (بلا أي تعديل على الملفات، بخلاف cacheBegin) */
+  @PluginMethod
+  public void cacheHas(PluginCall call) {
+    try {
+      String id = call.getString("id", "x").replaceAll("[^A-Za-z0-9_-]", "_");
+      long want = call.getData().optLong("size", 0);
+      File f = new File(qDir(), id + ".pdf");
+      JSObject o = new JSObject();
+      boolean ok = f.exists() && want > 0 && f.length() == want;
+      if (ok) f.setLastModified(System.currentTimeMillis());
+      o.put("ready", ok);
+      if (ok) o.put("path", f.getAbsolutePath());
+      call.resolve(o);
+    } catch (Throwable e) {
+      call.reject("cacheHas: " + e);
+    }
+  }
+
   /* page: 0-based. وضعان: width فقط (صفحة كاملة) أو tw/th/scale/ox/oy (بلاطة). scale = بكسل لكل نقطة PDF */
   @PluginMethod
   public void pdfRender(PluginCall call) {

@@ -2579,6 +2579,13 @@ async function libView1(id,sp){const m=libM_(id);if(!m||LV)return;libThumbAbort(
  const L=LV={m,pdf:null,np:m.np||1,cur:Math.max(1,sp||m.lp||1),dir:P.dir,bg:P.bg,snap:P.snap,zf:!!P.zf,keep:P.keep,z:1,ed:false,tool:null,cols:P.cols,sz:P.sz,es:Math.max(8,Math.min(72,+P.es||24)),ew:!!P.ew,fz:1,sb:null,fl:P.fl,fx:P.fx||'slide',tz:!!P.tz,two:!!P.two,cc:P.cc||'',ar:0,anim:0,undo:[],redo:[],live:null,ta:null,ign:0,els:[],done:new Set(),run:new Set(),want:new Set(),stale:new Set(),ratio:1.414,wake:null,obs:null,raf:0,st:0,sheet:'',nt:'th',busy:0,txt:{},fid:0,padT:60,padB:110,lt:0,pz:0,tp:{t:0,x:0,y:0,tm:0}};
  lvBuild();
  lvLoadNote('جارٍ قراءة الملف من الجهاز…',8);const s=await libSrc(m);if(LV!==L)return;if(!s){lvClose(true);return}lvLoadNote('جارٍ فتح المستند…',20);
+ /* فتح أصلي أولاً (أندرويد): الصفحة من PdfRenderer مباشرة، وpdf.js بالخلفية. أي فشل ⇒ الطريقة القديمة أدناه */
+ {let F=null;try{F=await libFastOpen(L,m,s)}catch(e){dbg(e,'fast');qlog('fast:fail',String(e&&e.message||e));F=null}
+  if(LV!==L){try{F&&F.destroy()}catch(e){}return}
+  if(F){const wh=await F.getPage(L.cur).then(p=>p.getViewport({scale:1})).catch(()=>null);
+   if(wh&&wh.width>0){L.pdf=F;L.np=F.numPages;L.cur=Math.min(L.cur,L.np);L.ratio=wh.height/wh.width;L.natR=F._path;L.natP=Promise.resolve(F._path);L.natS=1;L.fast=1;qlog('open:fast',{np:L.np});
+    if(m.np!=L.np){m.np=L.np;libPut(m)}lvLoadNote('',100);lvLayout();const ld0=$('#lvLd');if(ld0){ld0.classList.add('out');setTimeout(()=>ld0.remove(),300)}libLazyKick(L);return}
+   try{F.destroy()}catch(e){}}}
  let pdf=null,p1=null,tk=null,late=false;const T0=performance.now();qJank();qlog('open:start',{n:m.name&&m.name.slice(0,40),size:s.size,range:!!s.read&&s.size>262144});
  const attempt=async(t1,t2)=>{late=false;tk=null;pdf=null;p1=null;const t0=performance.now();
   pdf=await Promise.race([libOpenDoc(s,t=>{tk=t;if(late)try{t.destroy()}catch(e3){}},lvProg,()=>LV!==L||late),new Promise((_,no)=>setTimeout(()=>no(new Error('timeout-open')),t1))]);
@@ -2640,7 +2647,7 @@ async function lvDraw(i){const L=LV,g=L.els[i-1];if(!g||g._nx>Date.now())return;
   const cssW=h?Math.max(50,Math.min(lvTw()?S.clientWidth/2:S.clientWidth,(S.clientHeight-L.padT-L.padB)*v1.width/v1.height)):g.clientWidth,dpr=Math.min(window.devicePixelRatio||1,2);let sc=cssW/v1.width*dpr;const bz=1;const px=v1.width*v1.height*sc*sc,cap=(libLowMem()?2.2e6:3.2e6)*libCapK*((innerWidth>innerHeight&&libLowMem())?.62:1);if(px>cap)sc*=Math.sqrt(cap/px);
   const vp=pg.getViewport({scale:sc}),[c,x]=libCanvas(vp.width,vp.height);if(h){c.style.width=Math.round(cssW)+'px';c.style.height='auto'}
   qlog('render:s',i+' '+c.width+'x'+c.height);const t0=performance.now(),nd=await libNatDraw(L,i,c,x,{width:c.width});if(LV!==L||g._k!==k)return;if(!nd){const t=pg.render({canvasContext:x,viewport:vp});g._t=t;await Promise.race([t.promise,new Promise((_,no)=>setTimeout(()=>{try{t.cancel()}catch(x2){}no(new Error('render timeout'))},30000))]);if(LV!==L||g._k!==k)return}
-  libSlow('draw',i,performance.now()-t0,c.width+'x'+c.height);qlog('draw:e',i+' '+Math.round(performance.now()-t0)+'ms');g._fail=0;g._nx=0;g._nat=nd?1:0;const rb=g._i.querySelector('.lvrt');if(rb)rb.remove();lvPut(g,c);g.classList.add('ok');lvAnRender(i);L.done.add(i);L.stale.delete(i);if(!nd&&L.natR&&!L.natOff)L.stale.add(i);lvTrim();await lvTL(L,pg,g,v1,cssW,k);try{pg.cleanup()}catch(e){}}
+  libSlow('draw',i,performance.now()-t0,c.width+'x'+c.height);qlog('draw:e',i+' '+Math.round(performance.now()-t0)+'ms');g._fail=0;g._nx=0;g._nat=nd?1:0;const rb=g._i.querySelector('.lvrt');if(rb)rb.remove();lvPut(g,c);g.classList.add('ok');lvAnRender(i);L.done.add(i);L.stale.delete(i);if(!nd&&L.natR&&!L.natOff)L.stale.add(i);lvTrim();if(pg._lz){g._tlp={v1,cssW};lvTlLazy(L,i)}else await lvTL(L,pg,g,v1,cssW,k);try{pg.cleanup()}catch(e){}}
  catch(e){if(!(e&&e.name=='RenderingCancelledException')&&g._k===k){dbg(e);g._fail=(g._fail||0)+1;if(g._fail<3){g._nx=Date.now()+g._fail*700;setTimeout(()=>{if(LV===L)lvPump()},g._fail*700+40)}else{g._nx=9e15;lvFailUi(g,i)}}}
  finally{L.run.delete(i);L.busy--;if(LV===L){lvPump();lvIdle()}}}
 function lvFailUi(g,i){if(!g._i||g._i.querySelector('.lvrt'))return;qlog('draw:fail',{i});const b=document.createElement('button');b.type='button';b.className='lvrt';b.textContent='تعذّر عرض الصفحة — اضغط لإعادة المحاولة';b.onclick=ev=>{ev.stopPropagation();lvRetry(i)};g._i.appendChild(b);}
@@ -3005,7 +3012,7 @@ async function libOutPdf(b,name){const N=libNat();
 const libOutMsg=r=>r=='dl'?'حُفظت نسخة بالتعديلات في مجلد التنزيلات (Downloads)':r=='share'?'اختر «حفظ في الملفات» أو Drive من القائمة':r=='web'?'حُفظت نسخة بالتعديلات':r=='x'?'':'تعذّر حفظ النسخة';
 const libAnN=m=>{let n=0;try{Object.keys(m.an||{}).forEach(k=>{n+=((m.an[k]||[]).length)})}catch(e){}return n};
 async function lvExport(){const L=LV;if(!L||!L.pdf)return;lvTaDone();lvSheet('');lvBusy('جارٍ تجهيز النسخة… 0%');
- try{const b=await libBuildPdf(L.pdf,L.np,L.m.an,(i,n)=>{if(LV!==L)return false;lvBusy('جارٍ تجهيز النسخة… '+Math.round(i/n*100)+'%')});
+ try{const b=await libBuildPdf(L.pdf._load?await L.pdf._load():L.pdf,L.np,L.m.an,(i,n)=>{if(LV!==L)return false;lvBusy('جارٍ تجهيز النسخة… '+Math.round(i/n*100)+'%')});
   if(!b){lvBusy('');return}
   if(LV===L)lvBusy('جارٍ الحفظ…');const r=await libOutPdf(b,libTitle(L.m).replace(/\.pdf$/i,'')+' (معدّل).pdf');lvBusy('');const t=libOutMsg(r);if(t)lvNote(t)}
  catch(e){dbg(e);lvBusy('');lvNote('تعذّر تصدير الملف')}}
@@ -3247,6 +3254,53 @@ setInterval(()=>{if(!document.hidden&&natOn())natSync(true)},18e5);
 async function natSync(force){const N=libNat();if(!N||!N.setSchedule)return;
  const out=natBuild(),sig=JSON.stringify(out.map(({id,...r})=>r));if(!force&&sig==natSig)return;natSig=sig;
  try{await N.setSchedule({items:out})}catch(e){natSig='';dbg(e)}}
+
+/* ===== فتح الكتب «أصلي أولاً» (أندرويد) =====
+   الصفحة تظهر من محرك أندرويد (PdfRenderer) مباشرة بعد معرفة عدد الصفحات وأحجامها؛ وpdf.js لا يُفتح إلا بالخلفية بعد ظهور الصفحة،
+   ويُستعمل للبحث والنص والفهرس والتصدير (وكاحتياط للرسم) فقط. بذلك لا تتوقف الصفحة الأولى على فتح pdf.js ولا على نسخ الملف.
+   L.pdf هنا واجهة بنفس دوال pdf.js التي يستعملها القارئ (getPage/getViewport/render/getTextContent/getOutline…) فلا يتغيّر أي كود للأدوات.
+   أي فشل قبل ظهور الصفحة الأولى ⇒ libView1 يرجع تلقائياً لطريقة الفتح القديمة (pdf.js أولاً). */
+async function libFastOpen(L,m,s){
+ const N=libNat();if(!(N&&natIs()&&typeof N.pdfSizes=='function'&&typeof N.pdfRender=='function'))return null;
+ let path=m.dev||'';
+ if(!path){if(typeof N.cacheHas!='function'||!s||!s.size)return null;const r=await N.cacheHas({id:m.id,size:s.size});if(!(r&&r.ready&&r.path))return null;path=r.path}
+ const f0=Math.max(0,(L.cur||1)-1-3);
+ const info=await Promise.race([N.pdfSizes({path,from:f0,count:12}),new Promise((_,no)=>setTimeout(()=>no(new Error('sizes timeout')),9000))]);
+ if(!info||!(info.pages>=1)||!Array.isArray(info.sizes)||!info.sizes.length)return null;
+ const F=libLazyPdf(L,m,s,path,info);if(!F||!F._ok(Math.min(info.pages,(L.cur||1))))return null;
+ F._path=path;return F}
+function libLazyPdf(L,m,s,path,info){
+ const N=libNat(),np=info.pages,sz=new Array(np),pend={};let doc=null,prom=null,dead=false,tk=null;
+ const put=(f,a)=>{for(let k=0;k<a.length;k++){const r=a[k];if(r&&r[0]>0&&r[1]>0&&f+k<np)sz[f+k]=[+r[0],+r[1]]}};put(info.from||0,info.sizes);
+ const cancelErr=()=>{const e=new Error('cancelled');e.name='RenderingCancelledException';return e};
+ /* pdf.js الحقيقي: يُفتح مرة واحدة عند أول حاجة (أو بعد ظهور الصفحة الأولى)، وفشله لا يغلق القارئ */
+ const load=()=>prom||(prom=(async()=>{const lib=await libPdfJs();
+   const d=await Promise.race([libOpenDoc(s,t=>{tk=t;if(dead)try{t.destroy()}catch(e){}},null,()=>dead||LV!==L),new Promise((_,no)=>setTimeout(()=>no(new Error('timeout-open')),90000))]);
+   if(dead||LV!==L){try{d.destroy()}catch(e){}throw new Error('closed')}
+   doc=d;L.lib=lib;qlog('lazy:pdfjs-ready',d.numPages);libLazyReady(L);return d})().catch(e=>{qlog('lazy:pdfjs-fail',String(e&&e.message||e));if(!dead&&LV===L&&!L._lzT){L._lzT=1;toast('تعذّر تجهيز البحث والنص لهذا الملف')}throw e}));
+ const ensure=async i=>{if(sz[i-1])return sz[i-1];const f=Math.max(0,i-1-4);
+   if(!pend[f])pend[f]=N.pdfSizes({path,from:f,count:24}).then(r=>{if(r&&Array.isArray(r.sizes))put(r.from||0,r.sizes)}).finally(()=>{delete pend[f]});
+   await pend[f];if(!sz[i-1])throw new Error('no size '+i);return sz[i-1]};
+ const pageOf=async i=>{const wh=await ensure(i),w=wh[0],h=wh[1];
+  let rp=null;const P={_lz:1,pageNumber:i,
+   getViewport:o=>{const sc=(o&&o.scale)||1;return{width:w*sc,height:h*sc,scale:sc,offsetX:(o&&o.offsetX)||0,offsetY:(o&&o.offsetY)||0}},
+   cleanup(){try{rp&&rp.cleanup()}catch(e){}},
+   _real:async()=>rp||(rp=await (await load()).getPage(i)),
+   getTextContent:async o=>(await P._real()).getTextContent(o),
+   render:o=>{let t=null,cx=false;const promise=(async()=>{const p=await P._real();if(cx)throw cancelErr();const v=o.viewport||{},vp=p.getViewport({scale:v.scale||1,offsetX:v.offsetX||0,offsetY:v.offsetY||0});t=p.render(Object.assign({},o,{viewport:vp}));await t.promise})();promise.catch(()=>{});return{promise,cancel(){cx=true;try{t&&t.cancel()}catch(e){}}}}};
+  return P};
+ const F={numPages:np,_lz:1,
+  _ok:i=>!!sz[i-1],_load:load,_doc:()=>doc,
+  getPage:async i=>{if(dead)throw new Error('closed');try{return await pageOf(i)}catch(e){dbg(e,'lazypage');return (await load()).getPage(i)}},
+  destroy(){dead=true;try{tk&&tk.destroy()}catch(e){}try{doc&&doc.destroy()}catch(e){}doc=null}};
+ /* أي دالة أخرى من pdf.js (getOutline/getDestination/getPageIndex…) تنتظر فتح pdf.js ثم تُنفَّذ */
+ return new Proxy(F,{get:(t,k)=>k in t?t[k]:(typeof k=='string'&&k!='then'&&k!='toJSON'?(...a)=>load().then(d=>d[k](...a)):undefined)})}
+/* بعد أن يجهز pdf.js: تُبنى طبقات النص للصفحات التي رُسمت أصلياً قبل ذلك (التحديد/البحث) */
+function libLazyReady(L){if(LV!==L)return;try{L.done.forEach(i=>lvTlLazy(L,i))}catch(e){dbg(e)}}
+function lvTlLazy(L,i){const g=L.els[i-1],d=L.pdf&&L.pdf._doc&&L.pdf._doc();if(!g||!g._tlp||!d)return;const t=g._tlp,k=g._k;g._tlp=null;
+ d.getPage(i).then(rp=>lvTL(L,rp,g,t.v1,t.cssW,k).catch(dbg).then(()=>{try{rp.cleanup()}catch(e){}})).catch(dbg)}
+/* يبدأ فتح pdf.js بالخلفية بعد ظهور أول صفحة (أو بعد مهلة قصيرة) */
+function libLazyKick(L){let n=0;const go=()=>{if(LV!==L||!L.pdf||!L.pdf._load)return;if(!L.done.size&&n++<14){setTimeout(go,300);return}setTimeout(()=>{if(LV===L&&L.pdf&&L.pdf._load)L.pdf._load().catch(()=>{})},500)};setTimeout(go,300)}
 
 /* ---------- دفتر الملاحظات ---------- */
 const NB_ST=[['lined','📏 مسطّر'],['grid','▦ مربعات'],['dot','⠿ منقّط'],['plain','📄 سادة'],['school','🎓 مدرسي'],['en','ABC']];
