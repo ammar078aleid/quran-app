@@ -1358,19 +1358,7 @@ html[dir=ltr] .hzah .ch{transform:rotate(90deg)}html[dir=ltr] .hzac.open .hzah .
 .hzh.hzs2 .hzr{width:72px;height:72px}
 .hqcr{margin:4px 14px 6px!important;gap:8px}.hqcr .hqrv{padding:6px 12px}
 
-/* ===== طبقة الحركة واللمس (تحسين الشكل) — خفيفة: opacity/transform فقط، وتتوقف كلياً عند «تقليل الحركة» (القاعدة العامة أعلاه) ===== */
-@keyframes qmUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-@keyframes qmPop{0%{transform:scale(1)}40%{transform:scale(1.22) translateY(-2px)}100%{transform:scale(1)}}
-main:not(.na)>*{animation:qmUp .38s cubic-bezier(.2,.8,.2,1) both}
-main:not(.na)>*:nth-child(2){animation-delay:.04s}main:not(.na)>*:nth-child(3){animation-delay:.08s}main:not(.na)>*:nth-child(4){animation-delay:.12s}
-main:not(.na)>*:nth-child(5){animation-delay:.16s}main:not(.na)>*:nth-child(6){animation-delay:.2s}main:not(.na)>*:nth-child(n+7){animation-delay:.24s}
-nav button .ic.np{animation:qmPop .38s cubic-bezier(.3,1.4,.5,1)}
-/* ملمس الضغط على البطاقات والصفوف القابلة للنقر (لا يشمل القارئ ولا الطبقات الشفافة) */
-.c[onclick],.row[onclick],.pcard[onclick],[role=button]{transition:transform .14s,background-color .2s,box-shadow .2s}
-.c[onclick]:active,.row[onclick]:active,.pcard[onclick]:active,[role=button]:active{transform:scale(.985)}
-.lv [role=button]:active,.sh[onclick]:active{transform:none}
-/* تمرير أنعم وبلا قفزات عند أطراف القوائم */
+/* ===== تحسينات لمس/تمرير (بدون أي حركة؛ أُزيلت طبقة الحركة بطلب المستخدم) ===== */
 .sh>div,.lbS{overscroll-behavior:contain}
 /* توسيع منطقة اللمس للأزرار الصغيرة دون تغيير شكلها (الحد الموصى به ≈ 44px) */
 .qts{position:relative}.qts::after{content:"";position:absolute;inset:-12px -8px}
-@media(prefers-reduced-motion:reduce){main:not(.na)>*,nav button .ic.np{animation:none!important}}
