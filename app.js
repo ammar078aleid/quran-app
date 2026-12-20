@@ -2303,6 +2303,182 @@ async function aGoogle(){if(busy)return;busy=1;got=0;sync('⏳ جارٍ فتح �
 
 Object.assign(EN,{'قيام الليل':'Night prayer (Qiyam)','ما يستطيع المعلّم رؤيته':'What the teacher can see','مسموح ✓':'Allowed ✓','ممنوع ✗':'Blocked ✗','أخفى الطالب هذا القسم':'The student hid this section'});
 
+/* ===== عارض Word/DOCX ===== */
+
+
+/* ---------- ملفات Word (.docx): محوّل داخلي إلى HTML نظيف + قارئ ---------- */
+async function libZip(buf){const u=new Uint8Array(buf),dv=new DataView(buf);let e=u.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('zip');const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const files={},td=new TextDecoder();
+ for(let i=0;i<n;i++){if(dv.getUint32(p,true)!==0x02014b50)throw new Error('zip');const meth=dv.getUint16(p+10,true),csz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),off=dv.getUint32(p+42,true);files[td.decode(u.subarray(p+46,p+46+nl))]={meth,csz,off};p+=46+nl+el+cl}
+ return{async get(name){const f=files[name];if(!f)return null;const o=f.off,nl=dv.getUint16(o+26,true),el=dv.getUint16(o+28,true),st=o+30+nl+el,raw=u.subarray(st,st+f.csz);if(f.meth==0)return raw;if(typeof DecompressionStream=='undefined')throw new Error('nods');const r=new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw')));return new Uint8Array(await r.arrayBuffer())}}}
+var libDU=[];
+function libObjU(by,mt){const u=URL.createObjectURL(new Blob([by],{type:mt}));libDU.push(u);return u}
+function libDocFree(){libDU.forEach(u=>{try{URL.revokeObjectURL(u)}catch(e){}});libDU=[]}
+const libB64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
+const LD_HL={yellow:'#ffff00',green:'#00ff00',cyan:'#00ffff',magenta:'#ff00ff',blue:'#6699ff',red:'#ff6666',darkBlue:'#000080',darkCyan:'#008080',darkGreen:'#008000',darkMagenta:'#800080',darkRed:'#800000',darkYellow:'#808000',darkGray:'#808080',lightGray:'#c0c0c0',black:'#000000'};
+const ldRoman=n=>{const m=[[1000,'m'],[900,'cm'],[500,'d'],[400,'cd'],[100,'c'],[90,'xc'],[50,'l'],[40,'xl'],[10,'x'],[9,'ix'],[5,'v'],[4,'iv'],[1,'i']];let r='';m.forEach(([v,t])=>{while(n>=v){r+=t;n-=v}});return r};
+const ldFmt=(f,n)=>f=='decimal'||!f?String(n):f=='lowerLetter'?String.fromCharCode(96+(n-1)%26+1):f=='upperLetter'?String.fromCharCode(64+(n-1)%26+1):f=='lowerRoman'?ldRoman(n):f=='upperRoman'?ldRoman(n).toUpperCase():f=='arabicAlpha'?'ابتثجحخدذرزسشصضطظعغفقكلمنهوي'[(n-1)%28]||String(n):String(n);
+async function libDocxHtml(buf){
+ const z=await libZip(buf),td=new TextDecoder(),px=t=>new DOMParser().parseFromString(t,'application/xml'),txt=async n=>{const b=await z.get(n);return b?td.decode(b):null};
+ const dx=await txt('word/document.xml');if(!dx)throw new Error('nodoc');const doc=px(dx);if(doc.getElementsByTagName('parsererror').length)throw new Error('xml');
+ const ch=(e,t)=>e&&[...e.children].find(c=>c.tagName===t)||null,av=(e,t,a)=>{const c=ch(e,t);return c?c.getAttribute(a||'w:val'):null},on=(e,t)=>{const c=ch(e,t);if(!c)return null;const v=c.getAttribute('w:val');return !(v=='0'||v=='false'||v=='off')};
+ const rels={};const rx=await txt('word/_rels/document.xml.rels');if(rx)[...px(rx).getElementsByTagName('Relationship')].forEach(r=>rels[r.getAttribute('Id')]={t:r.getAttribute('Target')||'',m:r.getAttribute('TargetMode')});
+ const st={};const sx=await txt('word/styles.xml');if(sx)[...px(sx).getElementsByTagName('w:style')].forEach(e=>{st[e.getAttribute('w:styleId')]={name:(av(e,'w:name')||'').toLowerCase(),base:av(e,'w:basedOn'),r:ch(e,'w:rPr'),p:ch(e,'w:pPr')}});
+ const chain=id=>{const a=[];let n=0;while(id&&st[id]&&n++<10){a.unshift(st[id]);id=st[id].base}return a};
+ const absN={},numM={};const nx=await txt('word/numbering.xml');if(nx){const nd=px(nx);[...nd.getElementsByTagName('w:abstractNum')].forEach(a=>{const lv={};[...a.getElementsByTagName('w:lvl')].forEach(l=>{lv[l.getAttribute('w:ilvl')]={f:av(l,'w:numFmt'),t:av(l,'w:lvlText')||'',s:+(av(l,'w:start')||1)}});absN[a.getAttribute('w:abstractNumId')]=lv});[...nd.getElementsByTagName('w:num')].forEach(n=>{numM[n.getAttribute('w:numId')]=av(n,'w:abstractNumId')})}
+ const cnt={};let bidiN=0,paraN=0;
+ const applyR=(o,e)=>{if(!e)return;let v;if((v=on(e,'w:b'))!=null)o.b=v;if((v=on(e,'w:i'))!=null)o.i=v;if((v=on(e,'w:strike'))!=null)o.s=v;const u=av(e,'w:u');if(u!=null)o.u=u!='none';const c=av(e,'w:color');if(c)o.c=c=='auto'?null:c;const sz=av(e,'w:sz');if(sz)o.z=+sz/2;const h=av(e,'w:highlight');if(h)o.h=h=='none'?null:h;const sh=ch(e,'w:shd'),fl=sh&&sh.getAttribute('w:fill');if(fl&&fl!='auto')o.h2=fl;const f=ch(e,'w:rFonts');if(f)o.f=f.getAttribute('w:ascii')||f.getAttribute('w:cs')||o.f;const va=av(e,'w:vertAlign');if(va)o.va=va;if((v=on(e,'w:caps'))!=null)o.cp=v};
+ const img=async c=>{const b=c.getElementsByTagName('a:blip')[0]||c.getElementsByTagName('v:imagedata')[0];if(!b)return '';const rl=rels[b.getAttribute('r:embed')||b.getAttribute('r:id')];if(!rl||rl.m=='External')return '';let pa=rl.t.replace(/^\//,'');pa=pa.startsWith('word/')?pa:'word/'+pa;const by=await z.get(pa);if(!by)return '';const mt={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',bmp:'image/bmp'}[(pa.split('.').pop()||'').toLowerCase()];if(!mt)return '';const ex=c.getElementsByTagName('wp:extent')[0];return `<img alt="" src="${libObjU(by,mt)}" style="${ex?'width:'+Math.round(ex.getAttribute('cx')/9525)+'px;':''}max-width:100%;height:auto">`};
+ const run=async(r,base)=>{const o={};base.forEach(e=>applyR(o,e));const rp=ch(r,'w:rPr');if(rp){const rs=av(rp,'w:rStyle');chain(rs).forEach(s=>applyR(o,s.r));applyR(o,rp)}
+  let h='';for(const c of r.children){const t=c.tagName;if(t=='w:t'||t=='w:delText')h+=esc(c.textContent);else if(t=='w:tab')h+='&emsp;';else if(t=='w:br')h+=c.getAttribute('w:type')=='page'?'<hr class="pb">':'<br>';else if(t=='w:noBreakHyphen')h+='‑';else if(t=='w:drawing'||t=='w:pict')h+=await img(c)}
+  if(!h)return '';const sty=[];if(o.c&&/^[0-9a-f]{6}$/i.test(o.c))sty.push('color:#'+o.c);if(o.z)sty.push('font-size:'+(o.z/11).toFixed(3)+'em');const hl=o.h?LD_HL[o.h]:(o.h2&&/^[0-9a-f]{6}$/i.test(o.h2)?'#'+o.h2:null);if(hl)sty.push('background:'+hl);if(o.f&&/^[\w \-]+$/.test(o.f))sty.push(`font-family:"${o.f}",${/times|traditional|naskh|simplified|serif|amiri|scheherazade/i.test(o.f)?'serif':/courier|mono|consolas/i.test(o.f)?'monospace':'sans-serif'}`);if(o.cp)sty.push('text-transform:uppercase');
+  if(o.b)h=`<b>${h}</b>`;if(o.i)h=`<i>${h}</i>`;if(o.u)h=`<u>${h}</u>`;if(o.s)h=`<s>${h}</s>`;if(o.va=='superscript')h=`<sup>${h}</sup>`;if(o.va=='subscript')h=`<sub>${h}</sub>`;return sty.length?`<span style="${sty.join(';')}">${h}</span>`:h};
+ const inl=async(el,base)=>{let h='';for(const c of el.children){const t=c.tagName;if(t=='w:r')h+=await run(c,base);else if(t=='w:hyperlink'){const rl=rels[c.getAttribute('r:id')],href=rl?rl.t:(c.getAttribute('w:anchor')?'':'');const inner=await inl(c,base);h+=/^(https?:|mailto:)/i.test(href||'')?`<a href="${esc(href)}" target="_blank" rel="noopener">${inner}</a>`:inner}else if(t=='w:fldSimple'||t=='w:smartTag'||t=='w:ins'||t=='w:sdtContent'||t=='w:sdt'||t=='w:customXml')h+=await inl(t=='w:sdt'?(ch(c,'w:sdtContent')||c):c,base)}return h};
+ const para=async p=>{const pp=ch(p,'w:pPr'),ps=av(pp,'w:pStyle'),sch=chain(ps);let jc=null,bd=null,ni=null,nl=null;const ap=e=>{if(!e)return;const j=av(e,'w:jc');if(j)jc=j;if(ch(e,'w:bidi'))bd=on(e,'w:bidi');const np=ch(e,'w:numPr');if(np){const a=av(np,'w:numId'),b=av(np,'w:ilvl');if(a!=null)ni=a;if(b!=null)nl=b}};sch.forEach(x=>ap(x.p));ap(pp);
+  const nm=sch.length?sch[sch.length-1].name:'';let tag='p',cls='';const hm=/^heading (\d)/.exec(nm);if(hm)tag='h'+Math.min(6,+hm[1]);else if(nm=='title'){tag='h1';cls='ttl'}else if(nm=='subtitle'){tag='h2';cls='sub'}
+  const body=await inl(p,sch.map(x=>x.r));paraN++;if(bd)bidiN++;
+  let pre='';if(ni!=null&&ni!=='0'){const ab=absN[numM[ni]]||{},lv=ab[nl||'0']||{f:'bullet',t:'•',s:1},k=ni+'_'+(nl||0);cnt[ni]=cnt[ni]||{};const lvn=+(nl||0);cnt[ni][lvn]=(cnt[ni][lvn]==null?lv.s-1:cnt[ni][lvn])+1;Object.keys(cnt[ni]).forEach(x=>{if(+x>lvn)delete cnt[ni][x]});
+   let tx;if(lv.f=='bullet')tx=lvn%2?'◦':'•';else tx=(lv.t||'%1.').replace(/%(\d)/g,(_,d)=>ldFmt((ab[+d-1]||{}).f,(cnt[ni][+d-1]!=null?cnt[ni][+d-1]:1)));pre=`<span class="nm">${esc(tx)}</span> `;cls+=' li';}
+  const sty=[];if(jc)sty.push('text-align:'+({left:'start',start:'start',right:'end',end:'end',center:'center',both:'justify',distribute:'justify'}[jc]||'start'));if(ni!=null&&ni!=='0')sty.push('margin-inline-start:'+(((+(nl||0))+1)*1.6)+'em');
+  const dir=bd?'rtl':(bd===false?'ltr':'auto');if(!body.replace(/<[^>]*>/g,'').trim()&&!/<img|<hr/.test(body))return `<${tag} class="${cls}" dir="${dir}">&nbsp;</${tag}>`;return `<${tag}${cls.trim()?` class="${cls.trim()}"`:''} dir="${dir}"${sty.length?` style="${sty.join(';')}"`:''}>${pre}${body}</${tag}>`};
+ const blocks=async el=>{let h='';for(const c of el.children){const t=c.tagName;if(t=='w:p')h+=await para(c);else if(t=='w:tbl')h+=await table(c);else if(t=='w:sdt')h+=await blocks(ch(c,'w:sdtContent')||c)}return h};
+ const table=async t=>{const tp=ch(t,'w:tblPr'),tb=ch(tp,'w:tblBorders');let bd=false;if(tb)[...tb.children].forEach(b=>{const v=b.getAttribute('w:val');if(v&&v!='nil'&&v!='none')bd=true});const ts=av(tp,'w:tblStyle');if(ts&&st[ts]&&/grid/.test(st[ts].name))bd=true;
+  const rows=[...t.children].filter(c=>c.tagName=='w:tr'),M=rows.map(r=>{let col=0;return[...r.children].filter(c=>c.tagName=='w:tc').map(tc=>{const pr=ch(tc,'w:tcPr'),vm=ch(pr,'w:vMerge'),gs=+(av(pr,'w:gridSpan')||1),sh=ch(pr,'w:shd'),o={tc,col,gs,vm:vm?(vm.getAttribute('w:val')=='restart'?'r':'c'):null,rs:1,fill:sh&&sh.getAttribute('w:fill')};col+=gs;return o})});
+  M.forEach((r,ri)=>r.forEach(c=>{if(c.vm=='r'){for(let k=ri+1;k<M.length;k++){const n=M[k].find(x=>x.col==c.col&&x.vm=='c');if(!n)break;n.skip=1;c.rs++}}}));
+  let h=`<div class="tw"><table class="${bd?'bd':''}"${ch(tp,'w:bidiVisual')?' dir="rtl"':''}><tbody>`;for(const r of M){h+='<tr>';for(const c of r){if(c.skip)continue;h+=`<td${c.gs>1?` colspan="${c.gs}"`:''}${c.rs>1?` rowspan="${c.rs}"`:''}${c.fill&&c.fill!='auto'&&/^[0-9a-f]{6}$/i.test(c.fill)?` style="background:#${c.fill}"`:''}>${await blocks(c.tc)}</td>`}h+='</tr>'}return h+'</tbody></table></div>'};
+ const body=doc.getElementsByTagName('w:body')[0];if(!body)throw new Error('nobody');const html=await blocks(body);return{html,rtl:paraN>0&&bidiN/paraN>.5}}
+let LD=null;
+async function libDocView(id,fr){const m=libM_(id);if(!m||LV||LD)return;libDocFree();const P=lvPrefs(),L=LD={m,fs:+(localStorage.getItem('libDfs')||17),bg:P.bg=='night'?'night':P.bg=='paper'?'paper':'orig',find:false,marks:[],mi:-1,st:0,raf:0};
+ try{sessionStorage.setItem('qmLV',JSON.stringify({id,p:fr||0}))}catch(e){}
+ const o=document.createElement('div');o.id='libV';o.className='lv lvdoc bg-'+L.bg;
+ o.innerHTML=`<div class="lvpr" id="lvPr"><i></i></div><div class="lvs ld" id="lvS" tabindex="-1"><article class="lvdx" id="lvDx" style="--fs:${L.fs}px"></article></div>
+ <div class="lvt"><button type="button" class="lvx" onclick="ldClose()" aria-label="إغلاق">${svg('x')}</button><div class="lvn"><b>${esc(libTitle(m))}</b><span id="lvSub">وثيقة Word</span></div></div>
+ <div class="lvfb" id="lvFb"><input id="ldQ" type="search" placeholder="ابحث في الوثيقة…" enterkeyhint="search" onkeydown="if(event.key=='Enter')ldSearch(this.value,event.shiftKey?-1:1)"><span id="ldC"></span><button type="button" onclick="ldStep(-1)" aria-label="السابق">${svg('lbChev')}</button><button type="button" onclick="ldStep(1)" aria-label="التالي">${svg('lbChev')}</button><button type="button" onclick="ldFind(0)" aria-label="إغلاق">${svg('x')}</button></div>
+ <div class="lvb"><div class="lvsc"><span id="ldP">0%</span><input type="range" id="ldR" min="0" max="1000" value="0" dir="rtl" aria-label="التقدم" oninput="ldSeek(this.value)"><span></span></div>
+  <div class="lvdk"><button type="button" onclick="ldFind(1)">${svg('lbSearch')}<span>بحث</span></button><button type="button" onclick="ldFs(-1)">${svg('lbA2')}<span>أصغر</span></button><button type="button" onclick="ldFs(1)">${svg('lbA1')}<span>أكبر</span></button><button type="button" onclick="ldTheme()">${svg('lbMoon')}<span>الوضع</span></button><button type="button" class="lvfs" onclick="lvFull()">${svg('lbFull')}<span>ملء الشاشة</span></button></div></div>
+ <div class="lvld" id="lvLd"><div class="lvsp"></div><b>${esc(libTitle(m))}</b><span>جارٍ تجهيز الوثيقة…</span><button type="button" class="lvcn" onclick="ldClose()">إلغاء</button></div>`;
+ document.body.appendChild(o);ldPads();document.addEventListener('keydown',ldKey);
+ const b=await libBlob(m);if(LD!==L)return;if(!b){ldClose();return}
+ let r;try{r=await libDocxHtml(await b.arrayBuffer())}catch(e){dbg(e);if(LD!==L)return;ldClose();toast(e&&e.message=='nods'?'المتصفح لا يدعم فتح ملفات Word — حدّثه':'تعذّر قراءة ملف Word — قد يكون تالفاً أو محمياً أو بصيغة قديمة (.doc)');return}
+ if(LD!==L)return;const dx=$('#lvDx'),S=$('#lvS');dx.innerHTML=r.html;if(r.rtl)dx.dir='rtl';m.lo=Date.now();
+ const ld=$('#lvLd');if(ld){ld.classList.add('out');setTimeout(()=>ld.remove(),300)}
+ S.addEventListener('scroll',ldScroll,{passive:true});requestAnimationFrame(()=>{const f=fr!=null&&fr!==0?fr:(m.lp>1?(m.lp-1)/100:0);S.scrollTop=f*Math.max(0,S.scrollHeight-S.clientHeight);ldScroll()});
+ S.addEventListener('click',e=>{if(!LD)return;if(e.target.closest('a'))return;if(window.getSelection&&String(getSelection()))return;$('#libV').classList.toggle('lvh')})}
+function ldPads(){const o=$('#libV'),t=$('.lvt'),b=$('.lvb');if(!o||!t||!b)return;o.style.setProperty('--pt',Math.round(t.offsetHeight+(parseFloat(getComputedStyle(t).top)||0))+6+'px');o.style.setProperty('--pb',Math.round(b.offsetHeight+(parseFloat(getComputedStyle(b).bottom)||0))+6+'px')}
+function ldScroll(){if(!LD||LD.raf)return;LD.raf=requestAnimationFrame(()=>{if(!LD)return;LD.raf=0;const S=$('#lvS'),mx=Math.max(1,S.scrollHeight-S.clientHeight),f=Math.min(1,Math.max(0,S.scrollTop/mx)),pc=Math.round(f*100),pr=$('#lvPr i'),sb=$('#lvSub'),pp=$('#ldP'),rg=$('#ldR');if(pr)pr.style.width=pc+'%';if(sb)sb.textContent='وثيقة Word • '+pc+'%';if(pp)pp.textContent=pc+'%';if(rg&&document.activeElement!==rg)rg.value=Math.round(f*1000);
+  try{sessionStorage.setItem('qmLV',JSON.stringify({id:LD.m.id,p:f}))}catch(e){}clearTimeout(LD.st);LD.st=setTimeout(()=>{if(!LD)return;const m=LD.m,lp=1+pc;if(m.lp!=lp||m.np!=101){m.lp=lp;m.np=101;libPut(m)}},900)})}
+function ldSeek(v){const S=$('#lvS');S.scrollTop=(+v/1000)*Math.max(0,S.scrollHeight-S.clientHeight)}
+function ldFs(d){if(!LD)return;LD.fs=Math.max(12,Math.min(34,LD.fs+d*2));try{localStorage.setItem('libDfs',LD.fs)}catch(e){}const S=$('#lvS'),f=S.scrollTop/Math.max(1,S.scrollHeight-S.clientHeight);$('#lvDx').style.setProperty('--fs',LD.fs+'px');S.scrollTop=f*Math.max(0,S.scrollHeight-S.clientHeight)}
+function ldTheme(){if(!LD)return;LD.bg=LD.bg=='orig'?'paper':LD.bg=='paper'?'night':'orig';lvPrefSet({bg:LD.bg});const o=$('#libV');o.className=o.className.replace(/bg-\w+/,'bg-'+LD.bg)}
+function ldFind(on){if(!LD)return;LD.find=!!on;$('#lvFb').classList.toggle('open',!!on);if(on){setTimeout(()=>{const i=$('#ldQ');if(i){i.focus();i.select()}},60)}else ldClear()}
+function ldClear(){const dx=$('#lvDx');if(!dx)return;dx.querySelectorAll('mark.lvmk').forEach(m=>{const p=m.parentNode;p.replaceChild(document.createTextNode(m.textContent),m);p.normalize()});LD.marks=[];LD.mi=-1;const c=$('#ldC');if(c)c.textContent=''}
+function ldSearch(q,dir){if(!LD)return;ldClear();q=(q||'').trim();if(q.length<2)return;let rx;try{rx=new RegExp(libRx(q).source,'gi')}catch(e){return}const dx=$('#lvDx'),w=document.createTreeWalker(dx,NodeFilter.SHOW_TEXT),ns=[];let n;while(n=w.nextNode())ns.push(n);let tot=0;
+ for(const t of ns){if(tot>=600)break;const tx=t.nodeValue;rx.lastIndex=0;let m,last=0,fr=null;while((m=rx.exec(tx))&&m[0].length){if(!fr)fr=document.createDocumentFragment();fr.appendChild(document.createTextNode(tx.slice(last,m.index)));const k=document.createElement('mark');k.className='lvmk';k.textContent=m[0];fr.appendChild(k);LD.marks.push(k);last=m.index+m[0].length;tot++;if(tot>=600)break}if(fr){fr.appendChild(document.createTextNode(tx.slice(last)));t.parentNode.replaceChild(fr,t)}}
+ const c=$('#ldC');if(c)c.textContent=LD.marks.length?'1/'+LD.marks.length:'لا نتائج';if(LD.marks.length){LD.mi=-1;ldStep(1)}}
+function ldStep(d){if(!LD||!LD.marks.length)return;if(LD.mi>=0)LD.marks[LD.mi].classList.remove('cur');LD.mi=(LD.mi+d+LD.marks.length)%LD.marks.length;const k=LD.marks[LD.mi];k.classList.add('cur');k.scrollIntoView({block:'center',behavior:'smooth'});const c=$('#ldC');if(c)c.textContent=(LD.mi+1)+'/'+LD.marks.length}
+function ldKey(e){if(!LD)return;const t=e.target&&e.target.tagName;if(t=='INPUT'&&e.key!='Escape')return;if(e.key=='Escape'){lvBack();e.preventDefault()}else if((e.ctrlKey||e.metaKey)&&e.key=='f'){ldFind(1);e.preventDefault()}}
+function ldClose(){if(!LD)return;const v=LD;LD=null;libDocFree();clearTimeout(v.st);document.removeEventListener('keydown',ldKey);try{sessionStorage.removeItem('qmLV')}catch(e){}const o=document.getElementById('libV');if(o)o.remove();if(tab=='lb')draw()}
+(function(){let dg=0,dt=0;const has=e=>e.dataTransfer&&[...(e.dataTransfer.types||[])].includes('Files');
+ addEventListener('dragover',e=>{if(!has(e))return;e.preventDefault();if(!dg){dg=1;document.body.classList.add('lbDrop')}clearTimeout(dt);dt=setTimeout(()=>{dg=0;document.body.classList.remove('lbDrop')},250)});
+ addEventListener('drop',e=>{if(!has(e))return;e.preventDefault();clearTimeout(dt);dg=0;document.body.classList.remove('lbDrop');libPick(e.dataTransfer.files)});
+ const b=()=>{try{if(/[?&]share=1/.test(location.search)){history.replaceState(null,'',location.pathname);libShareIn()}else libLoad().then(()=>{if(tab=='lb')draw();libResume();libNatBoot()}).catch(dbg)}catch(e){dbg(e)}};if(document.readyState=='complete')setTimeout(b,800);else addEventListener('load',()=>setTimeout(b,800))})();
+
+/* ===== جسر أندرويد الأصلي للمكتبة: الفحص، الإشعارات، الودجت، وضع الابتعاد ===== */
+
+/* ---------- تطبيق أندرويد (Capacitor): فحص ملفات PDF على الجهاز + استقبال المشاركة و«فتح باستخدام» ---------- */
+let libNP=null,libScn=0,libLast=0,libNB=0,libAcc=null;
+const natIs=()=>{try{const C=window.Capacitor;return !!(C&&((C.isNativePlatform&&C.isNativePlatform())||(C.getPlatform&&C.getPlatform()!='web')||C.platform=='android'))}catch(e){return false}};
+/* الجسر الأصلي بدون أداة بناء: registerPlugin إن وُجدت، وإلا Capacitor.Plugins، وإلا nativePromise مباشرة */
+const natPlug=name=>{try{const C=window.Capacitor;if(!natIs())return null;if(C.registerPlugin)return C.registerPlugin(name);if(C.Plugins&&C.Plugins[name])return C.Plugins[name];if(C.nativePromise)return new Proxy({},{get:(t,m)=>(typeof m!='string'||m=='then')?undefined:(o=>C.nativePromise(name,m,o||{}))})}catch(e){dbg(e)}return null};
+const libNat=()=>{if(!libNP)libNP=natPlug('PdfScan');return libNP};
+const libDiag=()=>'وضع التطبيق: '+(libNat()?'أندرويد ✓':(window.Capacitor?'ويب (الجسر موجود لكن الإضافة غير متاحة)':'ويب'));
+const libFileUrl=p=>(window.WEBVIEW_SERVER_URL||location.origin)+'/_capacitor_file_'+String(p).split('/').map(encodeURIComponent).join('/');
+async function libDevBlob(m){const r=await fetch(libFileUrl(m.dev));if(!r.ok)throw new Error('dev '+r.status);const b=await r.blob();return b.type?b:new Blob([b],{type:'application/pdf'})}
+const libGetB=m=>m.dev?libDevBlob(m).catch(()=>null):libDB.getBlob(m.id).catch(()=>null);
+const libIgn=()=>{try{return new Set(JSON.parse(localStorage.getItem('libIgn')||'[]'))}catch(e){return new Set()}};
+const libIgnAdd=p=>{try{const a=[...libIgn()];if(!a.includes(p)){a.push(p);localStorage.setItem('libIgn',JSON.stringify(a.slice(-5000)))}}catch(e){}};
+function libAskAccess(){const N=libNat();if(!N)return;ask('لعرض ملفات PDF الموجودة على جهازك يحتاج التطبيق إذن «الوصول إلى كل الملفات». سيفتح إعدادات النظام: فعّل الخيار ثم ارجع إلى التطبيق.',()=>{N.requestAccess().catch(dbg)},'فتح الإعدادات','لاحقاً')}
+async function libScan(manual){const N=libNat();if(!N||libScn)return;if(!manual&&Date.now()-libLast<45000)return;
+ let a;try{a=await N.hasAccess()}catch(e){dbg(e);return}
+ libAcc=!!a.granted;if(!a.granted&&a.unsupported){if(manual)toast('الفحص التلقائي غير متاح في هذه النسخة — أضف كتبك بزر «مجلد» أو «رفع ملف»');return}if(!a.granted){if(tab=='lb')draw();let asked=0;try{asked=localStorage.getItem('libAsk')}catch(e){}if(manual||!asked){try{localStorage.setItem('libAsk','1')}catch(e){}libAskAccess()}return}
+ libScn=1;if(tab=='lb')draw();
+ try{const r=await N.scan(),n=await libMerge(r.files||[]);libLast=Date.now();if(manual||n)toast(n?'تمت إضافة '+n+' ملف من الجهاز ✅':'لا توجد ملفات جديدة')}catch(e){dbg(e);toast('تعذّر فحص الجهاز')}
+ libScn=0;libFill();draw()}
+async function libMerge(list){if(!libLoaded)await libLoad();const ign=libIgn(),by=new Map(libM.filter(m=>m.dev).map(m=>[m.dev,m])),seen=new Set();let add=0;
+ for(const f of list){if(!f||!f.path||ign.has(f.path))continue;seen.add(f.path);const ex=by.get(f.path);
+  if(ex){if(ex.size!=f.size||ex.lm!=f.lm){ex.size=f.size;ex.lm=f.lm;ex.th='';libThDrop(ex.id);ex.np=0;ex._tq=0;ex._tf=0;ex.dl=true;await libPut(ex)}else if(ex.dl===false){ex.dl=true;await libPut(ex)}continue}
+  const m={id:libUid(),name:f.name||'ملف.pdf',size:f.size||0,type:'application/pdf',at:f.lm||Date.now(),lm:f.lm||Date.now(),lo:f.lm||Date.now(),trashAt:0,th:'',lp:1,np:0,fav:false,bk:[],dl:true,dev:f.path};
+  await libPut(m);libM.push(m);add++}
+ for(const m of [...libM]){if(!m.dev||seen.has(m.dev))continue;const keep=m.fav||(m.bk||[]).length||(m.an&&Object.keys(m.an).length)||m.lp>1;if(keep){if(m.dl!==false){m.dl=false;await libPut(m)}}else{await libDB.del(m.id).catch(dbg);libM=libM.filter(x=>x!==m)}}
+ return add}
+async function libNatShared(){const N=libNat();if(!N)return;try{const r=await N.getShared(),fs=[];for(const f of (r.files||[])){try{const res=await fetch(libFileUrl(f.path));if(!res.ok)continue;const b=await res.blob();fs.push(new File([b],f.name,{type:b.type||(/\.pdf$/i.test(f.name)?'application/pdf':'')}))}catch(e){dbg(e)}}if(fs.length)libPick(fs)}catch(e){dbg(e)}}
+function libNatBoot(){if(!libNat()||libNB)return;libNB=1;natInit();libNatShared().then(()=>libScan(0));setTimeout(()=>{natRefresh().then(()=>natBatOnce())},6000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'){libNatShared();libScan(0);natRefresh().then(ch=>{if(ch){natSync(true);try{draw()}catch(e){}}setTimeout(natBatOnce,1200)})}})}
+
+/* ---------- إشعارات أندرويد الأصلية: منبّهات النظام (AlarmManager) تعمل والتطبيق مغلق ---------- */
+var natPerm='',natBat=null,natSig='',natT=0,natD=null;
+const natOn=()=>!!libNat();
+async function natRefresh(){const N=libNat();if(!N)return false;const a=natPerm,b=natBat;
+ try{const s=await N.notifState();natPerm=s.state}catch(e){dbg(e)}
+ try{const x=await N.batteryState();natBat=!!x.ignoring}catch(e){}
+ const d0=JSON.stringify(natD);try{if(N.diag)natD=await N.diag()}catch(e){dbg(e)}
+ try{if(natD&&natD.widget)widQ();if(natD&&natD.widget2)widPull()}catch(e){dbg(e)}
+ return a!==natPerm||b!==natBat||d0!==JSON.stringify(natD)}
+async function natInit(){const N=libNat();if(!N)return;await natRefresh();
+ if(natPerm=='prompt'){try{await N.requestNotif()}catch(e){dbg(e)}setTimeout(async()=>{await natRefresh();natSync(true);try{draw()}catch(e){}},1500)}
+ natSync(true);try{draw()}catch(e){}}
+async function natAsk(){const N=libNat();if(!N)return;
+ try{await natRefresh();if(natPerm=='granted'){toast('الإشعارات مفعّلة ✅');return}
+  if(natPerm=='prompt'){await N.requestNotif();setTimeout(async()=>{await natRefresh();try{draw()}catch(e){}},1500)}
+  else{await N.openNotifSettings();toast('فعّل «السماح بالإشعارات» ثم ارجع للتطبيق')}}catch(e){dbg(e)}}
+/* طلب «العمل في الخلفية» (تجاهل تحسين البطارية) مرة واحدة بشرح واضح، بعد إذن الملفات وبلا تداخل نوافذ */
+function natBatOnce(){if(!natOn()||natBat!==false)return;let d=0;try{d=localStorage.getItem('batAsk')}catch(e){}if(d)return;
+ const sh=$('#sh');if(sh&&sh.innerHTML.trim())return;if(typeof libAcc!='undefined'&&libAcc===false){let a=0;try{a=localStorage.getItem('libAsk')}catch(e){}if(!a)return}
+ try{localStorage.setItem('batAsk','1')}catch(e){}
+ ask('لضمان وصول المنبّهات والتذكيرات والمؤقتات حتى بعد إغلاق التطبيق، اسمح للتطبيق بالعمل في الخلفية (تجاهل توفير البطارية).',()=>{natBatAsk()},'السماح','لاحقاً')}
+async function natOpenNotif(){const N=libNat();if(!N)return;try{await N.openNotifSettings();toast('فعّل «السماح بالإشعارات» وكل القنوات ثم ارجع للتطبيق')}catch(e){dbg(e)}}
+async function natExactAsk(){const N=libNat();if(!N)return;try{await N.requestExact();toast('فعّل «المنبّهات والتذكيرات» ثم ارجع للتطبيق')}catch(e){dbg(e)}}
+async function natTest(sec){const N=libNat();if(!N||!N.testNotify)return;try{await natRefresh();await N.testNotify({delay:sec});toast(sec?'سيصلك إشعار بعد '+sec+' ثانية — أغلق التطبيق من قائمة التطبيقات وانتظر':'أُرسل إشعار تجريبي')}catch(e){dbg(e);toast('تعذّر إرسال الإشعار التجريبي')}}
+/* بطاقة حالة الإشعارات: تُظهر ما يمنع وصولها والتطبيق مغلق، وزر إصلاح لكل بند */
+function natDiagHtml(){const d=natD;if(!natOn()||!d)return '';
+ const row=(ok,t,fix)=>`<div class="row" style="flex-wrap:nowrap;gap:8px;margin:7px 0;align-items:center"><span style="flex:1;line-height:1.5">${ok?'✅':'⚠️'} ${t}</span>${ok||!fix?'':`<button type="button" class="g" style="margin:0;width:auto;padding:7px 12px" onclick="${fix}">إصلاح</button>`}</div>`;
+ const sam=/samsung/i.test(d.brand||''),nx=d.next?new Date(d.next).toLocaleString(S.lang=='en'?'en-US':'ar',{weekday:'short',hour:'2-digit',minute:'2-digit'}):'';
+ return `<div class="c"><b>حالة الإشعارات والمنبّهات</b>
+ ${row(d.notif,'إذن الإشعارات','natAsk()')}${row(d.channels,'قنوات الإشعار غير مكتومة','natOpenNotif()')}${row(d.exact,'السماح بالمنبّهات الدقيقة','natExactAsk()')}${row(d.battery,'العمل في الخلفية (تجاهل توفير البطارية)','natBatAsk()')}
+ <div class="m" style="margin:6px 0">${d.count?'مجدوَل: '+d.count+' تنبيه'+(nx?' • التالي: '+nx:''):'لا توجد تنبيهات مجدولة'}</div>
+ ${sam?'<div class="m" style="margin:6px 0;line-height:1.7">سامسونغ: الإعدادات ← البطارية ← حدود الاستخدام في الخلفية ← <b>التطبيقات النائمة</b> و<b>التطبيقات التي لا تُسكَّن أبداً</b>: أضف «مثبت القرآن» إلى الثانية وأخرجه من الأولى.</div>':''}
+ <div class="row" style="flex-wrap:nowrap;gap:8px"><button type="button" class="g" style="flex:1;margin:0" onclick="natTest(0)">🔔 تجربة الآن</button><button type="button" style="flex:1;margin:0" onclick="natTest(60)">⏱ بعد دقيقة</button></div></div>`}
+async function natBatAsk(){const N=libNat();if(!N)return;try{await N.batteryOpen();toast('اختر «السماح» ليعمل المنبّه حتى بعد إغلاق التطبيق')}catch(e){dbg(e)}}
+/* ودجت «وِرد اليوم» على الشاشة الرئيسية (أندرويد، يحتاج نسخة تدعمه) */
+let widSig='',widT=0;
+function widData(){const n=new Date(),d=due(),td=S.logs.filter(l=>l.date==ymd(n)).length,tot=td+d.length,st=typeof streak=='function'?streak():0;
+ const w={t:'وِرد اليوم',s:(d.length?'متبقٍّ '+d.length+' من '+tot:tot?'أنجزت كل مهام اليوم ✓':'لا مهام لليوم')+(st>0?' • '+st+' يوم متواصل':''),p:tot?Math.round(td/tot*100):0,l:d.slice(0,3).map(t=>String(t.s||'').replace(/\s+/g,' ').trim().slice(0,48)).filter(Boolean),d:ymd(n)};
+ try{w.x=JSON.stringify(widExtra())}catch(e){dbg(e)}
+ return w}
+async function widSync(force){const N=libNat();if(!N||!N.setWidget||!(natD&&natD.widget))return;try{const w=widData(),sg=JSON.stringify(w);if(!force&&sg==widSig)return;widSig=sg;await N.setWidget(w)}catch(e){widSig='';dbg(e)}}
+function widQ(){clearTimeout(widT);widT=setTimeout(()=>widSync(),2000)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)widSync()});
+function natQ(){try{widQ()}catch(e){dbg(e)}if(!natOn())return;clearTimeout(natT);natT=setTimeout(()=>natSync(),1500)}
+function natBuild(){const out=[],now=Date.now();let id=1;
+ const msg=(h,m)=>(typeof MSG!='undefined'&&MSG.length)?MSG[(h*60+m)%MSG.length]:'حان الوقت';
+ (S.alarms||[]).filter(a=>a.on).forEach(a=>{const [h,m]=String(a.time).split(':').map(Number);if(isNaN(h)||isNaN(m))return;const title=a.k=='حفظ'?'📖 وقت الحفظ':'🔁 وقت المراجعة',body=msg(h,m);
+  if(a.once){const d=new Date();d.setHours(h,m,0,0);if(d.getTime()<=now)d.setDate(d.getDate()+1);out.push({id:id++,kind:'alarm',title,body,once:true,at:d.getTime()})}
+  else(a.days||[]).forEach(i=>out.push({id:id++,kind:'alarm',title,body,once:false,wd:i+1,h,m}))});
+ (S.rem||[]).filter(r=>!r.done&&Date.parse(r.at)>now).forEach(r=>out.push({id:id++,kind:'remind',title:'📌 تذكير: '+r.t,body:'حان موعد التذكير',once:true,at:Date.parse(r.at)}));
+ /* إشعار انتهاء مؤقّت المهمة/المتسابق والمؤقّت الرئيسي (يصل حتى والتطبيق مغلق أو ممسوح من الخلفية) */
+ [...(S.tasks||[]).filter(t=>t.tm).map(t=>[t.tm,t.s]),...(S.cont||[]).filter(c=>c.tm).map(c=>[c.tm,c.name])].forEach(([m,nm])=>{if(m.run&&!m.ex){const l=mLeft(m);if(l>0)out.push({id:id++,kind:'timer',title:'⏳ انتهى الوقت',body:String(nm||'المهمة'),once:true,at:Math.round((now+l*1000)/1000)*1000})}});
+ if(S.timer&&S.timer.run){const l=tL();if(l>0)out.push({id:id++,kind:'timer',title:'⏰ انتهى المؤقت',body:'انتهى الوقت المحدد',once:true,at:Math.round((now+l*1000)/1000)*1000})}
+ try{remDaily(now).forEach(x=>out.push({id:id++,kind:'daily',title:x.title,body:x.body,once:true,at:x.at}))}catch(e){dbg(e)}
+ /* «افتقدناك»: إشعار واحد بعد 24 ساعة من آخر مرة كان التطبيق فيها مفتوحاً (يتأجّل كلما فتحت التطبيق) — يعمل فقط مع نسخة الأندرويد التي تدعمه */
+ if(awayOn()&&natD&&natD.away)out.push({id:id++,kind:'away',title:'لقد افتقدناك، أين أنت؟',body:'وِردك ينتظرك — افتح التطبيق وأكمل من حيث توقفت.',once:true,at:Math.round((now+864e5)/6e4)*6e4});
+ return out}
+function awayOn(){try{return localStorage.getItem('awayOff')!=='1'}catch(e){return true}}
+function awaySet(on){try{localStorage.setItem('awayOff',on?'0':'1')}catch(e){}natSync(true)}
+document.addEventListener('visibilitychange',()=>{if(natOn())natSync(true)});
+setInterval(()=>{if(!document.hidden&&natOn())natSync(true)},18e5);
+async function natSync(force){const N=libNat();if(!N||!N.setSchedule)return;
+ const out=natBuild(),sig=JSON.stringify(out.map(({id,...r})=>r));if(!force&&sig==natSig)return;natSig=sig;
+ try{await N.setSchedule({items:out})}catch(e){natSig='';dbg(e)}}
+
+/* ===== المكتبة: التخزين (IndexedDB)، السلة، البحث والفرز، الصور المصغّرة، المشاركة/الحفظ، قائمة الكتب والتحديد ===== */
 /* ===== المكتبة: ملفات وكتب على جهازك فقط (IndexedDB) — بلا سحابة — + قارئ PDF احترافي داخل التطبيق ===== */
 Object.assign(IC,{share:'<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="m8.2 10.8 7.6-4.1M8.2 13.2l7.6 4.1"/>',minus:'<path d="M5 12h14"/>',x:'<path d="m6 6 12 12M18 6 6 18"/>',eye:'<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
  lbSearch:'<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
@@ -2357,50 +2533,6 @@ function libKill(id){const m=libM_(id);if(!m)return;ask(m.dev?'إزالة «'+m.
 function libEmpty(){const t=libM.filter(m=>m.trashAt);if(!t.length)return;ask('إفراغ السلة؟ سيُحذف '+t.length+' ملف نهائياً ولا يمكن التراجع.',async()=>{for(const m of t){try{await libDestroy(m)}catch(e){dbg(e)}}toast('أُفرغت السلة');draw()},'نعم، أفرغ السلة')}
 function libDays(v){libCfgSet({days:Math.max(1,Math.min(365,+v||7))});libPurge();toast('مدة السلة: '+libDw(libCfg().days));draw()}
 async function libFav(id){const m=libM_(id);if(!m)return;m.fav=!m.fav;await libPut(m);libSX();draw()}
-
-/* ---------- pdf.js: نسخة محلية بجانب التطبيق (سريعة وتعمل بلا إنترنت)، وإن غابت فمن الشبكة ---------- */
-function libPdfJs(){if(libPdfP)return libPdfP;
- libPdfP=(async()=>{const mod=await import(new URL('pdf.min.mjs',document.baseURI).href);mod.GlobalWorkerOptions.workerSrc=new URL('pdf.worker.min.mjs',document.baseURI).href;libPdfV='6.2.108';return mod})().catch(e=>{libPdfP=null;throw e});return libPdfP}
-const libWarm=()=>{if(libWarmed)return;libWarmed=1;(window.requestIdleCallback||setTimeout)(()=>libPdfJs().then(libResProbe).catch(dbg))};
-/* عامل pdf.js واحد مشترك: لا يُنشأ عامل جديد (وتحليل ملف 1.3MB) عند كل فتح */
-let libWk=null;
-function libWorker(lib){try{if(libWk&&libWk.destroyed)libWk=null;if(!libWk&&lib&&lib.PDFWorker)libWk=new lib.PDFWorker({name:'qm'});return libWk||undefined}catch(e){libWk=null;return undefined}}
-/* موارد pdf.js (cmaps/خطوط/wasm): تُفحص في الخلفية (محلياً ثم CDN) ولا يُنتظر أي شبكة عند فتح الكتاب؛ إن لم تتوفر تُترك فارغة فلا تعلّق الصفحة الأولى */
-let libRes=null,libResP=null;
-function libResProbe(){if(libResP)return libResP;
- libResP=(async()=>{const ok=async b=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),2500);try{const r=await fetch(b+'standard_fonts/FoxitSerif.pfb',{method:'HEAD',signal:c.signal});return r.ok&&!/html/i.test(r.headers.get('content-type')||'')}catch(e){return false}finally{clearTimeout(t)}};
-  let b=null;const loc=new URL('pdfjs/',document.baseURI).href,cdn='https://cdn.jsdelivr.net/npm/pdfjs-dist@'+(libPdfV||'6.2.108')+'/';
-  if(await ok(loc))b=loc;else if(navigator.onLine!==false&&await ok(cdn))b=cdn;
-  libRes=b?{cMapUrl:b+'cmaps/',cMapPacked:true,standardFontDataUrl:b+'standard_fonts/',wasmUrl:b+'wasm/',iccUrl:b+'iccs/'}:{};return libRes})().catch(()=>(libRes={}));return libResP}
-const libLowMem=()=>{try{return natIs()||!!(navigator.deviceMemory&&navigator.deviceMemory<=6)}catch(e){return false}};
-/* قراءة على الطلب (نطاقات 64KB) بدل تحميل الملف كله؛ سقف لحجم الصور؛ لا جلب تلقائي لباقي الصفحات */
-function libDocOpts(lib,ck){const o=Object.assign({isEvalSupported:false,enableXfa:false,stopAtErrors:false,disableAutoFetch:true,disableStream:false,rangeChunkSize:ck||65536,maxImageSize:libLowMem()?6.4e7:1.2e8},libRes||{}),w=libWorker(lib);if(w)o.worker=w;return o}
-/* مصدر الملف: size + read(begin,end) يقرأ جزءاً فقط (Blob.slice أو طلب Range لملف الجهاز) + full() احتياطي */
-function libBlobSrc(b){return{size:b.size,read:async(a,e)=>new Uint8Array(await b.slice(a,e).arrayBuffer()),full:async()=>b}}
-const libB2U=t=>{if(!t)return new Uint8Array(0);const b=atob(t),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
-/* ملف الجهاز: قراءة نطاقات حقيقية عبر الإضافة الأصلية (خادم Capacitor يتجاهل Range ويُرجع الملف كاملاً فيُفسد القراءة)؛ وإلا الملف كاملاً */
-async function libDevSrc(m){const N=libNat(),CK=524288;
- if(N&&N.readRange){try{const r0=await N.readRange({path:m.dev,offset:0,length:CK}),sz=+r0.size||0;
-  if(sz>0){const first=libB2U(r0.data);if(first.length!=Math.min(CK,sz))throw new Error('first '+first.length);
-   return{size:sz,first,chunk:CK,read:async(a,e)=>{for(let k=0;;k++){try{const r=await N.readRange({path:m.dev,offset:a,length:e-a}),u=libB2U(r.data);if(u.length!=Math.min(e,sz)-a)throw new Error('short '+u.length);return u}catch(x){if(k)throw x;await new Promise(r=>setTimeout(r,150))}}},full:()=>libDevBlob(m)}}}catch(e){dbg(e,'readRange')}}
- return null}
-async function libGetS(m){if(m.dev){try{const s=await libDevSrc(m);if(s)return s}catch(e){dbg(e)}}const b=await libGetB(m);return b?libBlobSrc(b):null}
-async function libSrc(m){if(!libHas(m)){toast('هذا الملف لم يعد موجوداً على الجهاز — احذفه وأضفه من جديد');return null}const s=await libGetS(m);if(!s)toast('تعذّر قراءة الملف من الجهاز');return s}
-async function libOpenDoc(s,onTask,onProg,dead){
- const lib=await libPdfJs();if(typeof Blob!='undefined'&&s instanceof Blob)s=libBlobSrc(s);
- await Promise.race([libResProbe(),new Promise(r=>setTimeout(r,1200))]);
- let pwc=0;const gone=()=>!!(dead&&dead()),pwErr=()=>{const e=new Error('password');e.name='PasswordException';return e};
- const start=o=>{const task=lib.getDocument(Object.assign(libDocOpts(lib,s.chunk),o));task.onPassword=(cb,why)=>{const p=prompt(trL(why==2?'كلمة السر غير صحيحة، أعد المحاولة':'هذا الملف محمي بكلمة سر'));if(p)cb(p);else{pwc=1;task.destroy()}};if(onProg)task.onProgress=onProg;if(onTask)onTask(task);return task};
- if(lib.PDFDataRangeTransport&&s.size>262144&&s.read){let t1=null,rej=null;const bad=new Promise((_,no)=>{rej=no});bad.catch(()=>{});
-  try{const first=s.first||await s.read(0,Math.min(s.size,65536));if(gone())throw new Error('abort');
-   class RT extends lib.PDFDataRangeTransport{requestDataRange(a,e){s.read(a,e).then(d=>{if(!gone())this.onDataRange(a,d)}).catch(x=>{dbg(x);rej(x)})}abort(){}}
-   t1=start({range:new RT(s.size,first)});
-   return await Promise.race([t1.promise,bad,new Promise((_,no)=>setTimeout(()=>no(new Error('range timeout')),20000))])}
-  catch(e){if(t1){try{t1.destroy()}catch(x){}}if(pwc)throw pwErr();if(e&&e.name=='PasswordException')throw e;if(gone())throw e;dbg(e)}}
- if(gone())throw new Error('abort');
- const b=await s.full(),t2=start({data:new Uint8Array(await b.arrayBuffer())});
- try{return await t2.promise}catch(e){if(pwc)throw pwErr();throw e}}
-const libCanvas=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));const x=c.getContext('2d',{alpha:false});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);return[c,x]};
 var libTQc=0,libTK=null,libTAb=0,libThU={},libThQ=new Set();
 const LIB_PX='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 /* المصغّرات: Blob مستقل (160px، جودة 0.6) في مخزن thumb، يُعرض عبر ObjectURL ويُحرَّر عند مغادرة تبويب المكتبة */
@@ -2566,429 +2698,6 @@ function libPage(){
  const pc=hero?libPct(hero):0;
  const hr=hero?`<div class="lbR" role="button" tabindex="0" onclick="libOpen('${esc(hero.id)}')"><div class="lbc-w">${libCover(hero)}</div><div class="lbRi"><span class="lbRk">تابع القراءة</span><b>${esc(libTitle(hero))}</b><span class="m">${libIsDoc(hero)?'وثيقة Word':'صفحة '+hero.lp+' من '+hero.np}</span><div class="lbRp"><i class="lbRb"><b style="width:${pc}%"></b></i><em>${pc}%</em></div><span class="lbRg">متابعة ${svg('lbL')}</span></div></div>`:'';
  return `${libSelBars()}${top}${hr}<div class="lbFt"><div class="lbSeg">${seg}</div>${sort}</div>${trT}<div id="libGrid" class="${cfg.view=='l'||libTabF=='tr'?'lbG lbL':'lbG'}${libSel?' lbS1':''}">${libList()}</div>`}
-
-/* ---------- قارئ PDF ---------- */
-let LV=null;
-const lvLoadNote=(t,p)=>{const s=document.querySelector('#lvLd span');if(s&&t)s.textContent=t;if(p!=null){const i=document.querySelector('#lvLd .lvlb i');if(i)i.style.width=p+'%'}};
-const lvProg=o=>{try{if(o&&o.total>0&&LV&&!LV.pdf)lvLoadNote('',20+Math.min(55,Math.round(o.loaded/o.total*55)))}catch(e){}};
-const LV_COL=['#111111','#e53935','#1e88e5','#2e7d32','#fb8c00','#8e24aa','#ffd600'],LV_W={pen:[2.5,5,9],hl:[16,26,40],ul:[2.5,4.5,7],txt:[22,30,42],er:[10,18,30]};
-const lvPrefs=()=>{const d={dir:'v',bg:'orig',snap:false,zf:false,keep:false,sz:1,es:24,ew:false,fl:1,fx:'slide',tz:false,two:false,cc:'',cols:{pen:'#e53935',hl:'#ffd600',ul:'#e53935',txt:'#111111'}};try{const o=Object.assign(d,JSON.parse(localStorage.getItem('libVP')||'{}'));o.cols=Object.assign({pen:'#e53935',hl:'#ffd600',ul:'#e53935',txt:'#111111'},o.cols);o.fx='slide';o.fl=1;return o}catch(e){return d}};
-const lvPrefSet=o=>{try{localStorage.setItem('libVP',JSON.stringify(Object.assign(lvPrefs(),o)))}catch(e){}};
-async function libView(id,sp){try{await libView1(id,sp)}catch(e){dbg(e);if(LV&&LV.m&&LV.m.id==id){lvClose(true);toast('تعذّر فتح الكتاب')}}}
-async function libView1(id,sp){const m=libM_(id);if(!m||LV)return;libThumbAbort();const P=lvPrefs();try{sessionStorage.setItem('qmLV',JSON.stringify({id,p:sp||m.lp||1}))}catch(e){}
- const L=LV={m,pdf:null,np:m.np||1,cur:Math.max(1,sp||m.lp||1),dir:P.dir,bg:P.bg,snap:P.snap,zf:!!P.zf,keep:P.keep,z:1,ed:false,tool:null,cols:P.cols,sz:P.sz,es:Math.max(8,Math.min(72,+P.es||24)),ew:!!P.ew,fz:1,sb:null,fl:P.fl,fx:P.fx||'slide',tz:!!P.tz,two:!!P.two,cc:P.cc||'',ar:0,anim:0,undo:[],redo:[],live:null,ta:null,ign:0,els:[],done:new Set(),run:new Set(),want:new Set(),stale:new Set(),ratio:1.414,wake:null,obs:null,raf:0,st:0,sheet:'',nt:'th',busy:0,txt:{},fid:0,padT:60,padB:110,lt:0,pz:0,tp:{t:0,x:0,y:0,tm:0}};
- lvBuild();
- lvLoadNote('جارٍ قراءة الملف من الجهاز…',8);const s=await libSrc(m);if(LV!==L)return;if(!s){lvClose(true);return}lvLoadNote('جارٍ فتح المستند…',20);
- /* فتح أصلي أولاً (أندرويد): الصفحة من PdfRenderer مباشرة، وpdf.js بالخلفية. أي فشل ⇒ الطريقة القديمة أدناه */
- {let F=null;try{F=await libFastOpen(L,m,s)}catch(e){dbg(e,'fast');qlog('fast:fail',String(e&&e.message||e));F=null}
-  if(LV!==L){try{F&&F.destroy()}catch(e){}return}
-  if(F){const wh=await F.getPage(L.cur).then(p=>p.getViewport({scale:1})).catch(()=>null);
-   if(wh&&wh.width>0){L.pdf=F;L.np=F.numPages;L.cur=Math.min(L.cur,L.np);L.ratio=wh.height/wh.width;L.natR=F._path;L.natP=Promise.resolve(F._path);L.natS=1;L.fast=1;qlog('open:fast',{np:L.np});
-    if(m.np!=L.np){m.np=L.np;libPut(m)}lvLoadNote('',100);lvLayout();const ld0=$('#lvLd');if(ld0){ld0.classList.add('out');setTimeout(()=>ld0.remove(),300)}libLazyKick(L);return}
-   try{F.destroy()}catch(e){}}}
- let pdf=null,p1=null,tk=null,late=false;const T0=performance.now();qJank();qlog('open:start',{n:m.name&&m.name.slice(0,40),size:s.size,range:!!s.read&&s.size>262144});
- const attempt=async(t1,t2)=>{late=false;tk=null;pdf=null;p1=null;const t0=performance.now();
-  pdf=await Promise.race([libOpenDoc(s,t=>{tk=t;if(late)try{t.destroy()}catch(e3){}},lvProg,()=>LV!==L||late),new Promise((_,no)=>setTimeout(()=>no(new Error('timeout-open')),t1))]);
-  qlog('open:doc',{ms:Math.round(performance.now()-t0),np:pdf.numPages});lvLoadNote('جارٍ تجهيز الصفحة الأولى…',80);
-  p1=await Promise.race([pdf.getPage(1),new Promise((_,no)=>setTimeout(()=>no(new Error('timeout-p1')),t2))]);qlog('open:p1',{ms:Math.round(performance.now()-t0)})};
- const cleanup=()=>{late=true;try{tk&&tk.destroy()}catch(e2){}try{pdf&&pdf.destroy()}catch(e2){}pdf=null;tk=null};
- let err=null;try{await attempt(20000,12000)}catch(e){err=e;dbg(e,'open1');cleanup();if(LV!==L)return;}
- if(err){if(LV!==L)return;const pw=err&&err.name=='PasswordException';qlog('open:fail',String(err&&err.message));lvClose(true);toast(pw?'لم تُدخل كلمة سر صحيحة':'تعذّر قراءة الملف — سيُفتح بتطبيق آخر');if(!pw){const bb=await libBlob(m);if(bb)libShow(bb,m.name)}return}
- if(LV!==L){try{pdf.destroy()}catch(e){}return}
- L.pdf=pdf;L.lib=await libPdfJs();L.np=pdf.numPages;L.cur=Math.min(L.cur,L.np);if(p1){const v=p1.getViewport({scale:1});L.ratio=v.height/v.width}qlog('open:ready',{ms:Math.round(performance.now()-T0)});L.natP=libNatPrep(L,s);L.natP.then(()=>{L.natS=1;if(LV===L)lvIdle()},()=>{L.natS=1});
- if(LV!==L)return;if(m.np!=L.np){m.np=L.np;libPut(m)}
- lvLoadNote('',100);lvLayout();const ld=$('#lvLd');if(ld){ld.classList.add('out');setTimeout(()=>ld.remove(),300)}}
-function lvBuild(){const o=document.createElement('div');o.id='libV';o.className='lv bg-'+LV.bg+' fx-'+LV.fx+(LV.dir=='h'?' hz':'')+(libLowMem()?' lite':'');
- o.innerHTML=`<div class="lvpr" id="lvPr"><i></i></div><div class="lvs v" id="lvS" tabindex="-1"><div class="lvw" id="lvW"></div></div>
- <div class="lvt"><button type="button" class="lvx" onclick="lvClose()" aria-label="إغلاق">${svg('x')}</button><div class="lvn"><b>${esc(libTitle(LV.m))}</b><span id="lvSub" onclick="lvGoAsk()"></span></div><button type="button" class="lvx nb" id="lvBm" onclick="lvMark()" aria-label="علامة">${svg('lbMark')}</button><button type="button" class="lvx nb" onclick="lvTheme()" aria-label="الوضع الليلي">${svg('lbMoon')}</button><button type="button" class="lvx nb lvfs" onclick="lvFull()" aria-label="ملء الشاشة">${svg('lbFull')}</button><button type="button" class="lvx nb" onclick="lvRot()" aria-label="تدوير الشاشة">${svg('lbRot')}</button><button type="button" class="lvx nb" onclick="lvSheet('set')" aria-label="الإعدادات">${svg('sliders')}</button><button type="button" class="lvx ed2" id="lvUn" onclick="lvUndo()" aria-label="تراجع">${svg('lbUndo')}</button><button type="button" class="lvx ed2" id="lvRe" onclick="lvRedo()" aria-label="إعادة">${svg('lbRedo')}</button><button type="button" class="lvx ed2 lvdn2" onclick="lvEdToggle(false)">تم</button></div>
- <div class="lvb"><div class="lvsc"><input id="lvA" class="lvpi" type="number" inputmode="numeric" min="1" value="1" onfocus="this.select()" onchange="lvGo(this.value,false)" aria-label="رقم الصفحة"><input type="range" id="lvR" min="1" max="${LV.np}" value="${LV.cur}" dir="rtl" aria-label="الصفحة" oninput="lvScrub(this.value)"><span id="lvB">${LV.np}</span></div>
-  <div class="lvdk"><button type="button" onclick="lvSheet('nav','th')">${svg('lbThumbs')}<span>الصفحات</span></button><button type="button" onclick="lvSheet('nav','toc')">${svg('lbList')}<span>الفهرس</span></button><button type="button" onclick="lvSheet('nav','mk')">${svg('lbMark')}<span>العلامات</span></button><button type="button" class="lvedb" onclick="lvEdToggle(true)">${svg('lbPen')}<span>تعديل</span></button></div><div class="lve" id="lvE"></div></div>
- <button type="button" class="lvtc" id="lvTc" onclick="lvTopCol()" aria-label="طيّ/إظهار الشريط العلوي"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
- <div class="lvld" id="lvLd"><div class="lvsp"></div><b>${esc(libTitle(LV.m))}</b><span>جارٍ فتح الكتاب…</span><div class="lvlb"><i></i></div><button type="button" class="lvcn" onclick="lvClose(true)">إلغاء</button></div>
- <div class="lvza2" id="lvZa"><button type="button" class="n" onclick="lvStepZ(1)" aria-label="الصفحة التالية"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="p" onclick="lvStepZ(-1)" aria-label="الصفحة السابقة"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button></div>
- <div class="lvbk" id="lvBk" onclick="lvBkTap()"></div><div class="lvp" id="lvP"></div>`;
- document.body.appendChild(o);o.addEventListener('scroll',()=>{if(o.scrollTop||o.scrollLeft){o.scrollTop=0;o.scrollLeft=0}},{passive:true});lvPads();lvUi();lvTouch();lvSnapInit();document.addEventListener('keydown',lvKey);if(LV.keep)lvWake(true);try{$('#lvS').focus({preventScroll:true})}catch(e){}}
-function lvPads(){const o=$('#libV');if(!o)return;const t=$('.lvt'),b=$('.lvb');LV.padT=o.classList.contains('lvtcol')?12:Math.round(t.offsetHeight+(parseFloat(getComputedStyle(t).top)||0))+6;LV.padB=o.classList.contains('lvecol')?10:Math.round(b.offsetHeight+(parseFloat(getComputedStyle(b).bottom)||0))+6;o.style.setProperty('--pt',LV.padT+'px');o.style.setProperty('--pb',LV.padB+'px');$('#lvS').style.scrollPaddingTop=LV.padT+'px';$('#lvS').style.scrollPaddingBottom=LV.padB+'px'}
-const lvFit=()=>!!LV&&(LV.dir=='h'||(LV.dir=='v'&&window.innerHeight>=window.innerWidth*.9));
-function lvLayout(){qlog('layout',LV.np+' pages');const S=$('#lvS'),W=$('#lvW'),h=LV.dir=='h',fit=lvFit();LV.lf=fit;clearTimeout(LV.fzt);LV.fz=1;LV.sb=null;lvPads();S.className='lvs '+(h?'h':'v')+(LV.snap&&!h?' snap':'')+(fit&&!h?' fit':'')+(h&&LV.two?' two':'');W.style.width=fit?'':(LV.z*100)+'%';W.innerHTML='';LV.els=[];LV.done=new Set();LV.run=new Set();LV.want=new Set();LV.stale=new Set();
- const fr=document.createDocumentFragment();for(let i=1;i<=LV.np;i++){const g=document.createElement('div');g.className='lvg';g.dataset.p=i;g.innerHTML='<div class="lvi"></div>';g._i=g.firstChild;if(!fit)g.style.aspectRatio='1/'+LV.ratio;LV.els.push(g);fr.appendChild(g)}
- W.appendChild(fr);$('#libV').classList.toggle('hz',h);lvObserve();S.removeEventListener('scroll',lvScroll);S.addEventListener('scroll',lvScroll,{passive:true});
- requestAnimationFrame(()=>{lvGo(LV.cur,false);lvSizes()})}
-function lvObserve(){if(LV.obs)LV.obs.disconnect();const h=LV.dir=='h';LV.obs=new IntersectionObserver(es=>{if(!LV)return;es.forEach(e=>{const i=+e.target.dataset.p;if(e.isIntersecting)LV.want.add(i);else{LV.want.delete(i);lvFree(i)}});lvPump()},{root:$('#lvS'),rootMargin:h?(LV.two?'0px 55%':'0px 100%'):((typeof libLowMem=='function'&&libLowMem())?'50% 0px':'100% 0px')});LV.els.forEach(g=>LV.obs.observe(g))}
-function lvPump(){if(!LV||!LV.pdf)return;while(LV.busy<((typeof libLowMem=='function'&&libLowMem())?1:2)){let best=0,bd=1e9;LV.want.forEach(i=>{if(LV.run.has(i)||LV.done.has(i)&&!LV.stale.has(i))return;const gg=LV.els[i-1];if(gg&&gg._nx>Date.now())return;const d=Math.abs(i-LV.cur);if(d>2&&lvFit()&&typeof libLowMem=='function'&&libLowMem())return;if(d<bd){bd=d;best=i}});if(!best)break;lvDraw(best)}}
-const libU2B=u=>{let t='';for(let i=0;i<u.length;i+=0x8000)t+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(t)};
-/* رسم أصلي عبر PdfRenderer في أندرويد: الملف يُنسخ للكاش مرة واحدة عند فتح الكتاب فقط (لا شيء عند فتح التطبيق)، ويبقى pdf.js احتياطياً */
-/* نسخ الكتاب المخزّن إلى كاش أندرويد: مرة واحدة وبالخلفية؛ لا يوقف رسم الصفحة الأولى، ولا يعود من الصفر إن أُغلق الكتاب ثم فُتح أثناء النسخ.
-   نسخة كتاب آخر تُلغي نسخة السابق (حتى لا يحذف تنظيف الكاش ملفاً قيد الكتابة). */
-let NATCP={},NATTOK=0,NATN=0,NATFU=1;
-function libNatCopy(m,s){const N=libNat(),k=m.id+':'+s.size;if(NATCP[k])return NATCP[k];const tok=++NATTOK;
- const pr=(async()=>{const r=await N.cacheBegin({id:m.id,size:s.size});if(r.ready)return r.path;const b=await s.full(),CH=1572864;
-  for(let o=0;o<b.size;o+=CH){if(tok!==NATTOK)return null;const u=new Uint8Array(await b.slice(o,o+CH).arrayBuffer());await N.cacheAppend({path:r.path,data:libU2B(u)});await new Promise(f=>setTimeout(f,LV?0:30))}
-  return tok===NATTOK?r.path:null})();
- NATCP[k]=pr;const done=()=>{if(NATCP[k]===pr)delete NATCP[k]};pr.then(done,done);return pr}
-async function libNatPrep(L,s){const N=libNat();if(!(N&&N.pdfRender&&N.pdfInfo&&N.cacheBegin&&natIs()))return null;
- try{let p=L.m.dev;if(!p){if(!(s&&s.full))return null;p=await libNatCopy(L.m,s);if(!p||LV!==L)return null}
-  const info=await N.pdfInfo({path:p});if(!info||info.pages!=L.np){qlog('nat:pages',(info&&info.pages)+'/'+L.np);return null}L.natR=p;qlog('nat:ready');lvNatUp(L);return p}catch(e){dbg(e,'natprep');qlog('nat:prep-fail',String(e&&e.message||e));L.natOff=true;return null}}
-/* لما يجهز الرسم الأصلي بعد أن رُسمت صفحات بـ pdf.js: تُعاد الصفحات الظاهرة بالأصلي بصمت (الصورة القديمة تبقى حتى تُستبدل) */
-function lvNatUp(L){if(LV!==L||!L.natR||L.natOff)return;let n=0;L.done.forEach(i=>{const g=L.els[i-1];if(g&&!g._nat){L.stale.add(i);n++}});
- L.want.forEach(i=>{const g=L.els[i-1];if(g&&g._nx>Date.now()){g._fail=0;g._nx=0;const rb=g._i&&g._i.querySelector('.lvrt');if(rb)rb.remove();n++}});qlog('nat:up',n);if(n)lvPump()}
-async function libNatDraw(L,i,c,x,o){if(L.natOff||!L.natP)return false;try{let p=L.natR;if(!p){if(L.natGr)return false;
-   /* مهلة قصيرة تكفي ملفاً جاهزاً بالكاش أو ملف جهاز؛ بعدها pdf.js يرسم فوراً ولا ننتظر نسخ الكتاب كله */
-   p=await Promise.race([L.natP,new Promise(f=>setTimeout(()=>f(null),L.m.dev?4000:700))]);if(!p){L.natGr=1;qlog('nat:wait-none');return false}}
-  if(!p||L.natOff)return false;
-  const N=libNat(),t0=performance.now(),rq=async fu=>{const r=await Promise.race([N.pdfRender(Object.assign({path:p,page:i-1,q:88},o,fu?{file:true}:{})),new Promise((_,no)=>setTimeout(()=>no(new Error('nat timeout')),20000))]);
-   const im=new Image();im.src=r.path?libFileUrl(r.path)+'?n='+(++NATN):'data:image/jpeg;base64,'+r.data;await im.decode();return im};
-  let im=null;if(NATFU){try{im=await rq(true)}catch(e){if(/nat timeout|page range|too big|render:/.test(String(e&&e.message||e)))throw e;NATFU=0;qlog('nat:file-off',String(e&&e.message||e))}}
-  if(!im)im=await rq(false);
-  x.drawImage(im,0,0,c.width,c.height);L.natBad=0;qlog('nat:ok',i+' '+Math.round(performance.now()-t0)+'ms');return true}
- catch(e){L.natBad=(L.natBad||0)+1;dbg(e,'natdraw');qlog('nat:fail',String(e&&e.message||e));if(L.natBad>=2)L.natOff=true;return false}}
-async function lvDraw(i){const L=LV,g=L.els[i-1];if(!g||g._nx>Date.now())return;L.run.add(i);L.busy++;const k=g._k=(g._k||0)+1;qlog('draw:s',i);
- try{const pg=await Promise.race([L.pdf.getPage(i),new Promise((_,no)=>setTimeout(()=>no(new Error('page timeout')),30000))]);if(LV!==L||g._k!==k)return;const v1=pg.getViewport({scale:1}),S=$('#lvS'),h=lvFit();if(!h)lvRatio(g,i,v1);else g._r=v1.height/v1.width;g._pw=v1.width;
-  const cssW=h?Math.max(50,Math.min(lvTw()?S.clientWidth/2:S.clientWidth,(S.clientHeight-L.padT-L.padB)*v1.width/v1.height)):g.clientWidth,dpr=Math.min(window.devicePixelRatio||1,2);let sc=cssW/v1.width*dpr;const bz=1;const px=v1.width*v1.height*sc*sc,cap=(libLowMem()?2.2e6:3.2e6)*libCapK*((innerWidth>innerHeight&&libLowMem())?.62:1);if(px>cap)sc*=Math.sqrt(cap/px);
-  const vp=pg.getViewport({scale:sc}),[c,x]=libCanvas(vp.width,vp.height);if(h){c.style.width=Math.round(cssW)+'px';c.style.height='auto'}
-  qlog('render:s',i+' '+c.width+'x'+c.height);const t0=performance.now(),nd=await libNatDraw(L,i,c,x,{width:c.width});if(LV!==L||g._k!==k)return;if(!nd){const t=pg.render({canvasContext:x,viewport:vp});g._t=t;await Promise.race([t.promise,new Promise((_,no)=>setTimeout(()=>{try{t.cancel()}catch(x2){}no(new Error('render timeout'))},30000))]);if(LV!==L||g._k!==k)return}
-  libSlow('draw',i,performance.now()-t0,c.width+'x'+c.height);qlog('draw:e',i+' '+Math.round(performance.now()-t0)+'ms');g._fail=0;g._nx=0;g._nat=nd?1:0;const rb=g._i.querySelector('.lvrt');if(rb)rb.remove();lvPut(g,c);g.classList.add('ok');lvAnRender(i);L.done.add(i);L.stale.delete(i);if(!nd&&L.natR&&!L.natOff)L.stale.add(i);lvTrim();if(pg._lz){g._tlp={v1,cssW};lvTlLazy(L,i)}else await lvTL(L,pg,g,v1,cssW,k);try{pg.cleanup()}catch(e){}}
- catch(e){if(!(e&&e.name=='RenderingCancelledException')&&g._k===k){dbg(e);g._fail=(g._fail||0)+1;if(g._fail<3){g._nx=Date.now()+g._fail*700;setTimeout(()=>{if(LV===L)lvPump()},g._fail*700+40)}else{g._nx=9e15;lvFailUi(g,i)}}}
- finally{L.run.delete(i);L.busy--;if(LV===L){lvPump();lvIdle()}}}
-function lvFailUi(g,i){if(!g._i||g._i.querySelector('.lvrt'))return;qlog('draw:fail',{i});const b=document.createElement('button');b.type='button';b.className='lvrt';b.textContent='تعذّر عرض الصفحة — اضغط لإعادة المحاولة';b.onclick=ev=>{ev.stopPropagation();lvRetry(i)};g._i.appendChild(b);}
-function lvRetry(i){const g=LV&&LV.els[i-1];if(!g)return;g._fail=0;g._nx=0;const b=g._i.querySelector('.lvrt');if(b)b.remove();LV.done.delete(i);LV.want.add(i);lvPump()}
-function lvFree(i){const g=LV&&LV.els[i-1];if(!g)return;g._k=(g._k||0)+1;g._fail=0;g._nx=0;const rb=g._i&&g._i.querySelector('.lvrt');if(rb)rb.remove();try{g._t&&g._t.cancel()}catch(e){}g._t=null;lvTileDel(g);const c=g._i&&g._i.querySelector('canvas');if(c){c.width=c.height=0;c.remove()}const tl=g._i&&g._i.querySelector('.textLayer');if(tl)tl.remove();g.classList.remove('ok');LV.done.delete(i);LV.stale.delete(i)}
-/* نافذة الذاكرة: لا يبقى مرسوماً إلا ما هو ظاهر + الصفحة السابقة والتالية (cur-1 .. cur+1)، وما سواه يُحرَّر فوراً */
-function lvTrim(){const L=LV;if(!L)return;const k=lvTw()?2:1,keep=new Set(L.want);for(let d=-1;d<=k;d++)keep.add(L.cur+d);[...L.done].forEach(i=>{if(!keep.has(i)&&!L.run.has(i))lvFree(i)})}
-/* رسم استباقي صامت للصفحة التالية ثم السابقة في وقت خمول المعالج، فيصبح التقليب فورياً */
-function lvIdle(){const L=LV;if(!L||!L.pdf||L.busy||L.idl)return;if(L.natP&&!L.natS&&!L.m.dev)return;L.idl=1;(window.requestIdleCallback||(f=>setTimeout(f,350)))(()=>{L.idl=0;if(LV!==L||L.busy||L.anim||L.fz>1||!L.pdf)return;for(const d of (lvTw()?[2,-1,3]:[1,-1])){const i=L.cur+d;if(i<1||i>L.np||L.run.has(i)||(L.done.has(i)&&!L.stale.has(i)))continue;lvDraw(i);break}},{timeout:1500})}
-function lvRatio(g,i,v1){if(lvFit())return;const r=v1.height/v1.width,c=g._r||LV.ratio;if(Math.abs(r-c)/c<.004)return;const S=$('#lvS'),b=g.offsetHeight;g._r=r;g.style.aspectRatio='1/'+r;if(LV.m.an&&LV.m.an[i])lvAnRender(i);if(i<LV.cur){const d=g.offsetHeight-b;if(d)S.scrollTop+=d}}
-async function lvSizes(){const L=LV;if(!L||lvFit()||L.np>60)return;for(let s=1;s<=L.np;s+=4){while(LV===L&&L.busy)await new Promise(r=>setTimeout(r,250));if(LV!==L)return;const ids=[];for(let i=s;i<s+4&&i<=L.np;i++)ids.push(i);await Promise.all(ids.map(async i=>{try{const pg=await L.pdf.getPage(i);if(LV===L&&L.dir=='v')lvRatio(L.els[i-1],i,pg.getViewport({scale:1}))}catch(e){}}));await new Promise(r=>setTimeout(r,120))}}
-function lvScroll(){if(LV&&!LV.lf&&LV.z>=1.6)lvTileSoon();if(!LV||LV.raf||LV.anim||LV.rzp)return;LV.raf=requestAnimationFrame(()=>{if(!LV)return;LV.raf=0;if(LV.rzp)return;const S=$('#lvS'),h=LV.dir=='h';let best=LV.cur;
-  if(!h){const y=S.scrollTop+LV.padT+(S.clientHeight-LV.padT-LV.padB)*.3;let lo=0,hi=LV.np-1;while(lo<hi){const mid=(lo+hi+1)>>1;if(LV.els[mid].offsetTop<=y)lo=mid;else hi=mid-1}best=lo+1}
-  else{const r=S.getBoundingClientRect(),line=(r.left+r.right)/2;let bd=1e9;for(let i=Math.max(1,LV.cur-6);i<=Math.min(LV.np,LV.cur+6);i++){const q=LV.els[i-1].getBoundingClientRect(),d=Math.abs((q.left+q.right)/2-line);if(d<bd){bd=d;best=i}}if(bd>r.width)for(let i=1;i<=LV.np;i++){const q=LV.els[i-1].getBoundingClientRect(),d=Math.abs((q.left+q.right)/2-line);if(d<bd){bd=d;best=i}}}
-  if(lvTw()&&best%2==0)best--;
-  if(best!=LV.cur){LV.cur=best;lvUi();lvSave();lvPump()}})}
-function lvUi(){if(!LV)return;const s=$('#lvSub'),r=$('#lvR'),a=$('#lvA'),bb=$('#lvB'),bm=$('#lvBm'),pct=LV.np>1?Math.round((LV.cur-1)/(LV.np-1)*100):100;if(s)s.textContent='صفحة '+LV.cur+' من '+LV.np+' • '+pct+'%';if(r){r.max=LV.np;r.value=LV.cur}if(a&&document.activeElement!==a)a.value=LV.cur;if(bb)bb.textContent=LV.np;{const pr=$('#lvPr i');if(pr)pr.style.width=pct+'%'}if(bm)bm.classList.toggle('on',(LV.m.bk||[]).includes(LV.cur))}
-const lvTw=()=>!!LV&&!!LV.two&&LV.dir=='h';
-function lvJump(n){const g=LV.els[n-1],S=$('#lvS');if(!g)return;if(LV.dir=='v'){S.scrollTo({top:Math.max(0,g.offsetTop-LV.padT),behavior:'auto'})}else{const r=S.getBoundingClientRect(),q=g.getBoundingClientRect();S.scrollTo({left:S.scrollLeft+(lvTw()?(q.right-r.right):((q.left+q.right)/2-(r.left+r.right)/2)),behavior:'auto'})}}
-function lvGo(n,smooth){if(!LV)return;n=Math.max(1,Math.min(LV.np,Math.round(+n)||1));if(lvTw()&&n%2==0)n--;lvAnimStop(1);if(LV.fz>1)lvStageReset();const ms=smooth&&Math.abs(n-LV.cur)<=2?lvFlipMs():0;
- LV.cur=n;const g=LV.els[n-1],S=$('#lvS');
- if(g){if(LV.dir=='v'){const to=Math.max(0,g.offsetTop-LV.padT);if(ms)lvAnim(S,'scrollTop',to,ms,g);else S.scrollTo({top:to,behavior:'auto'})}else if(ms){const r=S.getBoundingClientRect(),q=g.getBoundingClientRect();lvAnim(S,'scrollLeft',S.scrollLeft+(lvTw()?(q.right-r.right):((q.left+q.right)/2-(r.left+r.right)/2)),ms,g)}else lvJump(n)}lvUi();lvSave();lvPump()}
-function lvTwo(on){if(!LV)return;LV.two=!!on;lvPrefSet({two:LV.two});if(on&&LV.dir!='h'){LV.dir='h';lvPrefSet({dir:'h'})}LV.z=1;lvSheet('');lvLayout();if(on&&window.innerHeight>window.innerWidth)lvNote('للقراءة الأوضح دوّر الشاشة بزر التدوير')}
-/* تقليب هادئ: حركة بتسارع وتباطؤ، مدتها من الإعدادات (سريع/متوسط/بطيء)، وتُلغى بلمسة المستخدم */
-const LV_FD=[360,640,980];
-function lvFlipMs(){try{if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return 0}catch(e){}const v=LV_FD[LV.fl];return v==null?LV_FD[1]:v}
-function lvAnimStop(q){const L=LV;if(!L)return;if(L.ar){cancelAnimationFrame(L.ar);L.ar=0}if(!L.anim)return;L.anim=0;const S=$('#lvS');if(S)S.style.scrollSnapType='';L.els.forEach(g=>g.classList.remove('lvfl'));if(!q)lvScroll()}
-function lvAnim(S,prop,to,ms,g){const L=LV;lvAnimStop(1);const from=S[prop],d=to-from;if(Math.abs(d)<2){S[prop]=to;return}
- L.anim=1;S.style.scrollSnapType='none';if(g){g.style.setProperty('--fd',ms+'ms');g.classList.add('lvfl')}
- const t0=performance.now(),ez=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
- const tick=now=>{if(LV!==L||!L.anim)return;const t=Math.min(1,(now-t0)/ms);S[prop]=from+d*ez(t);if(t<1)L.ar=requestAnimationFrame(tick);else{L.ar=0;S[prop]=to;lvAnimStop()}};L.ar=requestAnimationFrame(tick)}
-function lvStep(d){if(!LV||LV.fxb)return;const two=lvTw(),c=two&&LV.cur%2==0?LV.cur-1:LV.cur,t=c+(two?2*d:d);if(t<1||t>LV.np){lvNote(t<1?'هذه الصفحة الأولى':'هذه آخر صفحة');return}lvGo(t,2);lvNote(two?'صفحة '+t+(t<LV.np?'–'+(t+1):'')+' من '+LV.np:'صفحة '+t+' من '+LV.np)}
-const lvScrub=v=>{if(!LV)return;const n=Math.max(1,Math.min(LV.np,+v||1));if(n!=LV.cur)lvGo(n,false);const a=$('#lvA');if(a&&document.activeElement!==a)a.value=n};
-function lvZoomTo(z,cx,cy){if(!LV)return;if(LV.lf)return lvStageZoom(z,cx,cy);if(LV.dir=='h')return;z=Math.max(1,Math.min(10,z));const z0=LV.z;if(Math.abs(z-z0)<.01)return;lvTileSoon();const S=$('#lvS'),W=$('#lvW'),r=z/z0,x=S.scrollLeft+cx,y=S.scrollTop+cy-LV.padT;LV.z=z;W.style.width=(z*100)+'%';S.scrollLeft=x*r-cx;S.scrollTop=y*r+LV.padT-cy;const L0=LV;clearTimeout(L0.zst);L0.zst=setTimeout(()=>{if(LV!==L0)return;L0.done.forEach(i=>L0.stale.add(i));lvPump()},240);lvPadSet()}
-function lvPadSet(){const t=$('#lvZt');if(t)t.textContent=Math.round((LV.lf?LV.fz||1:LV.z)*100)+'%';lvZaUpd()}
-function lvZoomBy(d){const S=$('#lvS');lvZoomTo((LV.lf?LV.fz||1:LV.z)*(d>0?1.25:.8),S.clientWidth/2,S.clientHeight/2)}
-/* ---------- تكبير الصفحة في وضع «صفحة واحدة» والوضع الأفقي (يشمل عرض الصفحتين) ----------
-   تحويل CSS على الصفحة الظاهرة فقط (تكبير + تحريك) ثم إعادة رسمها بدقة أعلى بعد التوقف. */
-const lvZmax=16;
-function lvStageBase(){const L=LV,S=$('#lvS');if(!L||!S)return null;if(L.sb)return L.sb;const r=S.getBoundingClientRect(),want=[];
- if(lvTw()){const a=L.cur%2==0?L.cur-1:L.cur;want.push(a);if(a<L.np)want.push(a+1)}
- else{let bi=L.cur,ba=-1;for(let i=Math.max(1,L.cur-1);i<=Math.min(L.np,L.cur+1);i++){const g=L.els[i-1];if(!g||!g._i)continue;const q=g._i.getBoundingClientRect(),w=Math.max(0,Math.min(q.right,r.right)-Math.max(q.left,r.left)),h=Math.max(0,Math.min(q.bottom,r.bottom)-Math.max(q.top,r.top));if(w*h>ba){ba=w*h;bi=i}}want.push(bi)}
- const it=want.map(i=>{const g=L.els[i-1],q=g._i.getBoundingClientRect();return{i,g,e:g._i,l:q.left-r.left,t:q.top-r.top,w:q.width,h:q.height}}).filter(b=>b.w>20&&b.h>20);
- if(!it.length)return null;
- return L.sb={it,z:1,tx:0,ty:0,W:r.width,H:r.height,gl:Math.min(...it.map(b=>b.l)),gt:Math.min(...it.map(b=>b.t)),gr:Math.max(...it.map(b=>b.l+b.w)),gb:Math.max(...it.map(b=>b.t+b.h))}}
-/* يثبّت الحركة داخل حدود الشاشة: إن صغرت الصفحة عن الشاشة بقيت في مكانها، وإن كبرت لم يظهر خلفها فراغ */
-function lvStageClamp(b,z,tx,ty){const ax=(lo,hi,T,V)=>{const sz=z*(hi-lo);if(sz<=V)return(1-z)*(lo+hi)/2;return Math.min(-z*lo,Math.max(V-z*hi,T))};return[ax(b.gl,b.gr,tx,b.W),ax(b.gt,b.gb,ty,b.H)]}
-function lvStageApply(z,tx,ty){const L=LV,b=L&&L.sb;if(!b)return;const c=lvStageClamp(b,z,tx,ty);b.z=z;b.tx=c[0];b.ty=c[1];L.fz=z;
- b.it.forEach(o=>{o.e.style.transformOrigin='0 0';o.e.style.transform='translate('+(b.tx+(z-1)*o.l)+'px,'+(b.ty+(z-1)*o.t)+'px) scale('+z+')'})}
-function lvStageOn(b){const S=$('#lvS');if(S)S.classList.add('lvz');b.it.forEach(o=>{o.g.classList.add('lvza');o.e.classList.add('lvzp')})}
-function lvStageSettle(){const L=LV;if(!L)return;clearTimeout(L.fzt);L.fzt=setTimeout(()=>{if(LV!==L)return;lvTile()},160)}
-function lvStageZoom(z,cx,cy){const L=LV;if(!L||!L.lf)return;lvAnimStop(1);z=Math.max(1,Math.min(lvZmax,z));const z0=L.fz||1;if(Math.abs(z-z0)<.01)return;
- if(z<=1.02){lvStageReset();return}
- const b=lvStageBase();if(!b)return;if(z0<=1)lvStageOn(b);const k=z/b.z;lvStageApply(z,cx-(cx-b.tx)*k,cy-(cy-b.ty)*k);lvStageSettle();lvPadSet()}
-function lvStageReset(){const L=LV;if(!L)return;clearTimeout(L.fzt);const b=L.sb;L.fz=1;L.sb=null;const S=$('#lvS');if(S)S.classList.remove('lvz');
- if(b){b.it.forEach(o=>{o.e.style.transform='';o.e.style.transformOrigin='';o.e.classList.remove('lvzp');o.g.classList.remove('lvza');lvTileDel(o.g)})}lvPadSet()}
-/* دقة عالية عند التكبير: يُرسم الجزء الظاهر فقط من الصفحة بدقة الشاشة فوق الصفحة، فتبقى الحروف حادّة مهما كبّرت.
-   الموضع والحجم بالنسبة المئوية من الصفحة، فلا يختلّ عند تغيّر التكبير. */
-function lvTileDel(g){if(!g)return;g._tk=(g._tk||0)+1;try{g._tt&&g._tt.cancel()}catch(e){}g._tt=null;const t=g._i&&g._i.querySelector('.lvtile');if(t){t.width=t.height=0;t.remove()}}
-function lvTileSoon(){const L=LV;if(!L)return;clearTimeout(L.tt);L.tt=setTimeout(()=>{if(LV===L)lvTile()},200)}
-async function lvTile(){const L=LV;if(!L||!L.pdf)return;const S=$('#lvS');if(!S)return;const sr=S.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);
- const on=L.lf?(L.fz>1.15&&L.sb):L.z>=1.6;if(!on){L.els.forEach(lvTileDel);return}
- const ids=L.lf?L.sb.it.map(o=>o.i):[...L.want];
- for(const i of ids){try{await lvTilePage(L,i,sr,dpr)}catch(e){dbg(e)}if(LV!==L)return}}
-async function lvTilePage(L,i,sr,dpr){const g=L.els[i-1];if(!g||!g._i||!g.classList.contains('ok'))return;
- const e=g._i,q=e.getBoundingClientRect(),x0=Math.max(q.left,sr.left),y0=Math.max(q.top,sr.top),x1=Math.min(q.right,sr.right),y1=Math.min(q.bottom,sr.bottom);
- if(x1-x0<8||y1-y0<8||q.width<20||q.height<20){lvTileDel(g);return}
- const k=g._tk=(g._tk||0)+1;try{g._tt&&g._tt.cancel()}catch(er){}
- const pg=await L.pdf.getPage(i);if(LV!==L||g._tk!==k)return;
- const v1=pg.getViewport({scale:1});let d=dpr;const area=(x1-x0)*(y1-y0);const cap=((typeof libLowMem=='function'&&libLowMem())?2.6e6:4.2e6)*(typeof libCapK=='number'?libCapK:1);if(area*d*d>cap)d=Math.sqrt(cap/area);
- if(typeof qlog=='function')qlog('tile:s',i);const tt0=performance.now(),s=q.width/v1.width*d,vp=pg.getViewport({scale:s,offsetX:-(x0-q.left)*d,offsetY:-(y0-q.top)*d}),[c,x]=libCanvas((x1-x0)*d,(y1-y0)*d);
- c.className='lvtile';c.style.left=((x0-q.left)/q.width*100)+'%';c.style.top=((y0-q.top)/q.height*100)+'%';c.style.width=((x1-x0)/q.width*100)+'%';c.style.height=((y1-y0)/q.height*100)+'%';
- const nd=typeof libNatDraw=='function'&&await libNatDraw(L,i,c,x,{tw:c.width,th:c.height,scale:s,ox:-(x0-q.left)*d,oy:-(y0-q.top)*d});if(LV!==L||g._tk!==k)return;
- if(!nd){const t=pg.render({canvasContext:x,viewport:vp});g._tt=t;
- try{await Promise.race([t.promise,new Promise((_,no)=>setTimeout(()=>{try{t.cancel()}catch(x2){}no(new Error('tile timeout'))},20000))])}catch(er){if(er&&er.name=='RenderingCancelledException')return;throw er}}
- if(LV!==L||g._tk!==k)return;if(typeof libSlow=='function')libSlow('tile',i,performance.now()-tt0,c.width+'x'+c.height);
- const old=e.querySelector('.lvtile'),base=e.querySelector('canvas:not(.lvtile)');if(old){old.width=old.height=0;old.remove()}
- if(base)base.after(c);else e.insertBefore(c,e.firstChild);try{pg.cleanup()}catch(er){}}
-function lvTapAt(x,y){if(LV.tool)return;const T=LV.tp,n=Date.now();if(n-T.t<300&&Math.hypot(x-T.x,y-T.y)<36){clearTimeout(T.tm);T.t=0;lvZoomTo((LV.lf?LV.fz||1:LV.z)<1.6?2.5:1,x,y);return}T.t=n;T.x=x;T.y=y;T.tm=setTimeout(()=>{if(!LV)return;T.t=0;lvTap(x,y)},260)}
-function lvTap(x,y){if(LV.sheet)return;if(LV.txm){lvSmHide();LV.txm=0;return}if(lvTxTap(x,y))return;const S=$('#lvS');if(LV.tz&&LV.z<1.2&&(LV.fz||1)<1.2){const w=S.clientWidth,hh=S.clientHeight;if(x<w*.25){lvStep(1);return}if(x>w*.75){lvStep(-1);return}if(y<hh*.18){lvStep(-1);return}if(y>hh*.82){lvStep(1);return}}$('#libV').classList.toggle('lvh')}
-function lvTouch(){const S=$('#lvS'),W=$('#lvW');let pn=0,p0=0,z0=1,cx=0,cy=0,k=1,sx=0,sy=0,st=0,mv=0,pan=0,lx=0,ly=0,sg=null,sp=0;
- const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY),mid=t=>[(t[0].clientX+t[1].clientX)/2,(t[0].clientY+t[1].clientY)/2];
- const sgStart=e=>{sg=null;const b=lvStageBase();if(!b)return;const r=S.getBoundingClientRect(),m=mid(e.touches);if((LV.fz||1)<=1)lvStageOn(b);sg={d:dist(e.touches)||1,z:b.z,tx:b.tx,ty:b.ty,mx:m[0]-r.left,my:m[1]-r.top};clearTimeout(LV.tp.tm);LV.tp.t=0};
- S.addEventListener('touchstart',e=>{if(!LV)return;lvAnimStop();LV.lt=Date.now();if(e.touches.length>=2&&LV.lf){if(LV.tool){LV.ign=1;lvCancelLive()}sp=0;sgStart(e)}else if(LV.tool&&e.touches.length>=2){LV.ign=1;lvCancelLive();pan=1;lx=(e.touches[0].clientX+e.touches[1].clientX)/2;ly=(e.touches[0].clientY+e.touches[1].clientY)/2}else if(e.touches.length==2&&LV.dir=='v'&&!lvFit()){pn=1;p0=dist(e.touches)||1;z0=LV.z;k=1;const r=S.getBoundingClientRect();cx=(e.touches[0].clientX+e.touches[1].clientX)/2-r.left;cy=(e.touches[0].clientY+e.touches[1].clientY)/2-r.top;W.style.transformOrigin=(S.scrollLeft+cx)+'px '+(S.scrollTop+cy)+'px';clearTimeout(LV.tp.tm);LV.tp.t=0}else if(e.touches.length==1){sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=Date.now();mv=0;if((LV.fz||1)>1&&!LV.tool){sp=1;lx=sx;ly=sy}}},{passive:true});
- S.addEventListener('touchmove',e=>{if(!LV)return;
-  if(sg&&e.touches.length>=2){e.preventDefault();const m=mid(e.touches),r=S.getBoundingClientRect(),mx=m[0]-r.left,my=m[1]-r.top,z=Math.max(1,Math.min(lvZmax,sg.z*dist(e.touches)/sg.d)),f=z/sg.z;lvStageApply(z,mx-(sg.mx-sg.tx)*f,my-(sg.my-sg.ty)*f);return}
-  if(sp&&e.touches.length==1&&LV.sb){e.preventDefault();const t=e.touches[0];lvStageApply(LV.sb.z,LV.sb.tx+t.clientX-lx,LV.sb.ty+t.clientY-ly);lx=t.clientX;ly=t.clientY;if(Math.hypot(t.clientX-sx,t.clientY-sy)>10)mv=1;return}
-  if(pan&&e.touches.length>=2){e.preventDefault();const mx=(e.touches[0].clientX+e.touches[1].clientX)/2,my=(e.touches[0].clientY+e.touches[1].clientY)/2;S.scrollLeft-=mx-lx;S.scrollTop-=my-ly;lx=mx;ly=my;return}if(pn&&e.touches.length==2){e.preventDefault();k=Math.max(1/z0,Math.min(4/z0,dist(e.touches)/p0));W.style.transform='scale('+k+')'}else if(e.touches.length==1&&Math.hypot(e.touches[0].clientX-sx,e.touches[0].clientY-sy)>10)mv=1},{passive:false});
- S.addEventListener('touchend',e=>{if(!LV)return;LV.lt=Date.now();if(e.touches.length==0){LV.vt=null;LV.zd=0;if(sp&&mv&&LV.sb)lvStageSettle();pan=0;LV.ign=0;sp=0}
-  if(sg){if(e.touches.length<2){sg=null;LV.pz=Date.now();const b=LV.sb;if(!b||b.z<1.05)lvStageReset();else{lvStageSettle();lvPadSet();if(e.touches.length==1&&!LV.tool){sp=1;lx=e.touches[0].clientX;ly=e.touches[0].clientY;mv=1}}}return}
-  if(pn){if(e.touches.length<2){pn=0;W.style.transform='';W.style.transformOrigin='';lvZoomTo(z0*k,cx,cy);LV.pz=Date.now()}return}
-  if(e.touches.length==0&&e.changedTouches.length==1&&!mv&&Date.now()-st<300&&Date.now()-LV.pz>400){const cm=e.target.closest&&e.target.closest('.cm');if(cm){lvCm(+cm.dataset.p,+cm.dataset.i);return}const r=S.getBoundingClientRect(),t=e.changedTouches[0];lvTapAt(t.clientX-r.left,t.clientY-r.top)}},{passive:true});
- S.addEventListener('click',e=>{if(!LV)return;const cm=e.target.closest&&e.target.closest('.cm');if(cm){lvCm(+cm.dataset.p,+cm.dataset.i);return}if(LV.tool||Date.now()-LV.lt<700)return;const r=S.getBoundingClientRect();lvTapAt(e.clientX-r.left,e.clientY-r.top)});
- S.addEventListener('pointerdown',lvPD);S.addEventListener('pointermove',lvPM);S.addEventListener('pointerup',lvPU);S.addEventListener('pointercancel',lvPU);
- S.addEventListener('wheel',e=>{if(LV)lvAnimStop();if(!LV||!e.ctrlKey)return;e.preventDefault();const r=S.getBoundingClientRect();lvZoomTo(LV.z*(e.deltaY<0?1.12:1/1.12),e.clientX-r.left,e.clientY-r.top)},{passive:false})}
-function lvKey(e){if(!LV)return;const t=e.target&&e.target.tagName;if((t=='INPUT'||t=='TEXTAREA')&&e.key!='Escape')return;const k=e.key,h=LV.dir=='h';
- if(k=='Escape'){lvBack();e.preventDefault()}else if(k=='PageDown'||k==' '&&!e.shiftKey||h&&k=='ArrowLeft'){lvStep(1);e.preventDefault()}else if(k=='PageUp'||k==' '&&e.shiftKey||h&&k=='ArrowRight'){lvStep(-1);e.preventDefault()}else if(k=='Home'){lvGo(1,false);e.preventDefault()}else if(k=='End'){lvGo(LV.np,false);e.preventDefault()}else if(k=='+'||k=='='){lvZoomBy(1)}else if(k=='-'){lvZoomBy(-1)}}
-function lvNote(msg){const o=$('#libV');if(!o)return;o.querySelectorAll('.lvnt').forEach(x=>x.remove());const d=document.createElement('div');d.className='lvnt';d.textContent=msg;o.appendChild(d);setTimeout(()=>d.classList.add('out'),1400);setTimeout(()=>d.remove(),1800)}
-function lvMark(){const m=LV.m,a=m.bk=m.bk||[],i=a.indexOf(LV.cur);if(i<0){a.push(LV.cur);lvNote('أُضيفت علامة في الصفحة '+LV.cur)}else{a.splice(i,1);lvNote('أُزيلت العلامة')}libPut(m);lvUi()}
-function lvMarkDel(p){const m=LV.m;m.bk=(m.bk||[]).filter(x=>x!=p);libPut(m);lvUi();if(LV.sheet=='nav'&&LV.nt=='mk')lvNavBody()}
-
-/* ---------- اللوحات: الصفحات / الفهرس / العلامات / البحث / الإعدادات ---------- */
-function lvKbOn(){const o=$('#libV');if(!o||!LV||LV.kbLock||LV.cmL)return;LV.cmL=1;LV.cmW=innerWidth;LV.cmH=o.offsetHeight;o.style.height=LV.cmH+'px'}
-function lvKbOff(){if(!LV||!LV.cmL)return;LV.cmL=0;LV.taT=Date.now()+700;const o=$('#libV'),h0=LV.cmH;if(o&&!LV.kbLock)o.style.height='';setTimeout(()=>{const q=$('#libV');if(LV&&q&&!LV.ta&&!LV.cmL&&!LV.kbLock&&Math.abs(q.offsetHeight-h0)>2)window.dispatchEvent(new Event('resize'))},820)}
-function lvUnscroll(){const o=$('#libV');if(o){o.scrollTop=0;o.scrollLeft=0}}
-function lvBkTap(){if(!LV)return;if(Date.now()-(LV.shT||0)<500)return;lvSheet('')}
-function lvSheet(n,t){const p=$('#lvP'),k=$('#lvBk');if(!p)return;if(n){LV.shT=Date.now();const m=$('#lvSm');if(m)m.remove();LV.txm=0;LV.sel=null;const c=$('#lvCp');if(c){c.remove();LV.cpOpen=0}try{const ae=document.activeElement;if(ae&&ae!==document.body&&ae.closest&&ae.closest('#libV')&&!ae.closest('#lvP'))ae.blur()}catch(_){}}
- LV.sheet=n;if(t)LV.nt=t;
- /* بطاقة التعليق تلتصق بأعلى الشاشة كي لا يغطيها الكيبورد، وتبقى بقية الأوراق ثابتة */
- {const cx=n=='cm';if(n&&p.classList.contains('cmx')!=cx){p.style.transition='none';p.classList.toggle('cmx',cx);void p.offsetHeight;p.style.transition=''}}
- p.classList.toggle('open',!!n);k.classList.toggle('open',!!n);$('#libV').classList.toggle('shO',!!n);p.classList.toggle('nav',n=='nav');
- if(n!='cm'){try{const ct=$('#lvCmT');if(ct&&document.activeElement===ct)ct.blur()}catch(_){}if(LV.cmL){lvKbOff();lvUnscroll()}}
- if(n=='nav')lvNavHtml();else if(n=='set')p.innerHTML=lvSetHtml();else if(n=='cm'){lvKbOn();lvCmHtml()}else{if(LV.cmRef&&LV.cmRef.nw){const q=LV.cmRef.p;LV.cmRef=null;lvAnRender(q)}if(LV.tobs)LV.tobs.disconnect()}}
-function lvNavHtml(){const p=$('#lvP'),T=[['th','الصفحات'],['toc','الفهرس'],['mk','العلامات'],['an','التعليقات']];p.innerHTML=`<div class="lvph"></div><div class="lvtb">${T.map(([k,t])=>`<button type="button" class="${LV.nt==k?'on':''}" onclick="lvSheet('nav','${k}')">${t}</button>`).join('')}</div><div class="lvpb" id="lvPb"></div>`;lvNavBody()}
-function lvNavBody(){const b=$('#lvPb');if(b)({th:lvThumbs,toc:lvToc,mk:lvMarks,an:lvNotes,fd:lvFind})[LV.nt](b)}
-const lvPick=n=>{lvSheet('');lvGo(n,false)};
-function lvThumbs(b){b.className='lvpb lvth';b.innerHTML=Array.from({length:LV.np},(_,i)=>`<div role="button" tabindex="0" class="${i+1==LV.cur?'on':''}" data-p="${i+1}" onclick="lvPick(${i+1})" ><i style="padding-top:${(LV.ratio*100).toFixed(1)}%"></i><b>${i+1}</b></div>`).join('');
- b.style.gridAutoRows=Math.round((b.clientWidth-20)/3*LV.ratio)+'px';const bs=[...b.children];if(LV.tobs)LV.tobs.disconnect();LV.tobs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){LV.tobs.unobserve(e.target);lvThumb(e.target)}}),{root:b,rootMargin:'300px 0px'});bs.forEach(x=>LV.tobs.observe(x));const c=bs[LV.cur-1];if(c)c.scrollIntoView({block:'center'})}
-function lvThumb(btn){const L=LV;L.tq=(L.tq||Promise.resolve()).then(async()=>{if(LV!==L||!btn.isConnected)return;const pg=await L.pdf.getPage(+btn.dataset.p),v=pg.getViewport({scale:1}),vp=pg.getViewport({scale:140*Math.min(window.devicePixelRatio||1,2)/v.width}),[c,x]=libCanvas(vp.width,vp.height);await pg.render({canvasContext:x,viewport:vp}).promise;if(btn.isConnected){btn.insertBefore(c,btn.firstChild);btn.classList.add('ok')}try{pg.cleanup()}catch(e){}}).catch(dbg)}
-async function lvToc(b){b.className='lvpb';b.innerHTML='<div class="lvem">جارٍ تحميل الفهرس…</div>';const L=LV;let o=L.outline;if(o===undefined){try{o=await L.pdf.getOutline()}catch(e){o=null}L.outline=o}
- if(LV!==L||L.nt!='toc'||!$('#lvPb'))return;if(!o||!o.length){b.innerHTML='<div class="lvem">لا يوجد فهرس داخل هذا الملف</div>';return}
- L.tocI=[];const walk=(a,d)=>a.map(x=>{const i=L.tocI.push(x)-1;return `<button type="button" class="lvto" style="padding-inline-start:${14+d*16}px" onclick="lvTocGo(${i})">${esc(x.title||'—')}</button>`+(x.items&&x.items.length?walk(x.items,d+1):'')}).join('');b.innerHTML=walk(o,0)}
-async function lvTocGo(i){const L=LV,x=L&&L.tocI&&L.tocI[i];if(!x)return;try{let d=x.dest;if(typeof d=='string')d=await L.pdf.getDestination(d);if(!d||LV!==L)return;const r=d[0],n=r&&typeof r=='object'?await L.pdf.getPageIndex(r)+1:(+r||0)+1;lvPick(n)}catch(e){dbg(e)}}
-function lvMarks(b){b.className='lvpb';const a=(LV.m.bk||[]).slice().sort((x,y)=>x-y);b.innerHTML=a.length?a.map(p=>`<div class="lvmk"><button type="button" onclick="lvPick(${p})">${svg('lbMark')} صفحة ${p}</button><button type="button" class="lvdl" onclick="lvMarkDel(${p})" aria-label="حذف">${svg('x')}</button></div>`).join(''):'<div class="lvem">لا توجد علامات بعد<br><small>اضغط أيقونة العلامة أعلى القارئ لحفظ الصفحة الحالية</small></div>'}
-function lvFind(b){b.className='lvpb';b.innerHTML=`<div class="lvfs"><input id="lvFq" type="search" enterkeyhint="search" placeholder="ابحث داخل الكتاب…" value="${esc(LV.fq||'')}" onkeydown="if(event.key=='Enter')lvSearch()"><button type="button" onclick="lvSearch()" aria-label="بحث">${svg('lbSearch')}</button></div><div id="lvFr">${LV.fh||''}</div>`}
-const lvFr=h=>{const e=$('#lvFr');if(e)e.innerHTML=h;if(LV)LV.fh=h};
-async function lvText(i){const L=LV;if(L.txt[i]!=null)return L.txt[i];const pg=await L.pdf.getPage(i),tc=await pg.getTextContent(),s=libNorm(tc.items.map(x=>x.str).join(' ').replace(/\s+/g,' '));L.txt[i]=s;try{pg.cleanup()}catch(e){}return s}
-async function lvSearch(){const L=LV,i0=$('#lvFq'),q0=(i0&&i0.value||'').trim(),q=libNorm(q0);L.fq=q0;if(q.length<2){lvFr('<div class="lvem">اكتب حرفين على الأقل</div>');return}
- const id=++L.fid,hits=[];let seen=0;try{L.rx=libRx(q0)}catch(e){L.rx=null}lvHlAll();lvFr('<div class="lvem">جارٍ البحث… 0%</div>');
- for(let s=1;s<=L.np&&hits.length<200;s+=6){const ids=[];for(let i=s;i<s+6&&i<=L.np;i++)ids.push(i);let tx;try{tx=await Promise.all(ids.map(lvText))}catch(e){dbg(e);break}if(LV!==L||L.fid!==id)return;
-  tx.forEach((t,j)=>{if(t.length>20)seen++;let k=t.indexOf(q);if(k<0)return;const a=Math.max(0,k-26);hits.push({p:ids[j],a:esc(t.slice(a,k)),m:esc(t.slice(k,k+q.length)),z:esc(t.slice(k+q.length,k+q.length+44))})});
-  lvFr('<div class="lvem">جارٍ البحث… '+Math.round(Math.min(s+5,L.np)/L.np*100)+'%'+(hits.length?'<br><small>'+hits.length+' نتيجة</small>':'')+'</div>')}
- if(LV!==L||L.fid!==id)return;
- lvFr(hits.length?`<div class="lvhc">${hits.length>=200?'أكثر من 200':hits.length} نتيجة</div>`+hits.map(h=>`<button type="button" class="lvhit" onclick="lvPick(${h.p})"><b>${h.p}</b><span>…${h.a}<mark>${h.m}</mark>${h.z}…</span></button>`).join(''):`<div class="lvem">${seen?'لا توجد نتائج':'هذا الملف صور ممسوحة ضوئياً ولا يدعم البحث النصي'}</div>`)}
-function lvHlSpans(g){if(!g||!g._i)return;const tl=g._i.querySelector('.textLayer');if(!tl)return;const rx=LV&&LV.rx;tl.querySelectorAll('span').forEach(sp=>sp.classList.toggle('lvmt',!!(rx&&sp.textContent.length>1&&rx.test(sp.textContent))))}
-function lvHlAll(){LV.els.forEach((g,i)=>{if(LV.done.has(i+1))lvHlSpans(g)})}
-function lvSetHtml(){const seg=(rows,fn,cur)=>`<div class="lvseg">${rows.map(([k,t])=>`<button type="button" class="${cur==k?'on':''}" onclick="${fn}(${typeof k=='string'?`'${k}'`:k})">${t}</button>`).join('')}</div>`,
- sw=(t,d,on,fn)=>`<label class="lvtg"><span class="lvtt">${t}${d?`<small>${d}</small>`:''}</span><input type="checkbox" ${on?'checked':''} onchange="${fn}(this.checked)"></label>`;
- return `<div class="lvph"></div><div class="lvsttl">إعدادات القراءة</div>
- <div class="lvl">طريقة العرض</div><div class="lvgrp">
-  <div class="lvrw"><span class="lvtt">اتجاه التصفّح</span>${seg([['v','رأسي'],['h','أفقي']],'lvDir',LV.dir)}</div>
-  ${sw('عرض صفحتين','مثل الكتاب المفتوح؛ يفعّل التصفّح الأفقي تلقائياً',LV.two,'lvTwo')}
-  ${sw('صفحة واحدة لكل سحبة','يمنع تخطّي صفحات عند السحب السريع، للشاشة العريضة',LV.snap,'lvSnap')}
-  <div class="lvtg"><span class="lvtt">التكبير</span><div class="lvzm"><button type="button" onclick="lvZoomBy(-1)" aria-label="تصغير">${svg('minus')}</button><b id="lvZt">${Math.round((LV.lf?LV.fz||1:LV.z)*100)}%</b><button type="button" onclick="lvZoomBy(1)" aria-label="تكبير">${svg('plus')}</button></div></div>
- </div>
- <div class="lvl">لون الخلفية</div><div class="lvo">${[['orig','الأصل'],['paper','ورقي'],['eye','مريح للعين'],['night','ليلي'],['bw','أبيض وأسود']].map(([k,t])=>`<button type="button" class="lvbg ${k} ${LV.bg==k?'on':''}" onclick="lvBg('${k}')"><span>Aa</span>${t}</button>`).join('')}</div>
- <div class="lvl">التقليب</div><div class="lvgrp">
-  ${sw('التقليب بلمس الأطراف','اضغط يمين الصفحة أو يسارها (أو أعلاها وأسفلها) للانتقال',LV.tz,'lvTz')}
-  ${sw('التقليب أثناء التكبير','تظهر سهمان صغيران شفافان على الجانبين للانتقال بين الصفحات أثناء التكبير',LV.zf,'lvZf')}
- </div>
- <div class="lvl">الشاشة</div><div class="lvgrp">${sw('إبقاء الشاشة مضاءة','لا تنطفئ الشاشة أثناء القراءة',LV.keep,'lvKeep')}</div>
- <div class="lvl">الملف</div>
- <button type="button" class="lvsh" onclick="lvExport()">${svg('download')} حفظ نسخة PDF بالتعديلات</button>
- <button type="button" class="lvsh" onclick="libShare('${esc(LV.m.id)}')">${svg('share')} مشاركة الملف الأصلي</button>`}
-function lvDir(k){if(!LV||LV.dir==k)return;LV.dir=k;lvPrefSet({dir:k});LV.z=1;LV.cur=LV.cur;lvSheet('');lvLayout()}
-function lvBg(k){LV.bg=k;lvPrefSet({bg:k});const o=$('#libV');o.className=o.className.replace(/bg-\w+/,'bg-'+k);$('#lvP').innerHTML=lvSetHtml()}
-function lvTz(on){if(LV){LV.tz=!!on;lvPrefSet({tz:LV.tz})}}
-function lvZf(on){LV.zf=!!on;lvPrefSet({zf:LV.zf});lvZaUpd();lvNote(on?'ستظهر أسهم للتقليب عند تكبير الصفحة':'أُوقف التقليب أثناء التكبير')}
-function lvZaUpd(){const a=$('#lvZa');if(!a||!LV)return;a.classList.toggle('on',!!LV.zf&&!!LV.lf&&(LV.fz||1)>1.02)}
-function lvStepZ(d){const L=LV,S=$('#lvS');if(!L||!S||L.fxb||L.zfb||!L.lf||(L.fz||1)<=1.02)return;const two=lvTw(),c=two&&L.cur%2==0?L.cur-1:L.cur,t=c+(two?2*d:d);if(t<1||t>L.np){lvNote(t<1?'هذه الصفحة الأولى':'هذه آخر صفحة');return}
- const z=L.fz||1,tx=L.sb?L.sb.tx:0;L.zfb=1;S.style.transition='opacity 120ms ease';S.style.opacity='0';
- setTimeout(()=>{if(LV!==L)return;lvGo(t,false);try{lvStageZoom(z,S.clientWidth/2,0);lvStageApply(z,tx,1e9);lvStageSettle()}catch(e){dbg(e)}
-  setTimeout(()=>{if(LV!==L)return;S.style.transition='opacity 170ms ease';S.style.opacity='1';setTimeout(()=>{if(LV!==L)return;S.style.transition='';S.style.opacity='';L.zfb=0},190)},40)},130);lvNote(two?'صفحة '+t+(t<L.np?'–'+(t+1):'')+' من '+L.np:'صفحة '+t+' من '+L.np)}
-/* صفحة بصفحة: سحبة خفيفة تقلّب صفحة واحدة فقط (لا اندفاع عبر عدة صفحات) */
-function lvSnapInit(){const S=$('#lvS');if(!S||S._sn)return;S._sn=1;let t=0,tm=0,a=null;
- S.addEventListener('touchstart',e=>{if(!LV||!LV.snap||LV.dir!='v'||LV.lf||LV.tool||(LV.z||1)>1.05)return;clearTimeout(tm);t=e.touches.length;if(t==1&&!a)a={i:LV.cur,top:S.scrollTop}},{passive:true});
- S.addEventListener('touchend',e=>{t=e.touches.length;if(t==0)tm=setTimeout(fin,140)},{passive:true});
- S.addEventListener('scroll',()=>{if(a&&!t){clearTimeout(tm);tm=setTimeout(fin,140)}},{passive:true});
- function fin(){if(!a||!LV)return;const q=a;a=null;if(!LV.snap||LV.dir!='v'||LV.lf||(LV.z||1)>1.05)return;const el=LV.els[q.i-1];if(!el)return;const h=el.offsetHeight||S.clientHeight,dy=S.scrollTop-q.top,th=h*.14;let n=q.i;if(dy>th)n=q.i+1;else if(dy<-th)n=q.i-1;n=Math.max(1,Math.min(LV.np,n));lvGo(n,true)}}
-function lvSnap(on){LV.snap=!!on;lvPrefSet({snap:LV.snap});LV.z=1;lvLayout()}
-async function lvWake(on){try{if(on){if(navigator.wakeLock&&LV&&!LV.wake){LV.wake=await navigator.wakeLock.request('screen');LV.wake.addEventListener('release',()=>{if(LV)LV.wake=null})}}else if(LV&&LV.wake){await LV.wake.release();LV.wake=null}}catch(e){dbg(e)}}
-function lvKeep(on){LV.keep=!!on;lvPrefSet({keep:LV.keep});lvWake(LV.keep)}
-/* تدوير الشاشة: نثبّت رقم الصفحة عند أول تغيّر للقياس ونعيده بعد اكتمال التخطيط (كان التمرير المتأخر يحسب صفحة خاطئة فيقفز إلى آخر صفحة) */
-let lvRz=0;window.addEventListener('resize',()=>{if(!LV||!LV.pdf)return;if(LV.cmL){if(innerWidth==LV.cmW){lvUnscroll();return}lvKbOff();LV.taT=0}if(LV.ta||Date.now()<(LV.taT||0))return;if(!LV.rzp)LV.rzp=LV.cur;clearTimeout(lvRz);lvRz=setTimeout(()=>{if(!LV)return;const p=LV.rzp;LV.rzp=0;if(p)LV.cur=p;if(lvFit()!==LV.lf){LV.z=1;lvLayout();return}if(LV.fz>1)lvStageReset();lvPads();LV.done.forEach(i=>LV.stale.add(i));lvPump();if(p)lvGo(p,false)},300)});
-document.addEventListener('visibilitychange',()=>{if(LV&&document.visibilityState=='hidden'){try{lvTaDone()}catch(e){}lvAnFlush()}if(LV&&LV.keep&&document.visibilityState=='visible')lvWake(true)});
-function lvSave(){if(!LV)return;try{sessionStorage.setItem('qmLV',JSON.stringify({id:LV.m.id,p:LV.cur}))}catch(e){}clearTimeout(LV.st);LV.st=setTimeout(()=>{if(!LV)return;const m=LV.m;if(m.lp!=LV.cur){m.lp=LV.cur;libPut(m)}},900)}
-function lvGoAsk(){if(!LV||$('#lvD')||!LV.pdf)return;const o=document.createElement('div');o.className='lvd';o.id='lvD';o.innerHTML=`<div class="lvdb"><b>اذهب إلى الصفحة</b><input id="lvGi" type="number" inputmode="numeric" min="1" max="${LV.np}" placeholder="رقم الصفحة (1-${LV.np})" onkeydown="if(event.key=='Enter')lvDOk()"><div class="row" style="gap:10px;margin-top:14px;flex-wrap:nowrap"><button type="button" class="g" style="flex:1" onclick="lvDX()">إلغاء</button><button type="button" style="flex:1" onclick="lvDOk()">انتقال</button></div></div>`;$('#libV').appendChild(o);setTimeout(()=>{const i=$('#lvGi');if(i)i.focus()},60)}
-const lvDX=()=>{const d=$('#lvD');if(d)d.remove()};
-function lvDOk(){const i=$('#lvGi'),n=parseInt(i&&i.value,10);lvDX();if(n>=1)lvGo(n,false)}
-function lvBack(){if(LD){if(LD.find){ldFind(0);return true}ldClose();return true}if(!LV)return false;if($('#lvD')){lvDX();return true}if(LV.ed&&!LV.sheet){lvEdToggle(false);return true}if(LV.sheet){lvSheet('');return true}lvClose(true);return true}
-function lvClose(){if(!LV)return;try{lvAnimStop(1)}catch(e){}try{const N=libNat();if(N){if(LV.fs&&N.immersive)N.immersive({on:false});if(LV.rot&&N.orient)N.orient({mode:'auto'})}}catch(e){}try{lvTaDone()}catch(e){}const v=LV;LV=null;try{sessionStorage.removeItem('qmLV')}catch(e){}clearTimeout(v.st);document.removeEventListener('keydown',lvKey);try{v.obs&&v.obs.disconnect();v.tobs&&v.tobs.disconnect()}catch(e){}v.els.forEach(g=>{try{g._t&&g._t.cancel()}catch(e){}try{g.querySelectorAll('canvas').forEach(c=>{c.width=c.height=0})}catch(e){}});try{v.wake&&v.wake.release()}catch(e){}
- const m=v.m;if(v.pdf){m.lp=v.cur;libPut(m)}try{v.pdf&&v.pdf.destroy()}catch(e){}const o=document.getElementById('libV');if(o)o.remove();if(tab=='lb')draw()}
-
-function libResume(){try{const o=JSON.parse(sessionStorage.getItem('qmLV')||'null'),m=o&&o.id&&libM_(o.id);if(m&&!LV&&!LD){if(libIsDoc(m))libDocView(o.id,o.p||0);else libView(o.id,o.p)}}catch(e){dbg(e)}}
-
-/* ---------- تعديل وكتابة على الكتاب (قلم / تحديد / تسطير / نص / ممحاة / تراجع / تصدير) ---------- */
-const lvAr=s=>/[\u0600-\u06FF]/.test(s);
-function lvD(p){let d='M'+p[0]+' '+p[1];if(p.length<4)return d+'l0 0';for(let i=2;i<p.length-2;i+=2){d+='Q'+p[i]+' '+p[i+1]+' '+((p[i]+p[i+2])/2)+' '+((p[i+1]+p[i+3])/2)}return d+'L'+p[p.length-2]+' '+p[p.length-1]}
-function lvAnMk(it,idx,pg){const ar=lvAr(it.s||''),r0=it.rs[0],cx=ar?r0[0]+r0[2]:r0[0];return `<g class="cm" data-p="${pg}" data-i="${idx}"><circle cx="${cx}" cy="${r0[1]}" r="30" fill="#000" opacity="0"/><circle cx="${cx}" cy="${r0[1]}" r="9" fill="#c9a24a" stroke="#fff" stroke-width="1.6"/><circle cx="${cx-3.6}" cy="${r0[1]}" r="1.15" fill="#fff"/><circle cx="${cx}" cy="${r0[1]}" r="1.15" fill="#fff"/><circle cx="${cx+3.6}" cy="${r0[1]}" r="1.15" fill="#fff"/></g>`}
-/* لون تعليق/تظليل: يقبل hex/rgb/hsl فقط (يمنع حقن خصائص من نسخة احتياطية أو بيانات مزامنة مُعدّلة) */
-const lvAnCol=c=>/^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%deg]+\))$/i.test(String(c))?String(c):'#e53935';
-function lvAnItem(it,idx,pg){if(it.t=='r'){const ar=lvAr(it.s||''),r0=it.rs[0];return `<g>${it.rs.map(q=>`<rect x="${q[0]}" y="${q[1]}" width="${q[2]}" height="${q[3]}" rx="2" fill="${lvAnCol(it.c)}" opacity=".42"/>`).join('')}${it.n?`<g class="cm" data-p="${pg}" data-i="${idx}"><circle cx="${(ar?r0[0]+r0[2]:r0[0])}" cy="${r0[1]}" r="30" fill="#000" opacity="0"/><circle cx="${(ar?r0[0]+r0[2]:r0[0])}" cy="${r0[1]}" r="9" fill="#c9a24a" stroke="#fff" stroke-width="1.6"/><circle cx="${(ar?r0[0]+r0[2]:r0[0])-3.6}" cy="${r0[1]}" r="1.15" fill="#fff"/><circle cx="${(ar?r0[0]+r0[2]:r0[0])}" cy="${r0[1]}" r="1.15" fill="#fff"/><circle cx="${(ar?r0[0]+r0[2]:r0[0])+3.6}" cy="${r0[1]}" r="1.15" fill="#fff"/></g>`:''}</g>`}
- if(it.t=='x'){const H=Math.max(it.h||0,it.z*1.6)+12,tx=esc(it.s),inner=it.n?`<span style="background:rgba(255,214,0,.5);box-decoration-break:clone;-webkit-box-decoration-break:clone;border-radius:3px;padding:0 3px">${tx}</span>`:tx,fo=`<foreignObject data-k="${idx}" x="${it.x}" y="${it.y}" width="${it.w}" height="${H}"><div xmlns="http://www.w3.org/1999/xhtml" dir="auto" style="font-size:${it.z}px;line-height:1.4;color:${lvAnCol(it.c)};white-space:pre-wrap;word-break:break-word;font-weight:600;font-family:inherit">${inner}</div></foreignObject>`;if(!it.n)return fo;const mx=lvAr(it.s||'')?it.x+it.w:it.x;return `<g data-k="${idx}">${fo}<g class="cm" data-p="${pg}" data-i="${idx}"><circle cx="${mx}" cy="${it.y}" r="30" fill="#000" opacity="0"/><circle cx="${mx}" cy="${it.y}" r="9" fill="#c9a24a" stroke="#fff" stroke-width="1.6"/><circle cx="${mx-3.6}" cy="${it.y}" r="1.15" fill="#fff"/><circle cx="${mx}" cy="${it.y}" r="1.15" fill="#fff"/><circle cx="${mx+3.6}" cy="${it.y}" r="1.15" fill="#fff"/></g></g>`}
- return `<path d="${lvD(it.p)}" fill="none" stroke="${lvAnCol(it.c)}" stroke-width="${it.w}" stroke-linecap="${it.t=='h'?'butt':'round'}" stroke-linejoin="round"${it.t=='h'?' opacity=".4"':''}/>`}
-/* نقطة التعليق الحرّة: دائرة صفراء صغيرة شفافة */
-function lvAnDot(it,idx,pg,tmp){return `<g class="${tmp?'cmt':'cm'}"${tmp?'':` data-p="${pg}" data-i="${idx}"`}><circle cx="${it.x}" cy="${it.y}" r="30" fill="#000" opacity="0"/><circle cx="${it.x}" cy="${it.y}" r="9" fill="rgba(255,214,0,.55)" stroke="#d9a800" stroke-opacity=".85" stroke-width="1.3"/></g>`}
-function lvCmtNew(p,pt){const it={t:'c',x:pt.x,y:pt.y,n:'',c:'#ffd600'};LV.cmRef={p,it,nw:1};lvAnRender(p,null,lvAnDot(it,-1,p,1));lvSheet('cm')}
-/* أداة التحكم بالنصوص: تحديد، تحريك، تكبير/تصغير، تعديل، لون، نسخ، تعليق، حذف */
-function lvXsBox(p,it0){const X=LV&&LV.xs;if(!X||X.p!=p)return '';const it=it0||X.it;if(!it0){const a=(LV.m.an&&LV.m.an[p])||[];if(a.indexOf(it)<0)return ''}const H=Math.max(it.h||0,it.z*1.4),x=it.x,y=it.y,w=it.w,cx=x+w+4,cy=y+H+3;
- return `<g class="lvxs" pointer-events="none"><rect x="${x-4}" y="${y-3}" width="${w+8}" height="${H+6}" rx="7" fill="rgba(201,162,74,.08)" stroke="#c9a24a" stroke-width="1.6" stroke-dasharray="7 5" vector-effect="non-scaling-stroke"/><circle cx="${cx}" cy="${cy}" r="19" fill="#c9a24a" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M${cx-7} ${cy-7}L${cx+7} ${cy+7}M${cx+7} ${cy+1}V${cy+7}H${cx+1}M${cx-7} ${cy-1}V${cy-7}H${cx-1}" fill="none" stroke="#241a08" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></g>`}
-function lvXHandleHit(g,X,e){const it=X.it,H=Math.max(it.h||0,it.z*1.4),r=lvR(g),k=r.width/1000,hx=r.left+(it.x+it.w+4)*k,hy=r.top+(it.y+H+3)*k;return Math.hypot(e.clientX-hx,e.clientY-hy)<34}
-/* يضبط إطار النص على حدود الكلام الفعلية، فلا يبقى صندوق أوسع من النص (خصوصاً بالوضع الأفقي) */
-function lvTightFix(p,it){try{if(!LV||!it||it.t!='x'||!it.s)return false;const g=LV.els[p-1],a=(LV.m.an&&LV.m.an[p])||[],i=a.indexOf(it);if(!g||!g._i||i<0)return false;const sv=g._i.querySelector('.lva');if(!sv)return false;const mz=()=>{const fo=sv.querySelector('foreignObject[data-k="'+i+'"]'),d=fo&&fo.firstElementChild;if(!d)return null;const sr=sv.getBoundingClientRect();if(sr.width<20)return null;const k=1000/sr.width,rg=document.createRange();rg.selectNodeContents(d);let l=1e9,r=-1e9;[...rg.getClientRects()].forEach(q=>{if(q.width>.5){l=Math.min(l,q.left);r=Math.max(r,q.right)}});if(r<l)return null;return{w:(r-l)*k,h:d.getBoundingClientRect().height*k}};
- let m=mz();if(!m)return false;let ch=false;const nw=Math.max(40,Math.min(1000,Math.ceil(m.w)+10));if(nw<it.w-8){const rtl=lvAr(it.s);let nx=rtl?it.x+it.w-nw:it.x;nx=Math.max(0,Math.min(1000-nw,nx));it.x=Math.round(nx*10)/10;it.w=nw;ch=true}
- if(ch){lvAnRender(p,null,'');m=mz()||m}const dh=Math.ceil(m.h);if(dh>0&&Math.abs(dh-(it.h||0))>3){it.h=dh;ch=true}return ch}catch(e){return false}}
-function lvXSel(p,it){const o=LV.xs;LV.xs=it?{p,it}:null;const pg=new Set();if(o)pg.add(o.p);if(it)pg.add(p);pg.forEach(q=>lvAnRender(q));if(it&&lvTightFix(p,it)){lvAnRender(p);lvAnSave()}lvEdUi()}
-function lvXRep(nit){const X=LV.xs;if(!X)return;const a=LV.m.an&&LV.m.an[X.p]||[],i=a.indexOf(X.it);if(i<0)return;const old=X.it;LV.xs={p:X.p,it:nit};lvDo({p:X.p,rm:[{i,it:old}],ad:[nit]})}
-function lvXSc(f){const X=LV.xs;if(!X)return;const it=X.it,smax=(1000-it.x)/it.w;let s=Math.min(f,smax);const z=Math.max(10,Math.min(160,it.z*s));s=z/it.z;if(Math.abs(s-1)<.01){lvNote(f>1?'وصل النص لأكبر حجم':'وصل النص لأصغر حجم');return}lvXRep(Object.assign({},it,{z:Math.round(z*10)/10,w:Math.max(40,Math.round(it.w*s)),h:Math.round((it.h||it.z*1.4)*s)}))}
-function lvXSetColor(c){const X=LV.xs;if(!X||!c)return;lvXRep(Object.assign({},X.it,{c}))}
-function lvXEdit(){const X=LV.xs;if(!X)return;const g=LV.els[X.p-1];if(g)lvTa(X.p,g,X.it,X.it)}
-function lvXCopy(){const X=LV.xs;if(!X)return;LV.txr={p:X.p,it:X.it};lvTxCopy()}
-function lvXCm(){const X=LV.xs;if(!X)return;LV.txr={p:X.p,it:X.it};lvTxCm()}
-function lvXDel(){const X=LV.xs;if(!X)return;const a=LV.m.an&&LV.m.an[X.p]||[],i=a.indexOf(X.it);LV.xs=null;if(i>=0)lvDo({p:X.p,rm:[{i,it:X.it}],ad:[]});lvEdUi()}
-function lvAnSvg(g,p){let sv=g._i.querySelector('.lva');if(!sv){sv=document.createElementNS('http://www.w3.org/2000/svg','svg');sv.setAttribute('class','lva');sv.setAttribute('preserveAspectRatio','none');g._i.appendChild(sv)}let r=g._r;if(!r){const rc=g._i.getBoundingClientRect();r=rc.width>20&&rc.height>20?rc.height/rc.width:LV.ratio}sv.setAttribute('viewBox','0 0 1000 '+(1000*r));
- /* الطبقة تُطابق لوحة الصفحة تماماً (لا الحاوية) كي يقع التحديد تحت الإصبع دائماً */
- const I=g._i,c=I.querySelector('canvas:not(.lvtile)');if(c&&I.offsetWidth>20&&c.offsetWidth>20&&c.offsetHeight>20){const st=sv.style;st.inset='auto';st.left=(c.offsetLeft/I.offsetWidth*100)+'%';st.top=(c.offsetTop/I.offsetHeight*100)+'%';st.width=(c.offsetWidth/I.offsetWidth*100)+'%';st.height=(c.offsetHeight/I.offsetHeight*100)+'%'}return sv}
-const lvR=g=>lvAnSvg(g).getBoundingClientRect();
-function lvAnRender(p,list,extra){const g=LV&&LV.els[p-1];if(!g)return;const its=list||(LV.m.an&&LV.m.an[p])||[];if(!its.length&&!g._i.querySelector('.lva'))return;const bl=[],ot=[],mk=[];its.forEach((it,i)=>{if(it.t=='r'){const h=lvAnItem(it,i,p),k=h.indexOf('<g class="cm"');bl.push(k<0?h:h.slice(0,k)+'</g>');if(it.n)mk.push(lvAnMk(it,i,p))}else if(it.t=='h')bl.push(lvAnItem(it,i,p));else if(it.t=='c')mk.push(lvAnDot(it,i,p));else ot.push(lvAnItem(it,i,p))});lvAnSvg(g,p).innerHTML=(bl.length?'<g style="mix-blend-mode:multiply">'+bl.join('')+'</g>':'')+ot.join('')+mk.join('')+(extra!=null?extra:lvXsBox(p))}
-function lvPut(g,c){const o=g._i.querySelector('canvas');if(o){o.width=o.height=0;o.replaceWith(c)}else g._i.insertBefore(c,g._i.firstChild)}
-function lvApply(tx,fwd){const m=LV.m;m.an=m.an||{};let a=m.an[tx.p]||[];if(fwd){const dead=new Set(tx.rm.map(r=>r.it));a=a.filter(x=>!dead.has(x));a.push(...tx.ad)}else{const add=new Set(tx.ad);a=a.filter(x=>!add.has(x));[...tx.rm].sort((x,y)=>x.i-y.i).forEach(r=>a.splice(Math.min(r.i,a.length),0,r.it))}
- if(a.length)m.an[tx.p]=a;else delete m.an[tx.p];if(LV.xs){const aa=m.an[LV.xs.p]||[];if(aa.indexOf(LV.xs.it)<0){LV.xs=null;setTimeout(()=>{if(LV)lvEdUi()},0)}}lvAnRender(tx.p);lvAnSave();lvUdUi()}
-function lvDo(tx){LV.undo.push(tx);LV.redo=[];lvApply(tx,true)}
-function lvUndo(){lvTaDone();const t=LV.undo.pop();if(!t)return;LV.redo.push(t);lvApply(t,false)}
-function lvRedo(){lvTaDone();const t=LV.redo.pop();if(!t)return;LV.undo.push(t);lvApply(t,true)}
-function lvAnSave(){if(!LV)return;clearTimeout(LV.at);LV.at=setTimeout(lvAnFlush,700)}
-function lvAnFlush(){if(!LV)return;clearTimeout(LV.at);libPut(LV.m)}
-function lvPt(g,e){let r;if(LV.live&&LV.rcg===g&&LV.rcr)r=LV.rcr;else{r=lvR(g);if(LV.live){LV.rcg=g;LV.rcr=r}}const H=1000*r.height/r.width;return{x:Math.round(Math.max(0,Math.min(1000,(e.clientX-r.left)/r.width*1000))*10)/10,y:Math.round(Math.max(0,Math.min(H,(e.clientY-r.top)/r.width*1000))*10)/10,H}}
-function lvHit(it,pt,r){if(it.t=='c')return Math.hypot(pt.x-it.x,pt.y-it.y)<=9+r;if(it.t=='r')return it.rs.some(q=>pt.x>=q[0]-r&&pt.x<=q[0]+q[2]+r&&pt.y>=q[1]-r&&pt.y<=q[1]+q[3]+r);if(it.t=='x')return pt.x>=it.x-r&&pt.x<=it.x+it.w+r&&pt.y>=it.y-r&&pt.y<=it.y+Math.max(it.h||0,it.z*1.4)+r;const P=it.p,rr=r+it.w/2;for(let i=0;i<P.length;i+=2){const x1=P[i],y1=P[i+1],x2=i+2<P.length?P[i+2]:x1,y2=i+2<P.length?P[i+3]:y1,dx=x2-x1,dy=y2-y1,l=dx*dx+dy*dy;let t=l?((pt.x-x1)*dx+(pt.y-y1)*dy)/l:0;t=Math.max(0,Math.min(1,t));const cx=x1+t*dx-pt.x,cy=y1+t*dy-pt.y;if(cx*cx+cy*cy<=rr*rr)return true}return false}
-function lvCancelLive(){const L=LV&&LV.live;if(!L)return;clearTimeout(L.tm);LV.live=null;if(L.raf)cancelAnimationFrame(L.raf);if(L.el)L.el.remove();if(L.sv2)L.sv2.remove();lvAnRender(L.p)}
-function lvLines(g){try{const tl=g._i.querySelector('.textLayer');if(!tl)return null;const rr=lvR(g),k=1000/rr.width,key=Math.round(rr.width)+'|'+Math.round(rr.height)+'|'+tl.childElementCount+'|'+Math.round(rr.left);let B=g._lnB;
- if(!B||B.key!==key){const a=[];tl.querySelectorAll('span:not(.markedContent)').forEach(s=>{if(!s.textContent.trim())return;const q=s.getBoundingClientRect();if(q.width<2||q.height<4)return;a.push({cy:(q.top+q.bottom)/2-rr.top,h:q.height,l:q.left-rr.left,r:q.right-rr.left})});
-  if(!a.length){g._lnB={key,L:[]};B=g._lnB}else{const hs=a.map(x=>x.h).sort((x,y)=>x-y),Hm=hs[hs.length>>1],f=a.filter(x=>x.h<=Hm*1.9).sort((x,y)=>x.cy-y.cy),L=[];
-   f.forEach(sp=>{let c=null;for(let i=L.length-1;i>=0&&i>=L.length-3;i--){if(Math.abs(sp.cy-L[i].cy)<Math.min(sp.h,L[i].hs[0])*.45){c=L[i];break}}
-    if(c){c.n++;c.cy+=(sp.cy-c.cy)/c.n;c.hs.push(sp.h);c.l=Math.min(c.l,sp.l);c.r=Math.max(c.r,sp.r)}else L.push({cy:sp.cy,n:1,hs:[sp.h],l:sp.l,r:sp.r})});
-   B=g._lnB={key,L:L.map(c=>{const h=c.hs.sort((x,y)=>x-y)[c.hs.length>>1];return{cyr:c.cy,h,l:c.l,r:c.r}})}}}
- if(!B.L.length)return null;const m=[.55,.7,.9][LV.sz]||.7;return B.L.map(c=>({cy:rr.top+c.cyr,h:c.h,y:(c.cyr-c.h*.03)*k,w:Math.max(10,Math.min(60,c.h*k*m)),ul:c.l*k,ur:c.r*k}))}catch(e){return null}}
-const lvCl=(v,l)=>Math.max(l.ul,Math.min(l.ur,v));
-function lvSnapAt(L,cy){let b=null,bd=1e9;for(const l of L){const d=Math.abs(l.cy-cy);if(d<bd){bd=d;b=l}}return b&&bd<b.h*.95?b:null}
-function lvHlMove(L,q,pt){const ln=lvSnapAt(L.sn,q.clientY);if(ln&&ln!==L.cur&&Math.abs(ln.cy-L.cur.cy)>L.cur.h*.6){L.more.push(L.it);const it=Object.assign({},L.it,{p:[lvCl(pt.x,ln),ln.y,lvCl(pt.x,ln),ln.y],w:ln.w}),el=L.el.cloneNode(false);el.setAttribute('stroke-width',ln.w);L.sv2.appendChild(el);L.it=it;L.el=el;L.cur=ln}L.it.p[2]=lvCl(pt.x,L.cur);if(!L.raf)L.raf=requestAnimationFrame(()=>{L.raf=0;if(L.el)L.el.setAttribute('d',lvD(L.it.p))})}
-function lvProbe(g,e,t){try{if(typeof qlog!='function')return;const c=g._i.querySelector('canvas:not(.lvtile)'),sv=lvAnSvg(g),a=sv.getBoundingClientRect(),b=c?c.getBoundingClientRect():null,v=window.visualViewport,R=q=>q?[q.left,q.top,q.width,q.height].map(Math.round):null;qlog('stroke',{t,x:Math.round(e.clientX),y:Math.round(e.clientY),svg:R(a),cv:R(b),vv:v?[Math.round(v.offsetLeft),Math.round(v.offsetTop),+v.scale.toFixed(2)]:null,ih:innerHeight,r:+(g._r||0).toFixed(3),cr:c&&c.width?+(c.height/c.width).toFixed(3):0,two:!!LV.two,z:+(LV.fz||LV.z||1).toFixed(2),sp:g._i.querySelectorAll('.textLayer span').length,nd:sv.childNodes.length})}catch(_){}}
-function lvPD(e){if(!LV||!LV.tool||LV.ign||e.button>0)return;LV.rcg=null;if(e.target.closest&&e.target.closest('.lvta'))return;const g=e.target.closest&&e.target.closest('.lvg');if(LV.ta)lvTaDone();if(!g||!g._i)return;const S=$('#lvS'),p=+g.dataset.p,pt=lvPt(g,e),t=LV.tool,a=(LV.m.an&&LV.m.an[p])||[];
- if(t=='mv'){e.preventDefault();try{S.setPointerCapture(e.pointerId)}catch(_){}const X=LV.xs;
-  if(X&&X.p==p&&lvXHandleHit(g,X,e)){LV.live={k:'z',p,g,it:X.it,cl:Object.assign({},X.it),sx:pt.x,sy:pt.y,moved:0,w0:X.it.w};return}
-  const hit=[...a].reverse().find(q=>q.t=='x'&&lvHit(q,pt,10));
-  if(hit){if(!(X&&X.it===hit))lvXSel(p,hit);LV.live={k:'d',p,g,it:hit,cl:Object.assign({},hit),sx:pt.x,sy:pt.y,moved:0,armed:1,cancel:0,nodom:1};return}
-  if(X)lvXSel(null);return}
- if(t=='cmt'){e.preventDefault();if(e.target.closest&&e.target.closest('.cm'))return;try{S.setPointerCapture(e.pointerId)}catch(_){}const ix=a.findIndex(q=>q.t=='c'&&lvHit(q,pt,14));LV.live={k:'c',p,g,pt,sx:e.clientX,sy:e.clientY,moved:0,ix};return}
- if(t=='txt'){e.preventDefault();const hit=[...a].reverse().find(it=>it.t=='x'&&lvHit(it,pt,2));try{S.setPointerCapture(e.pointerId)}catch(_){}
-  if(LV.ta&&!hit){lvTaDone();return}
-  if(hit){const lv=LV.live={k:'d',p,g,it:hit,cl:Object.assign({},hit),sx:pt.x,sy:pt.y,moved:0,armed:0,cancel:0};return}
-  const w=Math.max(380,Math.min(620,1000-pt.x)),zf=Math.max(.3,Math.min(1,S.clientWidth/Math.max(1,lvR(g).width)));lvTa(p,g,{t:'x',x:Math.min(pt.x,1000-w),y:pt.y,w,z:Math.round(LV_W.txt[LV.sz]*zf*10)/10,c:LV.cols.txt,s:'',h:0,ax:pt.x},null);return}
- e.preventDefault();try{S.setPointerCapture(e.pointerId)}catch(_){}
- if(typeof qdIn=='function')qdIn(t,e.timeStamp);setTimeout(()=>lvProbe(g,{clientX:e.clientX,clientY:e.clientY},t),0);
- if(t=='er'){const rc=lvR(g);LV.live={k:'e',p,g,orig:a.slice(),w:a.slice(),ch:0,raf:0,lp:[pt.x,pt.y],rad:LV.es/2/Math.max(1,rc.width/1000)};lvErAt([pt.x,pt.y],[pt.x,pt.y]);return}
- const it={t:t=='hl'?'h':'p',c:LV.cols[t],w:LV_W[t][LV.sz],p:[pt.x,pt.y]};if(t=='ul'){it.p=[pt.x,pt.y,pt.x,pt.y];it.ul=1}let sn=null,cur=null;
- const sv=lvAnSvg(g,p),el=document.createElementNS('http://www.w3.org/2000/svg','path');el.setAttribute('fill','none');el.setAttribute('stroke',it.c);el.setAttribute('stroke-width',it.w);el.setAttribute('stroke-linecap',it.t=='h'?'butt':'round');el.setAttribute('stroke-linejoin','round');if(it.t=='h')el.setAttribute('opacity','.4');el.setAttribute('d',lvD(it.p));const sv2=sv.cloneNode(false);sv2.setAttribute('class','lvlv');sv.after(sv2);sv2.appendChild(el);LV.live={k:'s',p,g,it,el,sv2,sn,cur,more:[]}}
-/*ER-BEGIN*/
-/* ممحاة PDF: مسح تدريجي دقيق مثل ممحاة الدفتر — تقصّ الخط عند دائرة الممحاة وتُبقي ما تبقّى منه.
-   قطر الدائرة بالبكسل (لا يتغيّر مع التكبير)، وخيار «مسح الخط كاملاً» يحذف الخط كله عند لمسه.
-   النص والتحديد النصي يُحذفان كاملين. */
-const lvPS=(x,y,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy;let t=l?((x-a[0])*dx+(y-a[1])*dy)/l:0;t=t<0?0:t>1?1:t;return Math.hypot(x-(a[0]+t*dx),y-(a[1]+t*dy))};
-const lvBBm=new WeakMap();
-function lvBBox(it){let b=lvBBm.get(it);if(!b){const P=it.p;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<P.length;i+=2){if(P[i]<x0)x0=P[i];if(P[i]>x1)x1=P[i];if(P[i+1]<y0)y0=P[i+1];if(P[i+1]>y1)y1=P[i+1]}b=[x0,y0,x1,y1];lvBBm.set(it,b)}return b}
-/* يعيد null إن لم تلمس الممحاةُ الخطَّ، أو مصفوفة الأجزاء المتبقية منه (فارغة إن مُسح كله). a و b طرفا حركة الممحاة. */
-function lvCut(it,a,b,R,whole){const rr=R*1.25+it.w/2,x0=Math.min(a[0],b[0])-rr,x1=Math.max(a[0],b[0])+rr,y0=Math.min(a[1],b[1])-rr,y1=Math.max(a[1],b[1])+rr,bb=lvBBox(it);
- if(bb[2]<x0||bb[0]>x1||bb[3]<y0||bb[1]>y1)return null;const P=it.p,near=(x,y)=>lvPS(x,y,a,b)<rr;
- if(P.length<4)return near(P[0],P[1])?[]:null;
- const pts=[[P[0],P[1]]];
- for(let i=2;i<P.length;i+=2){const ax=P[i-2],ay=P[i-1],bx=P[i],by=P[i+1];
-  if(Math.max(ax,bx)<x0||Math.min(ax,bx)>x1||Math.max(ay,by)<y0||Math.min(ay,by)>y1){pts.push([bx,by]);continue}
-  const n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/1.5));for(let k=1;k<=n;k++)pts.push([ax+(bx-ax)*k/n,ay+(by-ay)*k/n])}
- const dead=pts.map(q=>near(q[0],q[1]));if(!dead.some(Boolean))return null;if(whole)return[];
- const out=[];let run=[];
- const fl=()=>{if(run.length>1){const f=[run[0][0],run[0][1]];let len=0,lx=run[0][0],ly=run[0][1];
-   for(let i=1;i<run.length;i++){const q=run[i],d=Math.hypot(q[0]-lx,q[1]-ly);if(d>=2||i==run.length-1){f.push(q[0],q[1]);len+=d;lx=q[0];ly=q[1]}}
-   if(len>=Math.max(1.5,it.w*.6))out.push(Object.assign({},it,{p:f.map(v=>Math.round(v*10)/10)}))}run=[]};
- pts.forEach((q,i)=>{if(dead[i])fl();else run.push(q)});fl();return out}
-const lvHitSeg=(it,a,b,R)=>{const n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/Math.max(2,R/2)));for(let k=0;k<=n;k++)if(lvHit(it,{x:a[0]+(b[0]-a[0])*k/n,y:a[1]+(b[1]-a[1])*k/n},R))return true;return false};
-/*ER-END*/
-function lvErAt(a,b){const L=LV&&LV.live;if(!L||L.k!='e')return;let ch=0;const nw=[];
- L.w.forEach(it=>{if(it.t=='r'||it.t=='x'||it.t=='c'){if(lvHitSeg(it,a,b,L.rad))ch=1;else nw.push(it);return}
-  const r=lvCut(it,a,b,L.rad,!!LV.ew);if(r===null)nw.push(it);else{ch=1;r.forEach(f=>nw.push(f))}});
- if(ch){L.w=nw;L.ch=1}L.lp=b;lvErPaint()}
-function lvErPaint(){const L=LV&&LV.live;if(!L||L.k!='e'||L.raf)return;L.raf=requestAnimationFrame(()=>{L.raf=0;if(!LV||LV.live!==L)return;lvAnRender(L.p,L.w,`<circle cx="${L.lp[0]}" cy="${L.lp[1]}" r="${L.rad}" fill="#ffffff40" stroke="#444" stroke-width="1.4" vector-effect="non-scaling-stroke"/>`)})}
-function lvPM(e){const L=LV&&LV.live;if(!L||LV.ign)return;if(typeof qdMv=='function')qdMv(LV.tool,e);const ev=e.getCoalescedEvents?e.getCoalescedEvents():[e];(ev.length?ev:[e]).forEach(q=>{const pt=lvPt(L.g,q);
- if(L.k=='s'){if(L.sn){lvHlMove(L,q,pt);return}const P=L.it.p;if(L.it.ul){const dx=pt.x-P[0],dy=pt.y-P[1];P[2]=pt.x;P[3]=Math.abs(dy)<Math.abs(dx)*.14?P[1]:pt.y}else{const lx=P[P.length-2],ly=P[P.length-1];if(Math.hypot(pt.x-lx,pt.y-ly)>.8)P.push(pt.x,pt.y)}if(!L.raf)L.raf=requestAnimationFrame(()=>{L.raf=0;if(L.el)L.el.setAttribute('d',lvD(L.it.p))})}
- else if(L.k=='e')lvErAt(L.lp,[pt.x,pt.y]);
- else if(L.k=='d')lvDragMv(L,pt);else if(L.k=='z')lvZMv(L,pt);else if(L.k=='c'){if(Math.hypot(q.clientX-L.sx,q.clientY-L.sy)>10)L.moved=1}})}
-function lvZMv(L,pt){const s0=L.it,smax=Math.max(.2,(1000-s0.x)/s0.w);let s=Math.max(40/s0.w,Math.min(smax,(pt.x-s0.x)/s0.w));const z=Math.max(10,Math.min(160,s0.z*s));s=z/s0.z;L.moved=1;L.cl=Object.assign({},s0,{z:Math.round(z*10)/10,w:Math.max(40,Math.round(s0.w*s)),h:Math.round((s0.h||s0.z*1.4)*s)});if(!L.raf)L.raf=requestAnimationFrame(()=>{L.raf=0;const a=LV.m.an[L.p]||[];lvAnRender(L.p,a.map(x=>x===L.it?L.cl:x),lvXsBox(L.p,L.cl))})}
-function lvDragMv(L,pt){const dx=pt.x-L.sx,dy=pt.y-L.sy;if(L.cancel)return;if(!L.armed){if(Math.hypot(dx,dy)>14){clearTimeout(L.tm);L.cancel=1}return}if(!L.moved&&Math.hypot(dx,dy)<7)return;L.moved=1;L.cl.x=Math.max(0,Math.min(1000-L.cl.w,L.it.x+dx));L.cl.y=Math.max(0,L.it.y+dy);if(L.nodom){if(!L.raf)L.raf=requestAnimationFrame(()=>{L.raf=0;const a=LV.m.an[L.p]||[];lvAnRender(L.p,a.map(x=>x===L.it?L.cl:x),lvXsBox(L.p,L.cl))});return}if(!L.dom)lvDragDom(L);if(L.dom){if(!L.raf)L.raf=requestAnimationFrame(()=>{L.raf=0;if(L.dom)L.dom.style.transform='translate('+(L.cl.x-L.it.x)+'px,'+(L.cl.y-L.it.y)+'px)'})}else{const a=LV.m.an[L.p];lvAnRender(L.p,a.map(x=>x===L.it?L.cl:x))}}
-function lvDragDom(L){const a=LV.m.an[L.p],sv=lvAnSvg(L.g,L.p);L.dom=sv.querySelector('[data-k="'+a.indexOf(L.it)+'"]');if(L.dom)L.dom.style.opacity='.72'}
-function lvPU(e){const L=LV&&LV.live;if(!L)return;LV.live=null;if(typeof qdEnd=='function'&&L.it&&L.it.p)qdEnd(LV.tool,L.it.p.length/2);if(L.raf){cancelAnimationFrame(L.raf);L.raf=0}if(L.el)L.el.remove();if(L.sv2)L.sv2.remove();
- if(L.k=='s'){const it=L.it;const ok=x=>!((x.t=='h'||x.ul)&&x.p.length==4&&Math.hypot(x.p[2]-x.p[0],x.p[3]-x.p[1])<5),ad=[...(L.more||[]),it].filter(ok);if((it.ul&&Math.hypot(it.p[2]-it.p[0],it.p[3]-it.p[1])<6)&&!ad.length||!ad.length){lvAnRender(L.p);return}lvDo({p:L.p,rm:[],ad})}
- else if(L.k=='e'){if(L.raf)cancelAnimationFrame(L.raf);const keep=new Set(L.w),was=new Set(L.orig),rm=[];L.orig.forEach((it,i)=>{if(!keep.has(it))rm.push({i,it})});const ad=L.w.filter(it=>!was.has(it));if(rm.length||ad.length)lvDo({p:L.p,rm,ad});else lvAnRender(L.p)}
- else if(L.k=='d')lvDragEnd(L);else if(L.k=='z'){const a=LV.m.an[L.p]||[],i=a.indexOf(L.it);if(L.moved&&i>=0){LV.xs=LV.xs&&LV.xs.it===L.it?{p:L.p,it:L.cl}:LV.xs;lvDo({p:L.p,rm:[{i,it:L.it}],ad:[L.cl]})}else lvAnRender(L.p)}else if(L.k=='c'){if(!L.moved){if(L.ix>=0)lvCm(L.p,L.ix);else lvCmtNew(L.p,L.pt)}}}
-function lvDragEnd(L){clearTimeout(L.tm);if(L.raf){cancelAnimationFrame(L.raf);L.raf=0}const a=LV.m.an[L.p]||[],i=a.indexOf(L.it);if(L.cancel||(L.armed&&!L.moved)||(L.br&&!L.moved)){lvAnRender(L.p)}else if(L.moved&&i>=0){if(LV.xs&&LV.xs.it===L.it)LV.xs={p:L.p,it:L.cl};lvDo({p:L.p,rm:[{i,it:L.it}],ad:[L.cl]})}else{lvAnRender(L.p);lvTa(L.p,L.g,L.it,L.it)}}
-function lvTa(p,g,it,old){lvTaDone();const r=lvR(g),ir=g._i.getBoundingClientRect(),bx=(r.left-ir.left)/ir.width*100,by=(r.top-ir.top)/ir.height*100,bw=r.width/ir.width*100,bh=r.height/ir.height*100,sc=ir.width/(g._i.offsetWidth||ir.width)||1,k=r.width/sc/1000,H=1000*r.height/r.width,ta=document.createElement('textarea'),RT=v=>/[\u0590-\u08FF]/.test(v),o=$('#libV'),S=$('#lvS');
- ta.className='lvta';ta.dir='auto';ta.value=it.s;ta.rows=1;ta.setAttribute('autocomplete','off');ta.setAttribute('autocorrect','off');ta.spellcheck=false;
- const mw=Math.max(300,Math.min(620,1000-(it.ax!=null?it.ax:it.x)));const ax=it.ax!=null?it.ax:it.x;let right=old?RT(it.s):false;let rax=old?it.x+it.w:ax;
- const place=()=>{const rt=RT(ta.value)||(!ta.value&&false);if(rt){ta.style.left='auto';ta.style.right=(100-(bx+Math.min(1000,rax)/1000*bw))+'%';ta.style.maxWidth=(Math.min(620,Math.max(300,rax))/1000*bw)+'%'}else{ta.style.right='auto';ta.style.left=(bx+(old?it.x:ax)/1000*bw)+'%';ta.style.maxWidth=(mw/1000*bw)+'%'}};
- ta.style.cssText=`top:${by+it.y/H*bh}%;font-size:${it.z*k}px;color:${lvAnCol(it.c)};caret-color:${lvAnCol(it.c)}`;place();g._i.appendChild(ta);
- /* تثبيت ارتفاع القارئ كي لا تتقلص الصفحة عند ظهور الكيبورد */
- if(!LV.kbLock){LV.kbLock=1;LV.kbH=o.offsetHeight;o.style.height=LV.kbH+'px'}
- LV.ta={ta,p,g,it,old,s0:S.scrollTop,l0:S.scrollLeft,vd:0};if(old)lvAnRender(p,(LV.m.an[p]||[]).filter(x=>x!==old),'');
- const fit=()=>{ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'},vis=()=>{try{const vv=window.visualViewport;if(!vv)return;const kb=vv.height+vv.offsetTop,b=ta.getBoundingClientRect();if(b.bottom>kb-28){const d=b.bottom-(kb-28);S.scrollTop+=d;if(LV.ta)LV.ta.vd=1}}catch(_){}};
- let rq=0;ta.addEventListener('input',()=>{if(rq)return;rq=requestAnimationFrame(()=>{rq=0;place();fit();vis()})});ta.addEventListener('pointerdown',ev=>ev.stopPropagation());ta.addEventListener('blur',()=>setTimeout(lvTaDone,150));fit();setTimeout(()=>{ta.focus();setTimeout(vis,380)},30)}
-function lvTaDone(){const T=LV&&LV.ta;if(!T)return;LV.ta=null;const o=$('#libV');if(LV.kbLock){LV.kbLock=0;LV.taT=Date.now()+700;if(o)o.style.height='';if(T.vd){const S0=$('#lvS');requestAnimationFrame(()=>requestAnimationFrame(()=>{if(S0&&LV){S0.scrollTop=T.s0;S0.scrollLeft=T.l0}}))}}
- const s=T.ta.value.replace(/\s+$/,''),r=lvR(T.g),tr=T.ta.getBoundingClientRect(),h=Math.round(T.ta.scrollHeight*((T.g._i.getBoundingClientRect().width/(T.g._i.offsetWidth||1))||1)/r.width*1000);let x=Math.max(0,Math.round((tr.left-r.left)/r.width*1000)),w=Math.round(tr.width/r.width*1000)+16;w=Math.max(40,Math.min(w,1000-x));T.ta.remove();
- const nit=Object.assign({},T.it,{s,h,x,w,ax:undefined});
- if(LV.xs&&T.old&&LV.xs.it===T.old&&s)LV.xs={p:T.p,it:nit};
- const fin=()=>{if(s&&LV&&lvTightFix(T.p,nit)){lvAnRender(T.p);lvAnSave()}};
- if(T.old){const a=LV.m.an&&LV.m.an[T.p]||[],i=a.indexOf(T.old);if(i<0){lvAnRender(T.p);return}if(s==T.old.s){lvAnRender(T.p);return}lvDo(s?{p:T.p,rm:[{i,it:T.old}],ad:[nit]}:{p:T.p,rm:[{i,it:T.old}],ad:[]});fin()}
- else if(s){lvDo({p:T.p,rm:[],ad:[nit]});fin()}else lvAnRender(T.p)}
-/* إعادة ضبط حجم الصفحة عند تغيّر ارتفاع الأشرطة (فتح التعديل/طيّ الشريط) كي لا تتشوّه الصفحة ولا ينزاح التحديد */
-function lvRefit(d){const L=LV;if(!L)return;clearTimeout(L.rft);L.rft=setTimeout(()=>{if(LV!==L||!L.pdf||!L.lf)return;if((L.fz||1)>1){L.rfp=1;return}lvPads();const S=$('#lvS');let ch=0;
-  L.els.forEach(g=>{const c=g._i&&g._i.querySelector('canvas:not(.lvtile)');if(!c||!g._r)return;const w=Math.max(50,Math.min(lvTw()?S.clientWidth/2:S.clientWidth,(S.clientHeight-L.padT-L.padB)/g._r));if(Math.abs((parseFloat(c.style.width)||0)-w)<2)return;ch=1;c.style.width=Math.round(w)+'px';const tl=g._i.querySelector('.textLayer');if(tl&&g._pw){const sc=w/g._pw;tl.style.setProperty('--scale-factor',sc);tl.style.setProperty('--total-scale-factor',sc)}if(g._i.querySelector('.lva'))lvAnRender(+g.dataset.p)});
-  if(ch){L.done.forEach(i=>L.stale.add(i));lvPump()}},d==null?120:d)}
-function lvTopCol(){if(!LV)return;const o=$('#libV');if(!o)return;o.classList.toggle('lvtcol');const p0=LV.padT||0;lvPads();if(LV.dir=='v'&&!lvFit()){const d=(LV.padT||0)-p0;if(d)$('#lvS').scrollTop+=d}lvRefit(40)}
-function lvEdCol(){if(!LV)return;const o=$('#libV');if(!o)return;o.classList.toggle('lvecol');lvPads();lvRefit(40)}
-{const o=lvStageReset;lvStageReset=function(){const r=o.apply(this,arguments);if(LV&&LV.rfp){LV.rfp=0;lvRefit(60)}return r}}
-function lvEdToggle(on){if(!LV||!LV.pdf)return;lvTaDone();lvCancelLive();try{if(LV.xs)lvXSel(null)}catch(e){dbg(e)}LV.ed=!!on;const o=$('#libV');o.classList.toggle('lved',LV.ed);if(LV.ed){o.classList.remove('lvh');LV.tool=LV.tool||'pen';lvSheet('');if(!$('#lvEc')){const b=document.createElement('button');b.id='lvEc';b.type='button';b.className='lvec';b.setAttribute('aria-label','طيّ/إظهار شريط التعديل');b.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';b.onclick=lvEdCol;o.appendChild(b)}}else{LV.tool=null;lvAnFlush();o.classList.remove('lvecol');const b=$('#lvEc');if(b)b.remove()}$('#lvS').classList.toggle('ed',!!LV.tool);lvEdUi();const pt0=LV.padT||0;lvPads();if(LV.dir=='v'&&!lvFit()){const d=(LV.padT||0)-pt0;if(d)$('#lvS').scrollTop+=d}lvRefit()}
-function lvTool(t){if(!LV)return;lvTaDone();lvCancelLive();if(t!='mv'&&LV.xs)lvXSel(null);LV.tool=t;$('#lvS').classList.toggle('ed',!!t);lvEdUi()}
-function lvCol(c){LV.cols[LV.tool]=c;lvPrefSet({cols:LV.cols});lvEdUi()}
-const lvH2x=(h,s,l)=>{s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1))),x=v=>Math.round(255*v).toString(16).padStart(2,'0');return '#'+x(f(0))+x(f(8))+x(f(4))};
-function lvCP(cb){if(!LV)return;const old=$('#lvCp');if(old){old.remove();LV.cpOpen=0;return}LV.cpOpen=1;LV.cpCb=cb;const d=document.createElement('div');d.id='lvCp';d.className='lvcp';
- d.innerHTML=`<div class="lvcpt"><b>طيف الألوان</b><span id="lvCpPv" class="lvcpv"></span></div><input type="range" id="lvCpH" class="lvcph" min="0" max="360" value="${LV.ch==null?50:LV.ch}" aria-label="درجة اللون"><input type="range" id="lvCpL" class="lvcpl" min="18" max="88" value="${LV.cl||55}" aria-label="الإضاءة"><div class="lvcpb"><button type="button" onclick="lvCpClose()">إلغاء</button><button type="button" class="ok" onclick="lvCpOk()">استخدام اللون</button></div>`;
- $('#libV').appendChild(d);const up=()=>{const c=lvH2x(+$('#lvCpH').value,92,+$('#lvCpL').value);$('#lvCpPv').style.background=c;$('#lvCpL').style.setProperty('--lc',c);LV.cpc=c};$('#lvCpH').oninput=up;$('#lvCpL').oninput=up;up()}
-function lvCpClose(){const d=$('#lvCp');if(d)d.remove();if(LV)LV.cpOpen=0}
-function lvCpOk(){if(!LV)return;const c=LV.cpc,cb=LV.cpCb,h=$('#lvCpH'),l=$('#lvCpL');if(h)LV.ch=+h.value;if(l)LV.cl=+l.value;lvCpClose();if(!c)return;LV.cc=c;lvPrefSet({cc:c});if(cb)cb(c)}
-const lvCpSel=()=>lvCP(c=>lvSelHl(c));
-function lvEs(v){if(!LV)return;LV.es=Math.max(8,Math.min(72,+v||24));lvPrefSet({es:LV.es})}
-function lvEw(){if(!LV)return;LV.ew=!LV.ew;lvPrefSet({ew:LV.ew});lvEdUi()}
-function lvSz(i){LV.sz=i;lvPrefSet({sz:i});lvEdUi()}
-function lvUdUi(){const u=$('#lvUn'),r=$('#lvRe');if(u)u.disabled=!LV.undo.length;if(r)r.disabled=!LV.redo.length}
-function lvEdUi(){const e=$('#lvE');if(!e||!LV)return;const t=LV.tool,T=[[null,'lbHand','تصفّح'],['pen','lbPen','قلم'],['hl','lbHl','تحديد'],['ul','lbUl','تسطير'],['txt','lbText','نص'],['mv','lbMove','تحكم'],['cmt','lbCm','تعليق'],['er','lbEr','ممحاة']];
- const mvr=()=>LV.xs?`<div class="lvxc"><button type="button" onclick="lvXSc(.88)" aria-label="تصغير النص">A−</button><button type="button" onclick="lvXSc(1.14)" aria-label="تكبير النص">A+</button><button type="button" onclick="lvXEdit()" aria-label="تعديل النص">${svg('edit')}</button><button type="button" class="lvxcl" style="--c:${esc(LV.xs.it.c)}" onclick="lvCP(lvXSetColor)" aria-label="لون النص"><i></i></button><button type="button" onclick="lvXCopy()" aria-label="نسخ النص">${svg('lbCopy')}</button><button type="button" onclick="lvXCm()" aria-label="تعليق على النص">${svg('lbCm')}</button><button type="button" class="lvxd" onclick="lvXDel()" aria-label="حذف النص">${svg('trash')}</button></div>`:'<span class="lvhn">اضغط على نص لتحديده، ثم حرّكه أو كبّره بالمقبض</span>';
- const cols=t&&t!='er'&&t!='mv'&&t!='cmt'?`<div class="lvcs">${LV_COL.map(c=>`<button type="button" class="${LV.cols[t]==c?'on':''}" style="--c:${c}" onclick="lvCol('${c}')" aria-label="لون"></button>`).join('')}${LV.cc&&!LV_COL.includes(LV.cc)?`<button type="button" class="${LV.cols[t]==LV.cc?'on':''}" style="--c:${LV.cc}" onclick="lvCol('${LV.cc}')" aria-label="لون"></button>`:''}<button type="button" class="lvrb" onclick="lvCP(lvCol)" aria-label="طيف الألوان"></button></div>`:'';
- const szs=t=='mv'?mvr():t=='cmt'?'<span class="lvhn">اضغط على أي مكان في الصفحة لإضافة تعليق</span>':t=='er'?`<input type="range" class="lvrg" min="8" max="72" value="${LV.es}" oninput="lvEs(this.value)" aria-label="حجم الممحاة"><button type="button" class="lvew ${LV.ew?'on':''}" onclick="lvEw()">مسح الخط كاملاً</button>`:t?`<div class="lvzs">${[0,1,2].map(i=>`<button type="button" class="${LV.sz==i?'on':''}" onclick="lvSz(${i})" aria-label="حجم"><i style="--s:${6+i*4}px"></i></button>`).join('')}</div>`:'<span class="lvhn">وضع التصفّح: تحريك وتكبير</span>';
- e.innerHTML=`<div class="lvet">${T.map(([k,i,n])=>`<button type="button" class="${t===k?'on':''}" onclick="lvTool(${k?`'${k}'`:'null'})">${svg(i)}<span>${n}</span></button>`).join('')}</div><div class="lver">${cols}${szs}</div>`;const u=$('#lvUn'),r=$('#lvRe');if(u)u.disabled=!LV.undo.length;if(r)r.disabled=!LV.redo.length}
-function lvBusy(m){let b=$('#lvBz');if(!m){if(b)b.remove();return}if(!b){b=document.createElement('div');b.id='lvBz';b.className='lvd';b.innerHTML='<div class="lvdb" style="text-align:center"><div class="lvsp" style="margin:0 auto 14px"></div><b id="lvBzt"></b></div>';$('#libV').appendChild(b)}$('#lvBzt').textContent=m}
-function lvAnPaint(x,items,f){x.save();x.scale(f,f);items.forEach(it=>{if(it.t=='r'){x.save();x.globalAlpha=.42;x.globalCompositeOperation='multiply';x.fillStyle=it.c;it.rs.forEach(q=>x.fillRect(q[0],q[1],q[2],q[3]));x.restore()}else if(it.t=='c'){x.save();x.globalAlpha=.55;x.fillStyle='#ffd600';x.beginPath();x.arc(it.x,it.y,9,0,6.2832);x.fill();x.globalAlpha=.85;x.strokeStyle='#d9a800';x.lineWidth=1.3;x.stroke();x.restore()}else if(it.t=='x'){x.fillStyle=it.c;x.font='600 '+it.z+'px sans-serif';x.textBaseline='top';const rtl=lvAr(it.s);x.direction=rtl?'rtl':'ltr';x.textAlign=rtl?'right':'left';const ax=rtl?it.x+it.w:it.x,ft=(tt,yy)=>{if(it.n){const mw=x.measureText(tt).width,x0=rtl?ax-mw:ax;x.save();x.globalAlpha=.5;x.globalCompositeOperation='multiply';x.fillStyle='#ffd600';x.fillRect(x0-3,yy-it.z*.05,mw+6,it.z*1.3);x.restore()}x.fillText(tt,ax,yy)};let y=it.y+it.z*.2;it.s.split('\n').forEach(par=>{let line='';par.split(' ').forEach(w=>{const tr=line?line+' '+w:w;if(line&&x.measureText(tr).width>it.w){ft(line,y);y+=it.z*1.4;line=w}else line=tr});ft(line,y);y+=it.z*1.4})}else{x.save();x.globalAlpha=it.t=='h'?.4:1;x.globalCompositeOperation=it.t=='h'?'multiply':'source-over';x.strokeStyle=it.c;x.lineWidth=it.w;x.lineCap=it.t=='h'?'butt':'round';x.lineJoin='round';x.stroke(new Path2D(lvD(it.p)));x.restore()}});x.restore()}
 /* بناء ملف PDF من صفحات مصوّرة (جودة عالية) مع رسم التظليل والتعليقات والنصوص فوق كل صفحة.
    prog(i,np) تُستدعى قبل كل صفحة وإن أعادت false أُلغي البناء (يرجع null) */
 const libQual=np=>np<=40?{s:3,w:2400}:np<=120?{s:2.4,w:2000}:{s:2,w:1800};
@@ -3021,288 +2730,8 @@ async function lvExport(){const L=LV;if(!L||!L.pdf)return;lvTaDone();lvSheet('')
 /* نسخة PDF من ملف في المكتبة عليه تظليل/تعليقات: تُبنى من الأصل مع رسم التعديلات (بدون فتح الملف في العارض) */
 async function libAnCopy(m,prog){const s=await libSrc(m);if(!s)return null;let doc=null;try{doc=await libOpenDoc(s);const b=await libBuildPdf(doc,doc.numPages,m.an,prog);return b?{b,name:libTitle(m).replace(/\.pdf$/i,'')+' (معدّل).pdf'}:null}finally{try{if(doc)doc.destroy()}catch(e){}}}
 
-
-async function lvTL(L,pg,g,v1,cssW,k){if(LV!==L||g._k!==k)return;let tc=null;try{tc=await pg.getTextContent()}catch(e){dbg(e)}
- if(LV!==L||g._k!==k)return;const old=g._i.querySelector('.textLayer');if(old)old.remove();
- /* صفحة مصورة (بلا نص): لا طبقة نص إطلاقاً لتوفير الذاكرة والمعالج */
- if(!tc||!tc.items||!tc.items.some(x=>x.str&&x.str.trim())){g._nt=1;return}
- g._nt=0;const vp=pg.getViewport({scale:cssW/v1.width}),tl=document.createElement('div');tl.className='textLayer';tl.style.setProperty('--scale-factor',vp.scale);tl.style.setProperty('--total-scale-factor',vp.scale);const sv=g._i.querySelector('.lva');if(sv)g._i.insertBefore(tl,sv);else g._i.appendChild(tl);
- try{if(L.lib.TextLayer){await new L.lib.TextLayer({textContentSource:tc,container:tl,viewport:vp}).render()}else if(L.lib.renderTextLayer){await L.lib.renderTextLayer({textContent:tc,container:tl,viewport:vp,textDivs:[]}).promise}}catch(e){dbg(e)}
- try{if(!tl.querySelector('.endOfContent')){const eo=document.createElement('div');eo.className='endOfContent';tl.appendChild(eo)}}catch(_){}
- if(LV===L&&g._k===k)lvHlSpans(g);else tl.remove()}
-function lvTheme(){if(!LV)return;lvBg(LV.bg=='night'?'orig':'night')}
-function lvRot(){if(!LV)return;const M=[['auto','تدوير تلقائي'],['landscape','عرضي'],['portrait','طولي']];LV.rot=((LV.rot||0)+1)%3;const m=M[LV.rot];try{const N=libNat();if(N&&N.orient)N.orient({mode:m[0]}).catch(dbg);else if(screen.orientation&&screen.orientation.lock)screen.orientation.lock(m[0]=='auto'?'any':m[0]).catch(()=>lvNote('غير مدعوم هنا'))}catch(e){dbg(e)}lvNote(m[1])}
-function lvFull(){try{const N=libNat();if(N&&N.immersive){LV.fs=!LV.fs;N.immersive({on:LV.fs}).catch(dbg);$('#libV').classList.toggle('lvh',LV.fs);lvNote(LV.fs?'ملء الشاشة':'إنهاء ملء الشاشة');return}const d=document;if(d.fullscreenElement){d.exitFullscreen()}else if(d.documentElement.requestFullscreen)d.documentElement.requestFullscreen()}catch(e){dbg(e)}}
-document.addEventListener('selectionchange',()=>{if(!LV||LV.tool||LV.sheet)return;clearTimeout(LV.selT);LV.selT=setTimeout(lvSelMenu,160)});
-/* منع قفزات التحديد: عنصر endOfContent يوضع بعد نقطة التثبيت فلا يمتد التحديد إلى بقية الصفحة عند السحب فوق الفراغ (نفس حلّ pdf.js) */
-(function(){let prev=null;const reset=()=>{document.querySelectorAll('.textLayer.selecting').forEach(t=>{t.classList.remove('selecting');const e=t.querySelector('.endOfContent');if(e){e.style.width='';e.style.height='';e.style.userSelect='';t.appendChild(e)}})};
- const up=()=>setTimeout(reset,60);document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',up,true);document.addEventListener('touchend',up,true);
- document.addEventListener('selectionchange',()=>{try{if(!LV)return;const sel=getSelection();if(!sel||!sel.rangeCount){reset();prev=null;return}
-  const layers=document.querySelectorAll('#lvS .textLayer'),act=new Set();for(let i=0;i<sel.rangeCount;i++){const r=sel.getRangeAt(i);layers.forEach(t=>{if(!act.has(t)&&r.intersectsNode(t))act.add(t)})}
-  layers.forEach(t=>{if(act.has(t))t.classList.add('selecting');else if(t.classList.contains('selecting')){t.classList.remove('selecting');const e=t.querySelector('.endOfContent');if(e){e.style.width='';e.style.height='';e.style.userSelect='';t.appendChild(e)}}});
-  const range=sel.getRangeAt(0),ms=prev&&(range.compareBoundaryPoints(Range.END_TO_END,prev)===0||range.compareBoundaryPoints(Range.START_TO_END,prev)===0);
-  let a=ms?range.startContainer:range.endContainer;if(a.nodeType===3)a=a.parentNode;
-  if(!ms&&range.endOffset===0){let n=0;do{while(a&&!a.previousSibling&&n++<50)a=a.parentNode;if(!a)break;a=a.previousSibling}while(a&&!a.childNodes.length&&n++<50)}
-  const pe=a&&a.parentElement,tl=pe&&pe.closest&&pe.closest('.textLayer'),en=tl&&tl.querySelector('.endOfContent');
-  if(en&&pe){en.style.width=tl.style.width;en.style.height=tl.style.height;en.style.userSelect='text';pe.insertBefore(en,ms?a:a.nextSibling)}
-  prev=range.cloneRange()}catch(e){}})})();
-document.addEventListener('scroll',()=>{if(!LV||LV.txm||!LV.sel||!$('#lvSm')||LV.selR)return;LV.selR=requestAnimationFrame(()=>{LV.selR=0;lvSelPos()})},true);
-/* الكتابة على الملف: لمسة عليها تُظهر قائمة التطبيق السوداء (نسخ / حذف) بدل قائمة أندرويد */
-function lvTxAt(cx,cy){try{const el=document.elementsFromPoint(cx,cy).find(e=>e.closest&&e.closest('.lvg')),g=el&&el.closest('.lvg');if(!g||!g._i)return null;const p=+g.dataset.p,a=(LV.m.an&&LV.m.an[p])||[],rr=lvR(g),k=1000/rr.width,pt={x:(cx-rr.left)*k,y:(cy-rr.top)*k},it=[...a].reverse().find(q=>q.t=='x'&&lvHit(q,pt,6));return it?{p,g,it,pt}:null}catch(e){return null}}
-function lvTxTap(x,y){try{const S=$('#lvS'),r=S.getBoundingClientRect(),cx=x+r.left,cy=y+r.top,el=document.elementsFromPoint(cx,cy).find(e=>e.closest&&e.closest('.lvg')),g=el&&el.closest('.lvg');if(!g||!g._i)return false;const p=+g.dataset.p,a=(LV.m.an&&LV.m.an[p])||[],rr=lvR(g),k=1000/rr.width,pt={x:(cx-rr.left)*k,y:(cy-rr.top)*k},cmI=[...a].map((q,ix)=>({q,ix})).reverse().find(o=>((o.q.t=='r'&&o.q.n)||o.q.t=='c')&&lvHit(o.q,pt,o.q.t=='c'?12:4));if(cmI){lvCm(p,cmI.ix);return true}return false}catch(e){dbg(e);return false}}
-function lvTxCopy(){const R=LV.txr;if(!R)return;const t=R.it.s||'';let ok=false;try{navigator.clipboard.writeText(t);ok=true}catch(e){}if(!ok)try{const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();ok=true}catch(e){}lvNote(ok?'تم نسخ النص':'تعذّر النسخ');LV.txm=0;lvSmHide()}
-function lvTxCm(){const R=LV.txr;if(!R)return;LV.txm=0;lvSmHide();LV.cmRef={p:R.p,it:R.it};lvSheet('cm')}
-function lvTxDel(){const R=LV.txr;if(!R)return;const a=LV.m.an&&LV.m.an[R.p]||[],i=a.indexOf(R.it);LV.txm=0;lvSmHide();if(i>=0)lvDo({p:R.p,rm:[{i,it:R.it}],ad:[]})}
-function lvSmHide(){if(LV&&(LV.cpOpen||LV.txm))return;const m=$('#lvSm');if(m)m.remove();if(LV)LV.sel=null}
-/* نص التحديد مع إعادة الفراغات بين الكلمات: بعض ملفات PDF العربية ترسم الفراغ فجوةً بلا حرف مسافة، فنقيسها هندسياً */
-function lvSelText(r,tl,sel){const plain=()=>sel.toString().replace(/\s+/g,' ').trim();try{const w=document.createTreeWalker(tl,NodeFilter.SHOW_TEXT),cr=document.createRange();let out='',prev=null,cnt=0,n;
- while((n=w.nextNode())){if(!r.intersectsNode(n))continue;const a=n===r.startContainer?r.startOffset:0,b=n===r.endContainer?r.endOffset:n.data.length;
-  for(let i=a;i<b;i++){const c=n.data[i];if(/\s/.test(c)){if(out&&!out.endsWith(' '))out+=' ';prev=null;continue}if(++cnt>1500)return plain();
-   cr.setStart(n,i);cr.setEnd(n,i+1);const q=cr.getBoundingClientRect();if(q.width<0.5||q.height<0.5){out+=c;continue}
-   if(prev&&out&&!out.endsWith(' ')){const hh=Math.max(q.height,prev.h);if(Math.abs((q.top+q.bottom)/2-prev.cy)>0.6*hh)out+=' ';else if(Math.max(prev.l-q.right,q.left-prev.r)>0.17*hh)out+=' '}
-   out+=c;prev={l:q.left,r:q.right,cy:(q.top+q.bottom)/2,h:q.height}}}
- return out.replace(/\s+/g,' ').trim()||plain()}catch(e){dbg(e,'seltext');return plain()}}
-function lvSelMenu(){if(!LV||LV.tool||LV.cpOpen||LV.sheet)return;const sel=getSelection();if(!sel||sel.isCollapsed||!sel.rangeCount){lvSmHide();return}const r=sel.getRangeAt(0);let n=r.commonAncestorContainer;n=n.nodeType==1?n:n.parentElement;const tl=n&&n.closest&&n.closest('.textLayer');const g=tl&&tl.closest('.lvg');if(!g||!g._i){lvSmHide();return}
- const gW=tl.clientWidth||1e9,gH=tl.clientHeight||1e9,rs=[...r.getClientRects()].filter(q=>q.width>2&&q.height>2&&!(q.width>=gW*.97&&q.height>=gH*.6));if(!rs.length){lvSmHide();return}LV.txm=0;{let _t=null;const rc=r.cloneRange();LV.sel={p:+g.dataset.p,g,rs,get text(){if(_t==null){_t=lvSelText(rc,tl,sel)}return _t}}}
- let m=$('#lvSm');if(!m){m=document.createElement('div');m.id='lvSm';m.className='lvsm';$('#libV').appendChild(m)}
- const ck=(LV.cc||'')+'|'+(LV.sel?1:0);if(m.dataset.ck!=ck){m.dataset.ck=ck;m.innerHTML=['#ffd600','#69f0ae','#ff80ab','#82b1ff'].concat(LV.cc&&!['#ffd600','#69f0ae','#ff80ab','#82b1ff'].includes(LV.cc)?[LV.cc]:[]).map(c=>`<button type="button" class="lvsc2" style="--c:${c}" onclick="lvSelHl('${c}')" aria-label="تظليل"></button>`).join('')+`<button type="button" class="lvsc2 lvrb" onclick="lvCpSel()" aria-label="طيف الألوان"></button>`+`<button type="button" class="lvsb" onclick="lvSelHl('#ffd600',1)">${svg('lbCm')}<span>تعليق</span></button><button type="button" class="lvsb" onclick="lvSelCopy()">${svg('lbCopy')}<span>نسخ</span></button>`}
- lvSelPos(rs)}
-function lvSelPos(rs){const m=$('#lvSm');if(!m)return;if(!rs){try{const sel=getSelection();if(!sel.rangeCount||sel.isCollapsed)return;rs=[...sel.getRangeAt(0).getClientRects()].filter(q=>q.width>2&&q.height>2&&q.height<(window.innerHeight*.5))}catch(_){return}}if(!rs.length)return;const f=rs[0],W=window.innerWidth,mw=m.offsetWidth||250;let top=f.top-58;if(top<(LV.padT||70)+4)top=rs[rs.length-1].bottom+16;m.style.top=Math.round(Math.min(top,window.innerHeight-90))+'px';m.style.left=Math.round(Math.max(8,Math.min(W-mw-8,f.left+f.width/2-mw/2)))+'px'}
-function lvSelRects(){const S=LV.sel,rr=lvR(S.g),k=1000/rr.width;let rs=S.rs.map(q=>({l:q.left,t:q.top,r:q.right,b:q.bottom})).sort((a,b)=>a.t-b.t||a.l-b.l);const out=[];rs.forEach(q=>{const c=out[out.length-1];if(c&&Math.abs(q.t-c.t)<(c.b-c.t)*.6&&q.l<=c.r+(c.b-c.t)){c.l=Math.min(c.l,q.l);c.r=Math.max(c.r,q.r);c.t=Math.min(c.t,q.t);c.b=Math.max(c.b,q.b)}else out.push({...q})});return out.map(q=>[Math.round((q.l-rr.left)*k*10)/10,Math.round((q.t-rr.top)*k*10)/10,Math.round((q.r-q.l)*k*10)/10,Math.round((q.b-q.t)*k*10)/10])}
-function lvSelHl(c,cm){const S=LV.sel;if(!S)return;const it={t:'r',c,rs:lvSelRects(),s:S.text.slice(0,300),n:''};const p=S.p;try{getSelection().removeAllRanges()}catch(e){}lvSmHide();lvDo({p,rm:[],ad:[it]});if(cm){LV.cmRef={p,it};lvSheet('cm')}}
-function lvSelCopy(){const S=LV.sel;if(!S)return;try{navigator.clipboard.writeText(S.text);lvNote('تم نسخ النص')}catch(e){lvNote('اضغط مطولاً على النص لنسخه')}try{getSelection().removeAllRanges()}catch(e){}lvSmHide()}
-function lvCm(p,i){const it=(LV.m.an&&LV.m.an[p]||[])[i];if(!it||(it.t!='r'&&it.t!='x'&&it.t!='c'))return;LV.cmRef={p,it};lvSheet('cm')}
-function lvCmHtml(){const R=LV.cmRef,p=$('#lvP');if(!R){return}p.innerHTML=`<div class="lvcmh"><div class="lvl">تعليق على الصفحة ${R.p}</div><button type="button" class="lvcmx" onclick="lvSheet('')" aria-label="إغلاق">${svg('x')}</button></div>${R.it.s?`<div class="lvq" style="border-inline-start:4px solid ${R.it.c}">${esc(R.it.s||'')}</div>`:''}<textarea id="lvCmT" class="lvcm" placeholder="اكتب تعليقك هنا…" dir="auto" enterkeyhint="done">${esc(R.it.n||'')}</textarea><div class="lvcr"><button type="button" class="lvsh" style="margin:0;flex:1" onclick="lvCmSave()">حفظ التعليق</button><button type="button" class="lvsh" style="margin:0;width:auto;color:#ff8a80" onclick="lvCmDel()">${svg('trash')} حذف</button></div>`;p.scrollTop=0;setTimeout(()=>{const t=$('#lvCmT');if(t&&!R.it.n&&LV&&LV.sheet=='cm'){try{t.focus({preventScroll:true})}catch(_){t.focus()}lvUnscroll()}},280)}
-function lvCmSave(){const R=LV.cmRef,t=$('#lvCmT');if(!R)return;const a=LV.m.an&&LV.m.an[R.p]||[],i=a.indexOf(R.it);const n=(t&&t.value||'').trim();lvSheet('');if(R.nw){if(n)lvDo({p:R.p,rm:[],ad:[Object.assign({},R.it,{n})]});else lvAnRender(R.p);return}if(i<0)return;if(n==(R.it.n||''))return;lvDo({p:R.p,rm:[{i,it:R.it}],ad:[Object.assign({},R.it,{n})]})}
-/* تأكيد داخل القارئ (نافذة ask العامة تقع خلف القارئ) */
-function lvAsk(msg,fn,yes){const o=document.createElement('div');o.className='lvd';o.id='lvAq';o.innerHTML=`<div class="lvdb"><b>${esc(msg)}</b><div class="row" style="gap:10px;margin-top:14px;flex-wrap:nowrap"><button type="button" class="g" style="flex:1" id="lvAqN">لا</button><button type="button" style="flex:1;background:#d32f2f;color:#fff" id="lvAqY">${esc(yes||'نعم، احذف')}</button></div></div>`;$('#libV').appendChild(o);$('#lvAqN').onclick=()=>o.remove();$('#lvAqY').onclick=()=>{o.remove();try{fn()}catch(e){dbg(e)}}}
-function lvCmDel(){lvAsk('هل تريد حذف التعليق؟',lvCmDel2)}
-function lvCmDel2(){const R=LV.cmRef;if(!R)return;const a=LV.m.an&&LV.m.an[R.p]||[],i=a.indexOf(R.it);lvSheet('');if(i>=0&&R.it.t=='x'){lvDo({p:R.p,rm:[{i,it:R.it}],ad:[Object.assign({},R.it,{n:''})]});return}if(i>=0)lvDo({p:R.p,rm:[{i,it:R.it}],ad:[]})}
-function lvNotes(b){b.className='lvpb';const L=[];Object.keys(LV.m.an||{}).forEach(p=>LV.m.an[p].forEach(it=>{if(it.t=='r'||it.t=='c'||(it.t=='x'&&it.n))L.push({p:+p,it})}));L.sort((x,y)=>x.p-y.p);LV.nl=L;
- b.innerHTML=L.length?L.map((o,k)=>`<div class="lvnr"><button type="button" class="lvnt2" onclick="lvPick(${o.p})"><b>${o.p}</b><span style="border-inline-start:3px solid ${o.it.c}">${esc((o.it.s||'').slice(0,110))}${o.it.n?`<em${o.it.s?'':' class="only"'}>${esc(o.it.n)}</em>`:''}</span></button><button type="button" class="lvnx" aria-label="حذف" onclick="lvNoteDel(${k})">${svg('trash')}</button></div>`).join(''):'<div class="lvem">لا توجد تظليلات أو تعليقات بعد<br><small>حدّد نصاً ثم اختر لوناً أو «تعليق»، أو استخدم أداة «تعليق» من وضع التعديل لوضع نقطة على أي مكان</small></div>'}
-function lvNoteDel(k){const o=LV.nl&&LV.nl[k];if(!o)return;lvAsk('هل تريد حذف هذا '+((o.it.n||o.it.t=='c')?'التعليق':'التظليل')+'؟',()=>lvNoteDel2(k))}
-function lvNoteDel2(k){const o=LV.nl&&LV.nl[k];if(!o)return;const a=LV.m.an&&LV.m.an[o.p]||[],i=a.indexOf(o.it);if(i<0)return;lvDo({p:o.p,rm:[{i,it:o.it}],ad:[]});lvNavBody()}
-
-
-/* ---------- ملفات Word (.docx): محوّل داخلي إلى HTML نظيف + قارئ ---------- */
-async function libZip(buf){const u=new Uint8Array(buf),dv=new DataView(buf);let e=u.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('zip');const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const files={},td=new TextDecoder();
- for(let i=0;i<n;i++){if(dv.getUint32(p,true)!==0x02014b50)throw new Error('zip');const meth=dv.getUint16(p+10,true),csz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),off=dv.getUint32(p+42,true);files[td.decode(u.subarray(p+46,p+46+nl))]={meth,csz,off};p+=46+nl+el+cl}
- return{async get(name){const f=files[name];if(!f)return null;const o=f.off,nl=dv.getUint16(o+26,true),el=dv.getUint16(o+28,true),st=o+30+nl+el,raw=u.subarray(st,st+f.csz);if(f.meth==0)return raw;if(typeof DecompressionStream=='undefined')throw new Error('nods');const r=new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw')));return new Uint8Array(await r.arrayBuffer())}}}
-var libDU=[];
-function libObjU(by,mt){const u=URL.createObjectURL(new Blob([by],{type:mt}));libDU.push(u);return u}
-function libDocFree(){libDU.forEach(u=>{try{URL.revokeObjectURL(u)}catch(e){}});libDU=[]}
-const libB64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
-const LD_HL={yellow:'#ffff00',green:'#00ff00',cyan:'#00ffff',magenta:'#ff00ff',blue:'#6699ff',red:'#ff6666',darkBlue:'#000080',darkCyan:'#008080',darkGreen:'#008000',darkMagenta:'#800080',darkRed:'#800000',darkYellow:'#808000',darkGray:'#808080',lightGray:'#c0c0c0',black:'#000000'};
-const ldRoman=n=>{const m=[[1000,'m'],[900,'cm'],[500,'d'],[400,'cd'],[100,'c'],[90,'xc'],[50,'l'],[40,'xl'],[10,'x'],[9,'ix'],[5,'v'],[4,'iv'],[1,'i']];let r='';m.forEach(([v,t])=>{while(n>=v){r+=t;n-=v}});return r};
-const ldFmt=(f,n)=>f=='decimal'||!f?String(n):f=='lowerLetter'?String.fromCharCode(96+(n-1)%26+1):f=='upperLetter'?String.fromCharCode(64+(n-1)%26+1):f=='lowerRoman'?ldRoman(n):f=='upperRoman'?ldRoman(n).toUpperCase():f=='arabicAlpha'?'ابتثجحخدذرزسشصضطظعغفقكلمنهوي'[(n-1)%28]||String(n):String(n);
-async function libDocxHtml(buf){
- const z=await libZip(buf),td=new TextDecoder(),px=t=>new DOMParser().parseFromString(t,'application/xml'),txt=async n=>{const b=await z.get(n);return b?td.decode(b):null};
- const dx=await txt('word/document.xml');if(!dx)throw new Error('nodoc');const doc=px(dx);if(doc.getElementsByTagName('parsererror').length)throw new Error('xml');
- const ch=(e,t)=>e&&[...e.children].find(c=>c.tagName===t)||null,av=(e,t,a)=>{const c=ch(e,t);return c?c.getAttribute(a||'w:val'):null},on=(e,t)=>{const c=ch(e,t);if(!c)return null;const v=c.getAttribute('w:val');return !(v=='0'||v=='false'||v=='off')};
- const rels={};const rx=await txt('word/_rels/document.xml.rels');if(rx)[...px(rx).getElementsByTagName('Relationship')].forEach(r=>rels[r.getAttribute('Id')]={t:r.getAttribute('Target')||'',m:r.getAttribute('TargetMode')});
- const st={};const sx=await txt('word/styles.xml');if(sx)[...px(sx).getElementsByTagName('w:style')].forEach(e=>{st[e.getAttribute('w:styleId')]={name:(av(e,'w:name')||'').toLowerCase(),base:av(e,'w:basedOn'),r:ch(e,'w:rPr'),p:ch(e,'w:pPr')}});
- const chain=id=>{const a=[];let n=0;while(id&&st[id]&&n++<10){a.unshift(st[id]);id=st[id].base}return a};
- const absN={},numM={};const nx=await txt('word/numbering.xml');if(nx){const nd=px(nx);[...nd.getElementsByTagName('w:abstractNum')].forEach(a=>{const lv={};[...a.getElementsByTagName('w:lvl')].forEach(l=>{lv[l.getAttribute('w:ilvl')]={f:av(l,'w:numFmt'),t:av(l,'w:lvlText')||'',s:+(av(l,'w:start')||1)}});absN[a.getAttribute('w:abstractNumId')]=lv});[...nd.getElementsByTagName('w:num')].forEach(n=>{numM[n.getAttribute('w:numId')]=av(n,'w:abstractNumId')})}
- const cnt={};let bidiN=0,paraN=0;
- const applyR=(o,e)=>{if(!e)return;let v;if((v=on(e,'w:b'))!=null)o.b=v;if((v=on(e,'w:i'))!=null)o.i=v;if((v=on(e,'w:strike'))!=null)o.s=v;const u=av(e,'w:u');if(u!=null)o.u=u!='none';const c=av(e,'w:color');if(c)o.c=c=='auto'?null:c;const sz=av(e,'w:sz');if(sz)o.z=+sz/2;const h=av(e,'w:highlight');if(h)o.h=h=='none'?null:h;const sh=ch(e,'w:shd'),fl=sh&&sh.getAttribute('w:fill');if(fl&&fl!='auto')o.h2=fl;const f=ch(e,'w:rFonts');if(f)o.f=f.getAttribute('w:ascii')||f.getAttribute('w:cs')||o.f;const va=av(e,'w:vertAlign');if(va)o.va=va;if((v=on(e,'w:caps'))!=null)o.cp=v};
- const img=async c=>{const b=c.getElementsByTagName('a:blip')[0]||c.getElementsByTagName('v:imagedata')[0];if(!b)return '';const rl=rels[b.getAttribute('r:embed')||b.getAttribute('r:id')];if(!rl||rl.m=='External')return '';let pa=rl.t.replace(/^\//,'');pa=pa.startsWith('word/')?pa:'word/'+pa;const by=await z.get(pa);if(!by)return '';const mt={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',bmp:'image/bmp'}[(pa.split('.').pop()||'').toLowerCase()];if(!mt)return '';const ex=c.getElementsByTagName('wp:extent')[0];return `<img alt="" src="${libObjU(by,mt)}" style="${ex?'width:'+Math.round(ex.getAttribute('cx')/9525)+'px;':''}max-width:100%;height:auto">`};
- const run=async(r,base)=>{const o={};base.forEach(e=>applyR(o,e));const rp=ch(r,'w:rPr');if(rp){const rs=av(rp,'w:rStyle');chain(rs).forEach(s=>applyR(o,s.r));applyR(o,rp)}
-  let h='';for(const c of r.children){const t=c.tagName;if(t=='w:t'||t=='w:delText')h+=esc(c.textContent);else if(t=='w:tab')h+='&emsp;';else if(t=='w:br')h+=c.getAttribute('w:type')=='page'?'<hr class="pb">':'<br>';else if(t=='w:noBreakHyphen')h+='‑';else if(t=='w:drawing'||t=='w:pict')h+=await img(c)}
-  if(!h)return '';const sty=[];if(o.c&&/^[0-9a-f]{6}$/i.test(o.c))sty.push('color:#'+o.c);if(o.z)sty.push('font-size:'+(o.z/11).toFixed(3)+'em');const hl=o.h?LD_HL[o.h]:(o.h2&&/^[0-9a-f]{6}$/i.test(o.h2)?'#'+o.h2:null);if(hl)sty.push('background:'+hl);if(o.f&&/^[\w \-]+$/.test(o.f))sty.push(`font-family:"${o.f}",${/times|traditional|naskh|simplified|serif|amiri|scheherazade/i.test(o.f)?'serif':/courier|mono|consolas/i.test(o.f)?'monospace':'sans-serif'}`);if(o.cp)sty.push('text-transform:uppercase');
-  if(o.b)h=`<b>${h}</b>`;if(o.i)h=`<i>${h}</i>`;if(o.u)h=`<u>${h}</u>`;if(o.s)h=`<s>${h}</s>`;if(o.va=='superscript')h=`<sup>${h}</sup>`;if(o.va=='subscript')h=`<sub>${h}</sub>`;return sty.length?`<span style="${sty.join(';')}">${h}</span>`:h};
- const inl=async(el,base)=>{let h='';for(const c of el.children){const t=c.tagName;if(t=='w:r')h+=await run(c,base);else if(t=='w:hyperlink'){const rl=rels[c.getAttribute('r:id')],href=rl?rl.t:(c.getAttribute('w:anchor')?'':'');const inner=await inl(c,base);h+=/^(https?:|mailto:)/i.test(href||'')?`<a href="${esc(href)}" target="_blank" rel="noopener">${inner}</a>`:inner}else if(t=='w:fldSimple'||t=='w:smartTag'||t=='w:ins'||t=='w:sdtContent'||t=='w:sdt'||t=='w:customXml')h+=await inl(t=='w:sdt'?(ch(c,'w:sdtContent')||c):c,base)}return h};
- const para=async p=>{const pp=ch(p,'w:pPr'),ps=av(pp,'w:pStyle'),sch=chain(ps);let jc=null,bd=null,ni=null,nl=null;const ap=e=>{if(!e)return;const j=av(e,'w:jc');if(j)jc=j;if(ch(e,'w:bidi'))bd=on(e,'w:bidi');const np=ch(e,'w:numPr');if(np){const a=av(np,'w:numId'),b=av(np,'w:ilvl');if(a!=null)ni=a;if(b!=null)nl=b}};sch.forEach(x=>ap(x.p));ap(pp);
-  const nm=sch.length?sch[sch.length-1].name:'';let tag='p',cls='';const hm=/^heading (\d)/.exec(nm);if(hm)tag='h'+Math.min(6,+hm[1]);else if(nm=='title'){tag='h1';cls='ttl'}else if(nm=='subtitle'){tag='h2';cls='sub'}
-  const body=await inl(p,sch.map(x=>x.r));paraN++;if(bd)bidiN++;
-  let pre='';if(ni!=null&&ni!=='0'){const ab=absN[numM[ni]]||{},lv=ab[nl||'0']||{f:'bullet',t:'•',s:1},k=ni+'_'+(nl||0);cnt[ni]=cnt[ni]||{};const lvn=+(nl||0);cnt[ni][lvn]=(cnt[ni][lvn]==null?lv.s-1:cnt[ni][lvn])+1;Object.keys(cnt[ni]).forEach(x=>{if(+x>lvn)delete cnt[ni][x]});
-   let tx;if(lv.f=='bullet')tx=lvn%2?'◦':'•';else tx=(lv.t||'%1.').replace(/%(\d)/g,(_,d)=>ldFmt((ab[+d-1]||{}).f,(cnt[ni][+d-1]!=null?cnt[ni][+d-1]:1)));pre=`<span class="nm">${esc(tx)}</span> `;cls+=' li';}
-  const sty=[];if(jc)sty.push('text-align:'+({left:'start',start:'start',right:'end',end:'end',center:'center',both:'justify',distribute:'justify'}[jc]||'start'));if(ni!=null&&ni!=='0')sty.push('margin-inline-start:'+(((+(nl||0))+1)*1.6)+'em');
-  const dir=bd?'rtl':(bd===false?'ltr':'auto');if(!body.replace(/<[^>]*>/g,'').trim()&&!/<img|<hr/.test(body))return `<${tag} class="${cls}" dir="${dir}">&nbsp;</${tag}>`;return `<${tag}${cls.trim()?` class="${cls.trim()}"`:''} dir="${dir}"${sty.length?` style="${sty.join(';')}"`:''}>${pre}${body}</${tag}>`};
- const blocks=async el=>{let h='';for(const c of el.children){const t=c.tagName;if(t=='w:p')h+=await para(c);else if(t=='w:tbl')h+=await table(c);else if(t=='w:sdt')h+=await blocks(ch(c,'w:sdtContent')||c)}return h};
- const table=async t=>{const tp=ch(t,'w:tblPr'),tb=ch(tp,'w:tblBorders');let bd=false;if(tb)[...tb.children].forEach(b=>{const v=b.getAttribute('w:val');if(v&&v!='nil'&&v!='none')bd=true});const ts=av(tp,'w:tblStyle');if(ts&&st[ts]&&/grid/.test(st[ts].name))bd=true;
-  const rows=[...t.children].filter(c=>c.tagName=='w:tr'),M=rows.map(r=>{let col=0;return[...r.children].filter(c=>c.tagName=='w:tc').map(tc=>{const pr=ch(tc,'w:tcPr'),vm=ch(pr,'w:vMerge'),gs=+(av(pr,'w:gridSpan')||1),sh=ch(pr,'w:shd'),o={tc,col,gs,vm:vm?(vm.getAttribute('w:val')=='restart'?'r':'c'):null,rs:1,fill:sh&&sh.getAttribute('w:fill')};col+=gs;return o})});
-  M.forEach((r,ri)=>r.forEach(c=>{if(c.vm=='r'){for(let k=ri+1;k<M.length;k++){const n=M[k].find(x=>x.col==c.col&&x.vm=='c');if(!n)break;n.skip=1;c.rs++}}}));
-  let h=`<div class="tw"><table class="${bd?'bd':''}"${ch(tp,'w:bidiVisual')?' dir="rtl"':''}><tbody>`;for(const r of M){h+='<tr>';for(const c of r){if(c.skip)continue;h+=`<td${c.gs>1?` colspan="${c.gs}"`:''}${c.rs>1?` rowspan="${c.rs}"`:''}${c.fill&&c.fill!='auto'&&/^[0-9a-f]{6}$/i.test(c.fill)?` style="background:#${c.fill}"`:''}>${await blocks(c.tc)}</td>`}h+='</tr>'}return h+'</tbody></table></div>'};
- const body=doc.getElementsByTagName('w:body')[0];if(!body)throw new Error('nobody');const html=await blocks(body);return{html,rtl:paraN>0&&bidiN/paraN>.5}}
-let LD=null;
-async function libDocView(id,fr){const m=libM_(id);if(!m||LV||LD)return;libDocFree();const P=lvPrefs(),L=LD={m,fs:+(localStorage.getItem('libDfs')||17),bg:P.bg=='night'?'night':P.bg=='paper'?'paper':'orig',find:false,marks:[],mi:-1,st:0,raf:0};
- try{sessionStorage.setItem('qmLV',JSON.stringify({id,p:fr||0}))}catch(e){}
- const o=document.createElement('div');o.id='libV';o.className='lv lvdoc bg-'+L.bg;
- o.innerHTML=`<div class="lvpr" id="lvPr"><i></i></div><div class="lvs ld" id="lvS" tabindex="-1"><article class="lvdx" id="lvDx" style="--fs:${L.fs}px"></article></div>
- <div class="lvt"><button type="button" class="lvx" onclick="ldClose()" aria-label="إغلاق">${svg('x')}</button><div class="lvn"><b>${esc(libTitle(m))}</b><span id="lvSub">وثيقة Word</span></div></div>
- <div class="lvfb" id="lvFb"><input id="ldQ" type="search" placeholder="ابحث في الوثيقة…" enterkeyhint="search" onkeydown="if(event.key=='Enter')ldSearch(this.value,event.shiftKey?-1:1)"><span id="ldC"></span><button type="button" onclick="ldStep(-1)" aria-label="السابق">${svg('lbChev')}</button><button type="button" onclick="ldStep(1)" aria-label="التالي">${svg('lbChev')}</button><button type="button" onclick="ldFind(0)" aria-label="إغلاق">${svg('x')}</button></div>
- <div class="lvb"><div class="lvsc"><span id="ldP">0%</span><input type="range" id="ldR" min="0" max="1000" value="0" dir="rtl" aria-label="التقدم" oninput="ldSeek(this.value)"><span></span></div>
-  <div class="lvdk"><button type="button" onclick="ldFind(1)">${svg('lbSearch')}<span>بحث</span></button><button type="button" onclick="ldFs(-1)">${svg('lbA2')}<span>أصغر</span></button><button type="button" onclick="ldFs(1)">${svg('lbA1')}<span>أكبر</span></button><button type="button" onclick="ldTheme()">${svg('lbMoon')}<span>الوضع</span></button><button type="button" class="lvfs" onclick="lvFull()">${svg('lbFull')}<span>ملء الشاشة</span></button></div></div>
- <div class="lvld" id="lvLd"><div class="lvsp"></div><b>${esc(libTitle(m))}</b><span>جارٍ تجهيز الوثيقة…</span><button type="button" class="lvcn" onclick="ldClose()">إلغاء</button></div>`;
- document.body.appendChild(o);ldPads();document.addEventListener('keydown',ldKey);
- const b=await libBlob(m);if(LD!==L)return;if(!b){ldClose();return}
- let r;try{r=await libDocxHtml(await b.arrayBuffer())}catch(e){dbg(e);if(LD!==L)return;ldClose();toast(e&&e.message=='nods'?'المتصفح لا يدعم فتح ملفات Word — حدّثه':'تعذّر قراءة ملف Word — قد يكون تالفاً أو محمياً أو بصيغة قديمة (.doc)');return}
- if(LD!==L)return;const dx=$('#lvDx'),S=$('#lvS');dx.innerHTML=r.html;if(r.rtl)dx.dir='rtl';m.lo=Date.now();
- const ld=$('#lvLd');if(ld){ld.classList.add('out');setTimeout(()=>ld.remove(),300)}
- S.addEventListener('scroll',ldScroll,{passive:true});requestAnimationFrame(()=>{const f=fr!=null&&fr!==0?fr:(m.lp>1?(m.lp-1)/100:0);S.scrollTop=f*Math.max(0,S.scrollHeight-S.clientHeight);ldScroll()});
- S.addEventListener('click',e=>{if(!LD)return;if(e.target.closest('a'))return;if(window.getSelection&&String(getSelection()))return;$('#libV').classList.toggle('lvh')})}
-function ldPads(){const o=$('#libV'),t=$('.lvt'),b=$('.lvb');if(!o||!t||!b)return;o.style.setProperty('--pt',Math.round(t.offsetHeight+(parseFloat(getComputedStyle(t).top)||0))+6+'px');o.style.setProperty('--pb',Math.round(b.offsetHeight+(parseFloat(getComputedStyle(b).bottom)||0))+6+'px')}
-function ldScroll(){if(!LD||LD.raf)return;LD.raf=requestAnimationFrame(()=>{if(!LD)return;LD.raf=0;const S=$('#lvS'),mx=Math.max(1,S.scrollHeight-S.clientHeight),f=Math.min(1,Math.max(0,S.scrollTop/mx)),pc=Math.round(f*100),pr=$('#lvPr i'),sb=$('#lvSub'),pp=$('#ldP'),rg=$('#ldR');if(pr)pr.style.width=pc+'%';if(sb)sb.textContent='وثيقة Word • '+pc+'%';if(pp)pp.textContent=pc+'%';if(rg&&document.activeElement!==rg)rg.value=Math.round(f*1000);
-  try{sessionStorage.setItem('qmLV',JSON.stringify({id:LD.m.id,p:f}))}catch(e){}clearTimeout(LD.st);LD.st=setTimeout(()=>{if(!LD)return;const m=LD.m,lp=1+pc;if(m.lp!=lp||m.np!=101){m.lp=lp;m.np=101;libPut(m)}},900)})}
-function ldSeek(v){const S=$('#lvS');S.scrollTop=(+v/1000)*Math.max(0,S.scrollHeight-S.clientHeight)}
-function ldFs(d){if(!LD)return;LD.fs=Math.max(12,Math.min(34,LD.fs+d*2));try{localStorage.setItem('libDfs',LD.fs)}catch(e){}const S=$('#lvS'),f=S.scrollTop/Math.max(1,S.scrollHeight-S.clientHeight);$('#lvDx').style.setProperty('--fs',LD.fs+'px');S.scrollTop=f*Math.max(0,S.scrollHeight-S.clientHeight)}
-function ldTheme(){if(!LD)return;LD.bg=LD.bg=='orig'?'paper':LD.bg=='paper'?'night':'orig';lvPrefSet({bg:LD.bg});const o=$('#libV');o.className=o.className.replace(/bg-\w+/,'bg-'+LD.bg)}
-function ldFind(on){if(!LD)return;LD.find=!!on;$('#lvFb').classList.toggle('open',!!on);if(on){setTimeout(()=>{const i=$('#ldQ');if(i){i.focus();i.select()}},60)}else ldClear()}
-function ldClear(){const dx=$('#lvDx');if(!dx)return;dx.querySelectorAll('mark.lvmk').forEach(m=>{const p=m.parentNode;p.replaceChild(document.createTextNode(m.textContent),m);p.normalize()});LD.marks=[];LD.mi=-1;const c=$('#ldC');if(c)c.textContent=''}
-function ldSearch(q,dir){if(!LD)return;ldClear();q=(q||'').trim();if(q.length<2)return;let rx;try{rx=new RegExp(libRx(q).source,'gi')}catch(e){return}const dx=$('#lvDx'),w=document.createTreeWalker(dx,NodeFilter.SHOW_TEXT),ns=[];let n;while(n=w.nextNode())ns.push(n);let tot=0;
- for(const t of ns){if(tot>=600)break;const tx=t.nodeValue;rx.lastIndex=0;let m,last=0,fr=null;while((m=rx.exec(tx))&&m[0].length){if(!fr)fr=document.createDocumentFragment();fr.appendChild(document.createTextNode(tx.slice(last,m.index)));const k=document.createElement('mark');k.className='lvmk';k.textContent=m[0];fr.appendChild(k);LD.marks.push(k);last=m.index+m[0].length;tot++;if(tot>=600)break}if(fr){fr.appendChild(document.createTextNode(tx.slice(last)));t.parentNode.replaceChild(fr,t)}}
- const c=$('#ldC');if(c)c.textContent=LD.marks.length?'1/'+LD.marks.length:'لا نتائج';if(LD.marks.length){LD.mi=-1;ldStep(1)}}
-function ldStep(d){if(!LD||!LD.marks.length)return;if(LD.mi>=0)LD.marks[LD.mi].classList.remove('cur');LD.mi=(LD.mi+d+LD.marks.length)%LD.marks.length;const k=LD.marks[LD.mi];k.classList.add('cur');k.scrollIntoView({block:'center',behavior:'smooth'});const c=$('#ldC');if(c)c.textContent=(LD.mi+1)+'/'+LD.marks.length}
-function ldKey(e){if(!LD)return;const t=e.target&&e.target.tagName;if(t=='INPUT'&&e.key!='Escape')return;if(e.key=='Escape'){lvBack();e.preventDefault()}else if((e.ctrlKey||e.metaKey)&&e.key=='f'){ldFind(1);e.preventDefault()}}
-function ldClose(){if(!LD)return;const v=LD;LD=null;libDocFree();clearTimeout(v.st);document.removeEventListener('keydown',ldKey);try{sessionStorage.removeItem('qmLV')}catch(e){}const o=document.getElementById('libV');if(o)o.remove();if(tab=='lb')draw()}
-
 /* ---------- ملفات تُشارَك إلى التطبيق + سحب وإفلات + الإقلاع ---------- */
 async function libShareIn(){try{if(!('caches' in window))return;const c=await caches.open('share-inbox'),ks=await c.keys();if(!ks.length)return;const files=[];for(const r of ks){const res=await c.match(r);if(!res)continue;const b=await res.blob();let nm='ملف';try{nm=decodeURIComponent(res.headers.get('X-Name')||'')||nm}catch(e){}files.push(new File([b],nm,{type:b.type}));await c.delete(r)}if(files.length)libPick(files)}catch(e){dbg(e)}}
-(function(){let dg=0,dt=0;const has=e=>e.dataTransfer&&[...(e.dataTransfer.types||[])].includes('Files');
- addEventListener('dragover',e=>{if(!has(e))return;e.preventDefault();if(!dg){dg=1;document.body.classList.add('lbDrop')}clearTimeout(dt);dt=setTimeout(()=>{dg=0;document.body.classList.remove('lbDrop')},250)});
- addEventListener('drop',e=>{if(!has(e))return;e.preventDefault();clearTimeout(dt);dg=0;document.body.classList.remove('lbDrop');libPick(e.dataTransfer.files)});
- const b=()=>{try{if(/[?&]share=1/.test(location.search)){history.replaceState(null,'',location.pathname);libShareIn()}else libLoad().then(()=>{if(tab=='lb')draw();libResume();libNatBoot()}).catch(dbg)}catch(e){dbg(e)}};if(document.readyState=='complete')setTimeout(b,800);else addEventListener('load',()=>setTimeout(b,800))})();
-
-/* ---------- تطبيق أندرويد (Capacitor): فحص ملفات PDF على الجهاز + استقبال المشاركة و«فتح باستخدام» ---------- */
-let libNP=null,libScn=0,libLast=0,libNB=0,libAcc=null;
-const natIs=()=>{try{const C=window.Capacitor;return !!(C&&((C.isNativePlatform&&C.isNativePlatform())||(C.getPlatform&&C.getPlatform()!='web')||C.platform=='android'))}catch(e){return false}};
-/* الجسر الأصلي بدون أداة بناء: registerPlugin إن وُجدت، وإلا Capacitor.Plugins، وإلا nativePromise مباشرة */
-const natPlug=name=>{try{const C=window.Capacitor;if(!natIs())return null;if(C.registerPlugin)return C.registerPlugin(name);if(C.Plugins&&C.Plugins[name])return C.Plugins[name];if(C.nativePromise)return new Proxy({},{get:(t,m)=>(typeof m!='string'||m=='then')?undefined:(o=>C.nativePromise(name,m,o||{}))})}catch(e){dbg(e)}return null};
-const libNat=()=>{if(!libNP)libNP=natPlug('PdfScan');return libNP};
-const libDiag=()=>'وضع التطبيق: '+(libNat()?'أندرويد ✓':(window.Capacitor?'ويب (الجسر موجود لكن الإضافة غير متاحة)':'ويب'));
-const libFileUrl=p=>(window.WEBVIEW_SERVER_URL||location.origin)+'/_capacitor_file_'+String(p).split('/').map(encodeURIComponent).join('/');
-async function libDevBlob(m){const r=await fetch(libFileUrl(m.dev));if(!r.ok)throw new Error('dev '+r.status);const b=await r.blob();return b.type?b:new Blob([b],{type:'application/pdf'})}
-const libGetB=m=>m.dev?libDevBlob(m).catch(()=>null):libDB.getBlob(m.id).catch(()=>null);
-const libIgn=()=>{try{return new Set(JSON.parse(localStorage.getItem('libIgn')||'[]'))}catch(e){return new Set()}};
-const libIgnAdd=p=>{try{const a=[...libIgn()];if(!a.includes(p)){a.push(p);localStorage.setItem('libIgn',JSON.stringify(a.slice(-5000)))}}catch(e){}};
-function libAskAccess(){const N=libNat();if(!N)return;ask('لعرض ملفات PDF الموجودة على جهازك يحتاج التطبيق إذن «الوصول إلى كل الملفات». سيفتح إعدادات النظام: فعّل الخيار ثم ارجع إلى التطبيق.',()=>{N.requestAccess().catch(dbg)},'فتح الإعدادات','لاحقاً')}
-async function libScan(manual){const N=libNat();if(!N||libScn)return;if(!manual&&Date.now()-libLast<45000)return;
- let a;try{a=await N.hasAccess()}catch(e){dbg(e);return}
- libAcc=!!a.granted;if(!a.granted&&a.unsupported){if(manual)toast('الفحص التلقائي غير متاح في هذه النسخة — أضف كتبك بزر «مجلد» أو «رفع ملف»');return}if(!a.granted){if(tab=='lb')draw();let asked=0;try{asked=localStorage.getItem('libAsk')}catch(e){}if(manual||!asked){try{localStorage.setItem('libAsk','1')}catch(e){}libAskAccess()}return}
- libScn=1;if(tab=='lb')draw();
- try{const r=await N.scan(),n=await libMerge(r.files||[]);libLast=Date.now();if(manual||n)toast(n?'تمت إضافة '+n+' ملف من الجهاز ✅':'لا توجد ملفات جديدة')}catch(e){dbg(e);toast('تعذّر فحص الجهاز')}
- libScn=0;libFill();draw()}
-async function libMerge(list){if(!libLoaded)await libLoad();const ign=libIgn(),by=new Map(libM.filter(m=>m.dev).map(m=>[m.dev,m])),seen=new Set();let add=0;
- for(const f of list){if(!f||!f.path||ign.has(f.path))continue;seen.add(f.path);const ex=by.get(f.path);
-  if(ex){if(ex.size!=f.size||ex.lm!=f.lm){ex.size=f.size;ex.lm=f.lm;ex.th='';libThDrop(ex.id);ex.np=0;ex._tq=0;ex._tf=0;ex.dl=true;await libPut(ex)}else if(ex.dl===false){ex.dl=true;await libPut(ex)}continue}
-  const m={id:libUid(),name:f.name||'ملف.pdf',size:f.size||0,type:'application/pdf',at:f.lm||Date.now(),lm:f.lm||Date.now(),lo:f.lm||Date.now(),trashAt:0,th:'',lp:1,np:0,fav:false,bk:[],dl:true,dev:f.path};
-  await libPut(m);libM.push(m);add++}
- for(const m of [...libM]){if(!m.dev||seen.has(m.dev))continue;const keep=m.fav||(m.bk||[]).length||(m.an&&Object.keys(m.an).length)||m.lp>1;if(keep){if(m.dl!==false){m.dl=false;await libPut(m)}}else{await libDB.del(m.id).catch(dbg);libM=libM.filter(x=>x!==m)}}
- return add}
-async function libNatShared(){const N=libNat();if(!N)return;try{const r=await N.getShared(),fs=[];for(const f of (r.files||[])){try{const res=await fetch(libFileUrl(f.path));if(!res.ok)continue;const b=await res.blob();fs.push(new File([b],f.name,{type:b.type||(/\.pdf$/i.test(f.name)?'application/pdf':'')}))}catch(e){dbg(e)}}if(fs.length)libPick(fs)}catch(e){dbg(e)}}
-function libNatBoot(){if(!libNat()||libNB)return;libNB=1;natInit();libNatShared().then(()=>libScan(0));setTimeout(()=>{natRefresh().then(()=>natBatOnce())},6000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'){libNatShared();libScan(0);natRefresh().then(ch=>{if(ch){natSync(true);try{draw()}catch(e){}}setTimeout(natBatOnce,1200)})}})}
-
-/* ---------- إشعارات أندرويد الأصلية: منبّهات النظام (AlarmManager) تعمل والتطبيق مغلق ---------- */
-var natPerm='',natBat=null,natSig='',natT=0,natD=null;
-const natOn=()=>!!libNat();
-async function natRefresh(){const N=libNat();if(!N)return false;const a=natPerm,b=natBat;
- try{const s=await N.notifState();natPerm=s.state}catch(e){dbg(e)}
- try{const x=await N.batteryState();natBat=!!x.ignoring}catch(e){}
- const d0=JSON.stringify(natD);try{if(N.diag)natD=await N.diag()}catch(e){dbg(e)}
- try{if(natD&&natD.widget)widQ();if(natD&&natD.widget2)widPull()}catch(e){dbg(e)}
- return a!==natPerm||b!==natBat||d0!==JSON.stringify(natD)}
-async function natInit(){const N=libNat();if(!N)return;await natRefresh();
- if(natPerm=='prompt'){try{await N.requestNotif()}catch(e){dbg(e)}setTimeout(async()=>{await natRefresh();natSync(true);try{draw()}catch(e){}},1500)}
- natSync(true);try{draw()}catch(e){}}
-async function natAsk(){const N=libNat();if(!N)return;
- try{await natRefresh();if(natPerm=='granted'){toast('الإشعارات مفعّلة ✅');return}
-  if(natPerm=='prompt'){await N.requestNotif();setTimeout(async()=>{await natRefresh();try{draw()}catch(e){}},1500)}
-  else{await N.openNotifSettings();toast('فعّل «السماح بالإشعارات» ثم ارجع للتطبيق')}}catch(e){dbg(e)}}
-/* طلب «العمل في الخلفية» (تجاهل تحسين البطارية) مرة واحدة بشرح واضح، بعد إذن الملفات وبلا تداخل نوافذ */
-function natBatOnce(){if(!natOn()||natBat!==false)return;let d=0;try{d=localStorage.getItem('batAsk')}catch(e){}if(d)return;
- const sh=$('#sh');if(sh&&sh.innerHTML.trim())return;if(typeof libAcc!='undefined'&&libAcc===false){let a=0;try{a=localStorage.getItem('libAsk')}catch(e){}if(!a)return}
- try{localStorage.setItem('batAsk','1')}catch(e){}
- ask('لضمان وصول المنبّهات والتذكيرات والمؤقتات حتى بعد إغلاق التطبيق، اسمح للتطبيق بالعمل في الخلفية (تجاهل توفير البطارية).',()=>{natBatAsk()},'السماح','لاحقاً')}
-async function natOpenNotif(){const N=libNat();if(!N)return;try{await N.openNotifSettings();toast('فعّل «السماح بالإشعارات» وكل القنوات ثم ارجع للتطبيق')}catch(e){dbg(e)}}
-async function natExactAsk(){const N=libNat();if(!N)return;try{await N.requestExact();toast('فعّل «المنبّهات والتذكيرات» ثم ارجع للتطبيق')}catch(e){dbg(e)}}
-async function natTest(sec){const N=libNat();if(!N||!N.testNotify)return;try{await natRefresh();await N.testNotify({delay:sec});toast(sec?'سيصلك إشعار بعد '+sec+' ثانية — أغلق التطبيق من قائمة التطبيقات وانتظر':'أُرسل إشعار تجريبي')}catch(e){dbg(e);toast('تعذّر إرسال الإشعار التجريبي')}}
-/* بطاقة حالة الإشعارات: تُظهر ما يمنع وصولها والتطبيق مغلق، وزر إصلاح لكل بند */
-function natDiagHtml(){const d=natD;if(!natOn()||!d)return '';
- const row=(ok,t,fix)=>`<div class="row" style="flex-wrap:nowrap;gap:8px;margin:7px 0;align-items:center"><span style="flex:1;line-height:1.5">${ok?'✅':'⚠️'} ${t}</span>${ok||!fix?'':`<button type="button" class="g" style="margin:0;width:auto;padding:7px 12px" onclick="${fix}">إصلاح</button>`}</div>`;
- const sam=/samsung/i.test(d.brand||''),nx=d.next?new Date(d.next).toLocaleString(S.lang=='en'?'en-US':'ar',{weekday:'short',hour:'2-digit',minute:'2-digit'}):'';
- return `<div class="c"><b>حالة الإشعارات والمنبّهات</b>
- ${row(d.notif,'إذن الإشعارات','natAsk()')}${row(d.channels,'قنوات الإشعار غير مكتومة','natOpenNotif()')}${row(d.exact,'السماح بالمنبّهات الدقيقة','natExactAsk()')}${row(d.battery,'العمل في الخلفية (تجاهل توفير البطارية)','natBatAsk()')}
- <div class="m" style="margin:6px 0">${d.count?'مجدوَل: '+d.count+' تنبيه'+(nx?' • التالي: '+nx:''):'لا توجد تنبيهات مجدولة'}</div>
- ${sam?'<div class="m" style="margin:6px 0;line-height:1.7">سامسونغ: الإعدادات ← البطارية ← حدود الاستخدام في الخلفية ← <b>التطبيقات النائمة</b> و<b>التطبيقات التي لا تُسكَّن أبداً</b>: أضف «مثبت القرآن» إلى الثانية وأخرجه من الأولى.</div>':''}
- <div class="row" style="flex-wrap:nowrap;gap:8px"><button type="button" class="g" style="flex:1;margin:0" onclick="natTest(0)">🔔 تجربة الآن</button><button type="button" style="flex:1;margin:0" onclick="natTest(60)">⏱ بعد دقيقة</button></div></div>`}
-async function natBatAsk(){const N=libNat();if(!N)return;try{await N.batteryOpen();toast('اختر «السماح» ليعمل المنبّه حتى بعد إغلاق التطبيق')}catch(e){dbg(e)}}
-/* ودجت «وِرد اليوم» على الشاشة الرئيسية (أندرويد، يحتاج نسخة تدعمه) */
-let widSig='',widT=0;
-function widData(){const n=new Date(),d=due(),td=S.logs.filter(l=>l.date==ymd(n)).length,tot=td+d.length,st=typeof streak=='function'?streak():0;
- const w={t:'وِرد اليوم',s:(d.length?'متبقٍّ '+d.length+' من '+tot:tot?'أنجزت كل مهام اليوم ✓':'لا مهام لليوم')+(st>0?' • '+st+' يوم متواصل':''),p:tot?Math.round(td/tot*100):0,l:d.slice(0,3).map(t=>String(t.s||'').replace(/\s+/g,' ').trim().slice(0,48)).filter(Boolean),d:ymd(n)};
- try{w.x=JSON.stringify(widExtra())}catch(e){dbg(e)}
- return w}
-async function widSync(force){const N=libNat();if(!N||!N.setWidget||!(natD&&natD.widget))return;try{const w=widData(),sg=JSON.stringify(w);if(!force&&sg==widSig)return;widSig=sg;await N.setWidget(w)}catch(e){widSig='';dbg(e)}}
-function widQ(){clearTimeout(widT);widT=setTimeout(()=>widSync(),2000)}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)widSync()});
-function natQ(){try{widQ()}catch(e){dbg(e)}if(!natOn())return;clearTimeout(natT);natT=setTimeout(()=>natSync(),1500)}
-function natBuild(){const out=[],now=Date.now();let id=1;
- const msg=(h,m)=>(typeof MSG!='undefined'&&MSG.length)?MSG[(h*60+m)%MSG.length]:'حان الوقت';
- (S.alarms||[]).filter(a=>a.on).forEach(a=>{const [h,m]=String(a.time).split(':').map(Number);if(isNaN(h)||isNaN(m))return;const title=a.k=='حفظ'?'📖 وقت الحفظ':'🔁 وقت المراجعة',body=msg(h,m);
-  if(a.once){const d=new Date();d.setHours(h,m,0,0);if(d.getTime()<=now)d.setDate(d.getDate()+1);out.push({id:id++,kind:'alarm',title,body,once:true,at:d.getTime()})}
-  else(a.days||[]).forEach(i=>out.push({id:id++,kind:'alarm',title,body,once:false,wd:i+1,h,m}))});
- (S.rem||[]).filter(r=>!r.done&&Date.parse(r.at)>now).forEach(r=>out.push({id:id++,kind:'remind',title:'📌 تذكير: '+r.t,body:'حان موعد التذكير',once:true,at:Date.parse(r.at)}));
- /* إشعار انتهاء مؤقّت المهمة/المتسابق والمؤقّت الرئيسي (يصل حتى والتطبيق مغلق أو ممسوح من الخلفية) */
- [...(S.tasks||[]).filter(t=>t.tm).map(t=>[t.tm,t.s]),...(S.cont||[]).filter(c=>c.tm).map(c=>[c.tm,c.name])].forEach(([m,nm])=>{if(m.run&&!m.ex){const l=mLeft(m);if(l>0)out.push({id:id++,kind:'timer',title:'⏳ انتهى الوقت',body:String(nm||'المهمة'),once:true,at:Math.round((now+l*1000)/1000)*1000})}});
- if(S.timer&&S.timer.run){const l=tL();if(l>0)out.push({id:id++,kind:'timer',title:'⏰ انتهى المؤقت',body:'انتهى الوقت المحدد',once:true,at:Math.round((now+l*1000)/1000)*1000})}
- try{remDaily(now).forEach(x=>out.push({id:id++,kind:'daily',title:x.title,body:x.body,once:true,at:x.at}))}catch(e){dbg(e)}
- /* «افتقدناك»: إشعار واحد بعد 24 ساعة من آخر مرة كان التطبيق فيها مفتوحاً (يتأجّل كلما فتحت التطبيق) — يعمل فقط مع نسخة الأندرويد التي تدعمه */
- if(awayOn()&&natD&&natD.away)out.push({id:id++,kind:'away',title:'لقد افتقدناك، أين أنت؟',body:'وِردك ينتظرك — افتح التطبيق وأكمل من حيث توقفت.',once:true,at:Math.round((now+864e5)/6e4)*6e4});
- return out}
-function awayOn(){try{return localStorage.getItem('awayOff')!=='1'}catch(e){return true}}
-function awaySet(on){try{localStorage.setItem('awayOff',on?'0':'1')}catch(e){}natSync(true)}
-document.addEventListener('visibilitychange',()=>{if(natOn())natSync(true)});
-setInterval(()=>{if(!document.hidden&&natOn())natSync(true)},18e5);
-async function natSync(force){const N=libNat();if(!N||!N.setSchedule)return;
- const out=natBuild(),sig=JSON.stringify(out.map(({id,...r})=>r));if(!force&&sig==natSig)return;natSig=sig;
- try{await N.setSchedule({items:out})}catch(e){natSig='';dbg(e)}}
-
-/* ===== فتح الكتب «أصلي أولاً» (أندرويد) =====
-   الصفحة تظهر من محرك أندرويد (PdfRenderer) مباشرة بعد معرفة عدد الصفحات وأحجامها؛ وpdf.js لا يُفتح إلا بالخلفية بعد ظهور الصفحة،
-   ويُستعمل للبحث والنص والفهرس والتصدير (وكاحتياط للرسم) فقط. بذلك لا تتوقف الصفحة الأولى على فتح pdf.js ولا على نسخ الملف.
-   L.pdf هنا واجهة بنفس دوال pdf.js التي يستعملها القارئ (getPage/getViewport/render/getTextContent/getOutline…) فلا يتغيّر أي كود للأدوات.
-   أي فشل قبل ظهور الصفحة الأولى ⇒ libView1 يرجع تلقائياً لطريقة الفتح القديمة (pdf.js أولاً). */
-async function libFastOpen(L,m,s){
- const N=libNat();if(!(N&&natIs()&&typeof N.pdfSizes=='function'&&typeof N.pdfRender=='function'))return null;
- let path=m.dev||'';
- if(!path){if(typeof N.cacheHas!='function'||!s||!s.size)return null;const r=await N.cacheHas({id:m.id,size:s.size});if(!(r&&r.ready&&r.path))return null;path=r.path}
- const f0=Math.max(0,(L.cur||1)-1-3);
- const info=await Promise.race([N.pdfSizes({path,from:f0,count:12}),new Promise((_,no)=>setTimeout(()=>no(new Error('sizes timeout')),9000))]);
- if(!info||!(info.pages>=1)||!Array.isArray(info.sizes)||!info.sizes.length)return null;
- const F=libLazyPdf(L,m,s,path,info);if(!F||!F._ok(Math.min(info.pages,(L.cur||1))))return null;
- F._path=path;return F}
-function libLazyPdf(L,m,s,path,info){
- const N=libNat(),np=info.pages,sz=new Array(np),pend={};let doc=null,prom=null,dead=false,tk=null;
- const put=(f,a)=>{for(let k=0;k<a.length;k++){const r=a[k];if(r&&r[0]>0&&r[1]>0&&f+k<np)sz[f+k]=[+r[0],+r[1]]}};put(info.from||0,info.sizes);
- const cancelErr=()=>{const e=new Error('cancelled');e.name='RenderingCancelledException';return e};
- /* pdf.js الحقيقي: يُفتح مرة واحدة عند أول حاجة (أو بعد ظهور الصفحة الأولى)، وفشله لا يغلق القارئ */
- const load=()=>prom||(prom=(async()=>{const lib=await libPdfJs();
-   const d=await Promise.race([libOpenDoc(s,t=>{tk=t;if(dead)try{t.destroy()}catch(e){}},null,()=>dead||LV!==L),new Promise((_,no)=>setTimeout(()=>no(new Error('timeout-open')),90000))]);
-   if(dead||LV!==L){try{d.destroy()}catch(e){}throw new Error('closed')}
-   doc=d;L.lib=lib;qlog('lazy:pdfjs-ready',d.numPages);libLazyReady(L);return d})().catch(e=>{qlog('lazy:pdfjs-fail',String(e&&e.message||e));if(!dead&&LV===L&&!L._lzT){L._lzT=1;toast('تعذّر تجهيز البحث والنص لهذا الملف')}throw e}));
- const ensure=async i=>{if(sz[i-1])return sz[i-1];const f=Math.max(0,i-1-4);
-   if(!pend[f])pend[f]=N.pdfSizes({path,from:f,count:24}).then(r=>{if(r&&Array.isArray(r.sizes))put(r.from||0,r.sizes)}).finally(()=>{delete pend[f]});
-   await pend[f];if(!sz[i-1])throw new Error('no size '+i);return sz[i-1]};
- const pageOf=async i=>{const wh=await ensure(i),w=wh[0],h=wh[1];
-  let rp=null;const P={_lz:1,pageNumber:i,
-   getViewport:o=>{const sc=(o&&o.scale)||1;return{width:w*sc,height:h*sc,scale:sc,offsetX:(o&&o.offsetX)||0,offsetY:(o&&o.offsetY)||0}},
-   cleanup(){try{rp&&rp.cleanup()}catch(e){}},
-   _real:async()=>rp||(rp=await (await load()).getPage(i)),
-   getTextContent:async o=>(await P._real()).getTextContent(o),
-   render:o=>{let t=null,cx=false;const promise=(async()=>{const p=await P._real();if(cx)throw cancelErr();const v=o.viewport||{},vp=p.getViewport({scale:v.scale||1,offsetX:v.offsetX||0,offsetY:v.offsetY||0});t=p.render(Object.assign({},o,{viewport:vp}));await t.promise})();promise.catch(()=>{});return{promise,cancel(){cx=true;try{t&&t.cancel()}catch(e){}}}}};
-  return P};
- const F={numPages:np,_lz:1,
-  _ok:i=>!!sz[i-1],_load:load,_doc:()=>doc,
-  getPage:async i=>{if(dead)throw new Error('closed');try{return await pageOf(i)}catch(e){dbg(e,'lazypage');return (await load()).getPage(i)}},
-  destroy(){dead=true;try{tk&&tk.destroy()}catch(e){}try{doc&&doc.destroy()}catch(e){}doc=null}};
- /* أي دالة أخرى من pdf.js (getOutline/getDestination/getPageIndex…) تنتظر فتح pdf.js ثم تُنفَّذ */
- return new Proxy(F,{get:(t,k)=>k in t?t[k]:(typeof k=='string'&&k!='then'&&k!='toJSON'?(...a)=>load().then(d=>d[k](...a)):undefined)})}
-/* بعد أن يجهز pdf.js: تُبنى طبقات النص للصفحات التي رُسمت أصلياً قبل ذلك (التحديد/البحث) */
-function libLazyReady(L){if(LV!==L)return;try{L.done.forEach(i=>lvTlLazy(L,i))}catch(e){dbg(e)}}
-function lvTlLazy(L,i){const g=L.els[i-1],d=L.pdf&&L.pdf._doc&&L.pdf._doc();if(!g||!g._tlp||!d)return;const t=g._tlp,k=g._k;g._tlp=null;
- d.getPage(i).then(rp=>lvTL(L,rp,g,t.v1,t.cssW,k).catch(dbg).then(()=>{try{rp.cleanup()}catch(e){}})).catch(dbg)}
-/* يبدأ فتح pdf.js بالخلفية بعد ظهور أول صفحة (أو بعد مهلة قصيرة) */
-function libLazyKick(L){let n=0;const go=()=>{if(LV!==L||!L.pdf||!L.pdf._load)return;if(!L.done.size&&n++<14){setTimeout(go,300);return}setTimeout(()=>{if(LV===L&&L.pdf&&L.pdf._load)L.pdf._load().catch(()=>{})},500)};setTimeout(go,300)}
 
 /* ---------- دفتر الملاحظات ---------- */
 const NB_ST=[['lined','📏 مسطّر'],['grid','▦ مربعات'],['dot','⠿ منقّط'],['plain','📄 سادة'],['school','🎓 مدرسي'],['en','ABC']];
@@ -3732,6 +3161,591 @@ function nbRmLock(){const id=nbCur||nbEd;$('#sh').innerHTML=shW(`<b>إزالة �
 async function nbRmDo(id){const b=S.nbs.find(x=>x.id==id);if(await hp($('#nbp').value)===b.lock){b.lock=null;b.sq=null;b.sa=null;save();$('#sh').innerHTML='';toast('أُزيل القفل');draw();if(!nbCur&&nbEd)nbEditCover(nbEd)}else $('#nbm').textContent='⚠️ كلمة السر غير صحيحة'}
 function nbLockSheet(){$('#sh').innerHTML=shW(`<b>🔒 قفل الدفتر بكلمة سر</b><input id="nbp" type="password" dir="ltr" placeholder="كلمة السر"><input id="nbp2" type="password" dir="ltr" placeholder="تأكيد كلمة السر">${qBox('nb')}<div id="nbm" class="m" style="color:var(--bad)"></div><button type="button" onclick="nbLockSet()">حفظ</button><button type="button" class="g" onclick="$('#sh').innerHTML=''">إلغاء</button>`)}
 async function nbLockSet(){const a=$('#nbp').value,b=$('#nbp2').value,q=qRead('nb');if(a.length<4||a!==b||!nrm(q.a)){$('#nbm').textContent=a.length<4?'⚠️ كلمة السر 4 أحرف على الأقل':a!==b?'⚠️ كلمتا السر غير متطابقتين':'⚠️ اكتب جواب سؤال الأمان';return}const k=nbK();k.lock=await hp(a);k.sq=q.q;k.sa=await hp(nrm(q.a));nbOpen.add(nbCur||nbEd);save();$('#sh').innerHTML='';draw()}
+
+/* ===== محرك الرسم والتعليقات: طبقة SVG، التحرير، المحاة، التراجع، الطبقة الحية ===== */
+
+/* ---------- تعديل وكتابة على الكتاب (قلم / تحديد / تسطير / نص / ممحاة / تراجع / تصدير) ---------- */
+const lvAr=s=>/[\u0600-\u06FF]/.test(s);
+function lvD(p){let d='M'+p[0]+' '+p[1];if(p.length<4)return d+'l0 0';for(let i=2;i<p.length-2;i+=2){d+='Q'+p[i]+' '+p[i+1]+' '+((p[i]+p[i+2])/2)+' '+((p[i+1]+p[i+3])/2)}return d+'L'+p[p.length-2]+' '+p[p.length-1]}
+function lvAnMk(it,idx,pg){const ar=lvAr(it.s||''),r0=it.rs[0],cx=ar?r0[0]+r0[2]:r0[0];return `<g class="cm" data-p="${pg}" data-i="${idx}"><circle cx="${cx}" cy="${r0[1]}" r="30" fill="#000" opacity="0"/><circle cx="${cx}" cy="${r0[1]}" r="9" fill="#c9a24a" stroke="#fff" stroke-width="1.6"/><circle cx="${cx-3.6}" cy="${r0[1]}" r="1.15" fill="#fff"/><circle cx="${cx}" cy="${r0[1]}" r="1.15" fill="#fff"/><circle cx="${cx+3.6}" cy="${r0[1]}" r="1.15" fill="#fff"/></g>`}
+/* لون تعليق/تظليل: يقبل hex/rgb/hsl فقط (يمنع حقن خصائص من نسخة احتياطية أو بيانات مزامنة مُعدّلة) */
+const lvAnCol=c=>/^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%deg]+\))$/i.test(String(c))?String(c):'#e53935';
+function lvAnItem(it,idx,pg){if(it.t=='r'){const ar=lvAr(it.s||''),r0=it.rs[0];return `<g>${it.rs.map(q=>`<rect x="${q[0]}" y="${q[1]}" width="${q[2]}" height="${q[3]}" rx="2" fill="${lvAnCol(it.c)}" opacity=".42"/>`).join('')}${it.n?`<g class="cm" data-p="${pg}" data-i="${idx}"><circle cx="${(ar?r0[0]+r0[2]:r0[0])}" cy="${r0[1]}" r="30" fill="#000" opacity="0"/><circle cx="${(ar?r0[0]+r0[2]:r0[0])}" cy="${r0[1]}" r="9" fill="#c9a24a" stroke="#fff" stroke-width="1.6"/><circle cx="${(ar?r0[0]+r0[2]:r0[0])-3.6}" cy="${r0[1]}" r="1.15" fill="#fff"/><circle cx="${(ar?r0[0]+r0[2]:r0[0])}" cy="${r0[1]}" r="1.15" fill="#fff"/><circle cx="${(ar?r0[0]+r0[2]:r0[0])+3.6}" cy="${r0[1]}" r="1.15" fill="#fff"/></g>`:''}</g>`}
+ if(it.t=='x'){const H=Math.max(it.h||0,it.z*1.6)+12,tx=esc(it.s),inner=it.n?`<span style="background:rgba(255,214,0,.5);box-decoration-break:clone;-webkit-box-decoration-break:clone;border-radius:3px;padding:0 3px">${tx}</span>`:tx,fo=`<foreignObject data-k="${idx}" x="${it.x}" y="${it.y}" width="${it.w}" height="${H}"><div xmlns="http://www.w3.org/1999/xhtml" dir="auto" style="font-size:${it.z}px;line-height:1.4;color:${lvAnCol(it.c)};white-space:pre-wrap;word-break:break-word;font-weight:600;font-family:inherit">${inner}</div></foreignObject>`;if(!it.n)return fo;const mx=lvAr(it.s||'')?it.x+it.w:it.x;return `<g data-k="${idx}">${fo}<g class="cm" data-p="${pg}" data-i="${idx}"><circle cx="${mx}" cy="${it.y}" r="30" fill="#000" opacity="0"/><circle cx="${mx}" cy="${it.y}" r="9" fill="#c9a24a" stroke="#fff" stroke-width="1.6"/><circle cx="${mx-3.6}" cy="${it.y}" r="1.15" fill="#fff"/><circle cx="${mx}" cy="${it.y}" r="1.15" fill="#fff"/><circle cx="${mx+3.6}" cy="${it.y}" r="1.15" fill="#fff"/></g></g>`}
+ return `<path d="${lvD(it.p)}" fill="none" stroke="${lvAnCol(it.c)}" stroke-width="${it.w}" stroke-linecap="${it.t=='h'?'butt':'round'}" stroke-linejoin="round"${it.t=='h'?' opacity=".4"':''}/>`}
+/* نقطة التعليق الحرّة: دائرة صفراء صغيرة شفافة */
+function lvAnDot(it,idx,pg,tmp){return `<g class="${tmp?'cmt':'cm'}"${tmp?'':` data-p="${pg}" data-i="${idx}"`}><circle cx="${it.x}" cy="${it.y}" r="30" fill="#000" opacity="0"/><circle cx="${it.x}" cy="${it.y}" r="9" fill="rgba(255,214,0,.55)" stroke="#d9a800" stroke-opacity=".85" stroke-width="1.3"/></g>`}
+function lvCmtNew(p,pt){const it={t:'c',x:pt.x,y:pt.y,n:'',c:'#ffd600'};LV.cmRef={p,it,nw:1};lvAnRender(p,null,lvAnDot(it,-1,p,1));lvSheet('cm')}
+/* أداة التحكم بالنصوص: تحديد، تحريك، تكبير/تصغير، تعديل، لون، نسخ، تعليق، حذف */
+function lvXsBox(p,it0){const X=LV&&LV.xs;if(!X||X.p!=p)return '';const it=it0||X.it;if(!it0){const a=(LV.m.an&&LV.m.an[p])||[];if(a.indexOf(it)<0)return ''}const H=Math.max(it.h||0,it.z*1.4),x=it.x,y=it.y,w=it.w,cx=x+w+4,cy=y+H+3;
+ return `<g class="lvxs" pointer-events="none"><rect x="${x-4}" y="${y-3}" width="${w+8}" height="${H+6}" rx="7" fill="rgba(201,162,74,.08)" stroke="#c9a24a" stroke-width="1.6" stroke-dasharray="7 5" vector-effect="non-scaling-stroke"/><circle cx="${cx}" cy="${cy}" r="19" fill="#c9a24a" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M${cx-7} ${cy-7}L${cx+7} ${cy+7}M${cx+7} ${cy+1}V${cy+7}H${cx+1}M${cx-7} ${cy-1}V${cy-7}H${cx-1}" fill="none" stroke="#241a08" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></g>`}
+function lvXHandleHit(g,X,e){const it=X.it,H=Math.max(it.h||0,it.z*1.4),r=lvR(g),k=r.width/1000,hx=r.left+(it.x+it.w+4)*k,hy=r.top+(it.y+H+3)*k;return Math.hypot(e.clientX-hx,e.clientY-hy)<34}
+/* يضبط إطار النص على حدود الكلام الفعلية، فلا يبقى صندوق أوسع من النص (خصوصاً بالوضع الأفقي) */
+function lvTightFix(p,it){try{if(!LV||!it||it.t!='x'||!it.s)return false;const g=LV.els[p-1],a=(LV.m.an&&LV.m.an[p])||[],i=a.indexOf(it);if(!g||!g._i||i<0)return false;const sv=g._i.querySelector('.lva');if(!sv)return false;const mz=()=>{const fo=sv.querySelector('foreignObject[data-k="'+i+'"]'),d=fo&&fo.firstElementChild;if(!d)return null;const sr=sv.getBoundingClientRect();if(sr.width<20)return null;const k=1000/sr.width,rg=document.createRange();rg.selectNodeContents(d);let l=1e9,r=-1e9;[...rg.getClientRects()].forEach(q=>{if(q.width>.5){l=Math.min(l,q.left);r=Math.max(r,q.right)}});if(r<l)return null;return{w:(r-l)*k,h:d.getBoundingClientRect().height*k}};
+ let m=mz();if(!m)return false;let ch=false;const nw=Math.max(40,Math.min(1000,Math.ceil(m.w)+10));if(nw<it.w-8){const rtl=lvAr(it.s);let nx=rtl?it.x+it.w-nw:it.x;nx=Math.max(0,Math.min(1000-nw,nx));it.x=Math.round(nx*10)/10;it.w=nw;ch=true}
+ if(ch){lvAnRender(p,null,'');m=mz()||m}const dh=Math.ceil(m.h);if(dh>0&&Math.abs(dh-(it.h||0))>3){it.h=dh;ch=true}return ch}catch(e){return false}}
+function lvXSel(p,it){const o=LV.xs;LV.xs=it?{p,it}:null;const pg=new Set();if(o)pg.add(o.p);if(it)pg.add(p);pg.forEach(q=>lvAnRender(q));if(it&&lvTightFix(p,it)){lvAnRender(p);lvAnSave()}lvEdUi()}
+function lvXRep(nit){const X=LV.xs;if(!X)return;const a=LV.m.an&&LV.m.an[X.p]||[],i=a.indexOf(X.it);if(i<0)return;const old=X.it;LV.xs={p:X.p,it:nit};lvDo({p:X.p,rm:[{i,it:old}],ad:[nit]})}
+function lvXSc(f){const X=LV.xs;if(!X)return;const it=X.it,smax=(1000-it.x)/it.w;let s=Math.min(f,smax);const z=Math.max(10,Math.min(160,it.z*s));s=z/it.z;if(Math.abs(s-1)<.01){lvNote(f>1?'وصل النص لأكبر حجم':'وصل النص لأصغر حجم');return}lvXRep(Object.assign({},it,{z:Math.round(z*10)/10,w:Math.max(40,Math.round(it.w*s)),h:Math.round((it.h||it.z*1.4)*s)}))}
+function lvXSetColor(c){const X=LV.xs;if(!X||!c)return;lvXRep(Object.assign({},X.it,{c}))}
+function lvXEdit(){const X=LV.xs;if(!X)return;const g=LV.els[X.p-1];if(g)lvTa(X.p,g,X.it,X.it)}
+function lvXCopy(){const X=LV.xs;if(!X)return;LV.txr={p:X.p,it:X.it};lvTxCopy()}
+function lvXCm(){const X=LV.xs;if(!X)return;LV.txr={p:X.p,it:X.it};lvTxCm()}
+function lvXDel(){const X=LV.xs;if(!X)return;const a=LV.m.an&&LV.m.an[X.p]||[],i=a.indexOf(X.it);LV.xs=null;if(i>=0)lvDo({p:X.p,rm:[{i,it:X.it}],ad:[]});lvEdUi()}
+function lvAnSvg(g,p){let sv=g._i.querySelector('.lva');if(!sv){sv=document.createElementNS('http://www.w3.org/2000/svg','svg');sv.setAttribute('class','lva');sv.setAttribute('preserveAspectRatio','xMinYMin meet');g._i.appendChild(sv)}let r=g._r;if(!r){const rc=g._i.getBoundingClientRect();r=rc.width>20&&rc.height>20?rc.height/rc.width:LV.ratio}sv.setAttribute('viewBox','0 0 1000 '+(1000*r));
+ /* الطبقة تُطابق لوحة الصفحة تماماً (لا الحاوية) كي يقع التحديد تحت الإصبع دائماً */
+ const I=g._i,c=I.querySelector('canvas:not(.lvtile)');if(c&&I.offsetWidth>20&&c.offsetWidth>20&&c.offsetHeight>20){const st=sv.style;st.inset='auto';st.left=(c.offsetLeft/I.offsetWidth*100)+'%';st.top=(c.offsetTop/I.offsetHeight*100)+'%';st.width=(c.offsetWidth/I.offsetWidth*100)+'%';st.height=(c.offsetHeight/I.offsetHeight*100)+'%';sv.setAttribute('viewBox','0 0 1000 '+(1000*c.offsetHeight/c.offsetWidth))}return sv}
+const lvR=g=>lvAnSvg(g).getBoundingClientRect();
+function lvAnRender(p,list,extra){const g=LV&&LV.els[p-1];if(!g)return;const its=list||(LV.m.an&&LV.m.an[p])||[];if(!its.length&&!g._i.querySelector('.lva'))return;const bl=[],ot=[],mk=[];its.forEach((it,i)=>{if(it.t=='r'){const h=lvAnItem(it,i,p),k=h.indexOf('<g class="cm"');bl.push(k<0?h:h.slice(0,k)+'</g>');if(it.n)mk.push(lvAnMk(it,i,p))}else if(it.t=='h')bl.push(lvAnItem(it,i,p));else if(it.t=='c')mk.push(lvAnDot(it,i,p));else ot.push(lvAnItem(it,i,p))});lvAnSvg(g,p).innerHTML=(bl.length?'<g style="mix-blend-mode:multiply">'+bl.join('')+'</g>':'')+ot.join('')+mk.join('')+(extra!=null?extra:lvXsBox(p))}
+function lvPut(g,c){const o=g._i.querySelector('canvas');if(o){o.width=o.height=0;o.replaceWith(c)}else g._i.insertBefore(c,g._i.firstChild)}
+function lvApply(tx,fwd){const m=LV.m;m.an=m.an||{};let a=m.an[tx.p]||[];if(fwd){const dead=new Set(tx.rm.map(r=>r.it));a=a.filter(x=>!dead.has(x));a.push(...tx.ad)}else{const add=new Set(tx.ad);a=a.filter(x=>!add.has(x));[...tx.rm].sort((x,y)=>x.i-y.i).forEach(r=>a.splice(Math.min(r.i,a.length),0,r.it))}
+ if(a.length)m.an[tx.p]=a;else delete m.an[tx.p];if(LV.xs){const aa=m.an[LV.xs.p]||[];if(aa.indexOf(LV.xs.it)<0){LV.xs=null;setTimeout(()=>{if(LV)lvEdUi()},0)}}lvAnRender(tx.p);lvAnSave();lvUdUi()}
+function lvDo(tx){LV.undo.push(tx);LV.redo=[];lvApply(tx,true)}
+function lvUndo(){lvTaDone();const t=LV.undo.pop();if(!t)return;LV.redo.push(t);lvApply(t,false)}
+function lvRedo(){lvTaDone();const t=LV.redo.pop();if(!t)return;LV.undo.push(t);lvApply(t,true)}
+function lvAnSave(){if(!LV)return;clearTimeout(LV.at);LV.at=setTimeout(lvAnFlush,700)}
+function lvAnFlush(){if(!LV)return;clearTimeout(LV.at);libPut(LV.m)}
+function lvPt(g,e){let r;if(LV.live&&LV.rcg===g&&LV.rcr)r=LV.rcr;else{r=lvR(g);if(LV.live){LV.rcg=g;LV.rcr=r}}const H=1000*r.height/r.width;return{x:Math.round(Math.max(0,Math.min(1000,(e.clientX-r.left)/r.width*1000))*10)/10,y:Math.round(Math.max(0,Math.min(H,(e.clientY-r.top)/r.width*1000))*10)/10,H}}
+function lvHit(it,pt,r){if(it.t=='c')return Math.hypot(pt.x-it.x,pt.y-it.y)<=9+r;if(it.t=='r')return it.rs.some(q=>pt.x>=q[0]-r&&pt.x<=q[0]+q[2]+r&&pt.y>=q[1]-r&&pt.y<=q[1]+q[3]+r);if(it.t=='x')return pt.x>=it.x-r&&pt.x<=it.x+it.w+r&&pt.y>=it.y-r&&pt.y<=it.y+Math.max(it.h||0,it.z*1.4)+r;const P=it.p,rr=r+it.w/2;for(let i=0;i<P.length;i+=2){const x1=P[i],y1=P[i+1],x2=i+2<P.length?P[i+2]:x1,y2=i+2<P.length?P[i+3]:y1,dx=x2-x1,dy=y2-y1,l=dx*dx+dy*dy;let t=l?((pt.x-x1)*dx+(pt.y-y1)*dy)/l:0;t=Math.max(0,Math.min(1,t));const cx=x1+t*dx-pt.x,cy=y1+t*dy-pt.y;if(cx*cx+cy*cy<=rr*rr)return true}return false}
+/* مستطيل الصفحة المخبّأ أثناء السحب يُبطَل عند أي تغيّر هندسي (تمرير/تغيير حجم/لوحة المفاتيح/تكبير/إعادة تخطيط) فلا يزيح الخط */
+function lvRcDrop(){if(LV){LV.rcr=null;LV.rcg=null}}
+try{if(window.visualViewport){visualViewport.addEventListener('resize',lvRcDrop);visualViewport.addEventListener('scroll',lvRcDrop)}}catch(e){}
+function lvCancelLive(){const L=LV&&LV.live;if(!L)return;clearTimeout(L.tm);LV.live=null;if(L.raf)cancelAnimationFrame(L.raf);if(L.el)L.el.remove();if(L.sv2)L.sv2.remove();lvAnRender(L.p)}
+function lvLines(g){try{const tl=g._i.querySelector('.textLayer');if(!tl)return null;const rr=lvR(g),k=1000/rr.width,key=Math.round(rr.width)+'|'+Math.round(rr.height)+'|'+tl.childElementCount+'|'+Math.round(rr.left);let B=g._lnB;
+ if(!B||B.key!==key){const a=[];tl.querySelectorAll('span:not(.markedContent)').forEach(s=>{if(!s.textContent.trim())return;const q=s.getBoundingClientRect();if(q.width<2||q.height<4)return;a.push({cy:(q.top+q.bottom)/2-rr.top,h:q.height,l:q.left-rr.left,r:q.right-rr.left})});
+  if(!a.length){g._lnB={key,L:[]};B=g._lnB}else{const hs=a.map(x=>x.h).sort((x,y)=>x-y),Hm=hs[hs.length>>1],f=a.filter(x=>x.h<=Hm*1.9).sort((x,y)=>x.cy-y.cy),L=[];
+   f.forEach(sp=>{let c=null;for(let i=L.length-1;i>=0&&i>=L.length-3;i--){if(Math.abs(sp.cy-L[i].cy)<Math.min(sp.h,L[i].hs[0])*.45){c=L[i];break}}
+    if(c){c.n++;c.cy+=(sp.cy-c.cy)/c.n;c.hs.push(sp.h);c.l=Math.min(c.l,sp.l);c.r=Math.max(c.r,sp.r)}else L.push({cy:sp.cy,n:1,hs:[sp.h],l:sp.l,r:sp.r})});
+   B=g._lnB={key,L:L.map(c=>{const h=c.hs.sort((x,y)=>x-y)[c.hs.length>>1];return{cyr:c.cy,h,l:c.l,r:c.r}})}}}
+ if(!B.L.length)return null;const m=[.55,.7,.9][LV.sz]||.7;return B.L.map(c=>({cy:rr.top+c.cyr,h:c.h,y:(c.cyr-c.h*.03)*k,w:Math.max(10,Math.min(60,c.h*k*m)),ul:c.l*k,ur:c.r*k}))}catch(e){return null}}
+const lvCl=(v,l)=>Math.max(l.ul,Math.min(l.ur,v));
+function lvSnapAt(L,cy){let b=null,bd=1e9;for(const l of L){const d=Math.abs(l.cy-cy);if(d<bd){bd=d;b=l}}return b&&bd<b.h*.95?b:null}
+function lvHlMove(L,q,pt){const ln=lvSnapAt(L.sn,q.clientY);if(ln&&ln!==L.cur&&Math.abs(ln.cy-L.cur.cy)>L.cur.h*.6){L.more.push(L.it);const it=Object.assign({},L.it,{p:[lvCl(pt.x,ln),ln.y,lvCl(pt.x,ln),ln.y],w:ln.w}),el=L.el.cloneNode(false);el.setAttribute('stroke-width',ln.w);L.sv2.appendChild(el);L.it=it;L.el=el;L.cur=ln}L.it.p[2]=lvCl(pt.x,L.cur);if(!L.raf)L.raf=requestAnimationFrame(()=>{L.raf=0;if(L.el)L.el.setAttribute('d',lvD(L.it.p))})}
+function lvProbe(g,e,t){try{if(typeof qlog!='function')return;const c=g._i.querySelector('canvas:not(.lvtile)'),sv=lvAnSvg(g),a=sv.getBoundingClientRect(),b=c?c.getBoundingClientRect():null,v=window.visualViewport,R=q=>q?[q.left,q.top,q.width,q.height].map(Math.round):null;qlog('stroke',{t,x:Math.round(e.clientX),y:Math.round(e.clientY),svg:R(a),cv:R(b),vv:v?[Math.round(v.offsetLeft),Math.round(v.offsetTop),+v.scale.toFixed(2)]:null,ih:innerHeight,r:+(g._r||0).toFixed(3),cr:c&&c.width?+(c.height/c.width).toFixed(3):0,two:!!LV.two,z:+(LV.fz||LV.z||1).toFixed(2),sp:g._i.querySelectorAll('.textLayer span').length,nd:sv.childNodes.length})}catch(_){}}
+function lvPD(e){if(!LV||!LV.tool||LV.ign||e.button>0)return;LV.rcg=null;if(e.target.closest&&e.target.closest('.lvta'))return;const g=e.target.closest&&e.target.closest('.lvg');if(LV.ta)lvTaDone();if(!g||!g._i)return;const S=$('#lvS'),p=+g.dataset.p,pt=lvPt(g,e),t=LV.tool,a=(LV.m.an&&LV.m.an[p])||[];
+ if(t=='mv'){e.preventDefault();try{S.setPointerCapture(e.pointerId)}catch(_){}const X=LV.xs;
+  if(X&&X.p==p&&lvXHandleHit(g,X,e)){LV.live={k:'z',p,g,it:X.it,cl:Object.assign({},X.it),sx:pt.x,sy:pt.y,moved:0,w0:X.it.w};return}
+  const hit=[...a].reverse().find(q=>q.t=='x'&&lvHit(q,pt,10));
+  if(hit){if(!(X&&X.it===hit))lvXSel(p,hit);LV.live={k:'d',p,g,it:hit,cl:Object.assign({},hit),sx:pt.x,sy:pt.y,moved:0,armed:1,cancel:0,nodom:1};return}
+  if(X)lvXSel(null);return}
+ if(t=='cmt'){e.preventDefault();if(e.target.closest&&e.target.closest('.cm'))return;try{S.setPointerCapture(e.pointerId)}catch(_){}const ix=a.findIndex(q=>q.t=='c'&&lvHit(q,pt,14));LV.live={k:'c',p,g,pt,sx:e.clientX,sy:e.clientY,moved:0,ix};return}
+ if(t=='txt'){e.preventDefault();const hit=[...a].reverse().find(it=>it.t=='x'&&lvHit(it,pt,2));try{S.setPointerCapture(e.pointerId)}catch(_){}
+  if(LV.ta&&!hit){lvTaDone();return}
+  if(hit){const lv=LV.live={k:'d',p,g,it:hit,cl:Object.assign({},hit),sx:pt.x,sy:pt.y,moved:0,armed:0,cancel:0};return}
+  const w=Math.max(380,Math.min(620,1000-pt.x)),zf=Math.max(.3,Math.min(1,S.clientWidth/Math.max(1,lvR(g).width)));lvTa(p,g,{t:'x',x:Math.min(pt.x,1000-w),y:pt.y,w,z:Math.round(LV_W.txt[LV.sz]*zf*10)/10,c:LV.cols.txt,s:'',h:0,ax:pt.x},null);return}
+ e.preventDefault();try{S.setPointerCapture(e.pointerId)}catch(_){}
+ if(typeof qdIn=='function')qdIn(t,e.timeStamp);setTimeout(()=>lvProbe(g,{clientX:e.clientX,clientY:e.clientY},t),0);
+ if(t=='er'){const rc=lvR(g);LV.live={k:'e',p,g,orig:a.slice(),w:a.slice(),ch:0,raf:0,lp:[pt.x,pt.y],rad:LV.es/2/Math.max(1,rc.width/1000)};lvErAt([pt.x,pt.y],[pt.x,pt.y]);return}
+ const it={t:t=='hl'?'h':'p',c:LV.cols[t],w:LV_W[t][LV.sz],p:[pt.x,pt.y]};if(t=='ul'){it.p=[pt.x,pt.y,pt.x,pt.y];it.ul=1}let sn=null,cur=null;
+ const sv=lvAnSvg(g,p),el=document.createElementNS('http://www.w3.org/2000/svg','path');el.setAttribute('fill','none');el.setAttribute('stroke',it.c);el.setAttribute('stroke-width',it.w);el.setAttribute('stroke-linecap',it.t=='h'?'butt':'round');el.setAttribute('stroke-linejoin','round');if(it.t=='h')el.setAttribute('opacity','.4');el.setAttribute('d',lvD(it.p));const sv2=sv.cloneNode(false);sv2.setAttribute('class','lvlv');sv.after(sv2);sv2.appendChild(el);LV.live={k:'s',p,g,it,el,sv2,sn,cur,more:[]}}
+/*ER-BEGIN*/
+/* ممحاة PDF: مسح تدريجي دقيق مثل ممحاة الدفتر — تقصّ الخط عند دائرة الممحاة وتُبقي ما تبقّى منه.
+   قطر الدائرة بالبكسل (لا يتغيّر مع التكبير)، وخيار «مسح الخط كاملاً» يحذف الخط كله عند لمسه.
+   النص والتحديد النصي يُحذفان كاملين. */
+const lvPS=(x,y,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy;let t=l?((x-a[0])*dx+(y-a[1])*dy)/l:0;t=t<0?0:t>1?1:t;return Math.hypot(x-(a[0]+t*dx),y-(a[1]+t*dy))};
+const lvBBm=new WeakMap();
+function lvBBox(it){let b=lvBBm.get(it);if(!b){const P=it.p;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<P.length;i+=2){if(P[i]<x0)x0=P[i];if(P[i]>x1)x1=P[i];if(P[i+1]<y0)y0=P[i+1];if(P[i+1]>y1)y1=P[i+1]}b=[x0,y0,x1,y1];lvBBm.set(it,b)}return b}
+/* يعيد null إن لم تلمس الممحاةُ الخطَّ، أو مصفوفة الأجزاء المتبقية منه (فارغة إن مُسح كله). a و b طرفا حركة الممحاة. */
+function lvCut(it,a,b,R,whole){const rr=R*1.25+it.w/2,x0=Math.min(a[0],b[0])-rr,x1=Math.max(a[0],b[0])+rr,y0=Math.min(a[1],b[1])-rr,y1=Math.max(a[1],b[1])+rr,bb=lvBBox(it);
+ if(bb[2]<x0||bb[0]>x1||bb[3]<y0||bb[1]>y1)return null;const P=it.p,near=(x,y)=>lvPS(x,y,a,b)<rr;
+ if(P.length<4)return near(P[0],P[1])?[]:null;
+ const pts=[[P[0],P[1]]];
+ for(let i=2;i<P.length;i+=2){const ax=P[i-2],ay=P[i-1],bx=P[i],by=P[i+1];
+  if(Math.max(ax,bx)<x0||Math.min(ax,bx)>x1||Math.max(ay,by)<y0||Math.min(ay,by)>y1){pts.push([bx,by]);continue}
+  const n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/1.5));for(let k=1;k<=n;k++)pts.push([ax+(bx-ax)*k/n,ay+(by-ay)*k/n])}
+ const dead=pts.map(q=>near(q[0],q[1]));if(!dead.some(Boolean))return null;if(whole)return[];
+ const out=[];let run=[];
+ const fl=()=>{if(run.length>1){const f=[run[0][0],run[0][1]];let len=0,lx=run[0][0],ly=run[0][1];
+   for(let i=1;i<run.length;i++){const q=run[i],d=Math.hypot(q[0]-lx,q[1]-ly);if(d>=2||i==run.length-1){f.push(q[0],q[1]);len+=d;lx=q[0];ly=q[1]}}
+   if(len>=Math.max(1.5,it.w*.6))out.push(Object.assign({},it,{p:f.map(v=>Math.round(v*10)/10)}))}run=[]};
+ pts.forEach((q,i)=>{if(dead[i])fl();else run.push(q)});fl();return out}
+const lvHitSeg=(it,a,b,R)=>{const n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/Math.max(2,R/2)));for(let k=0;k<=n;k++)if(lvHit(it,{x:a[0]+(b[0]-a[0])*k/n,y:a[1]+(b[1]-a[1])*k/n},R))return true;return false};
+/*ER-END*/
+function lvErAt(a,b){const L=LV&&LV.live;if(!L||L.k!='e')return;let ch=0;const nw=[];
+ L.w.forEach(it=>{if(it.t=='r'||it.t=='x'||it.t=='c'){if(lvHitSeg(it,a,b,L.rad))ch=1;else nw.push(it);return}
+  const r=lvCut(it,a,b,L.rad,!!LV.ew);if(r===null)nw.push(it);else{ch=1;r.forEach(f=>nw.push(f))}});
+ if(ch){L.w=nw;L.ch=1}L.lp=b;lvErPaint()}
+function lvErPaint(){const L=LV&&LV.live;if(!L||L.k!='e'||L.raf)return;L.raf=requestAnimationFrame(()=>{L.raf=0;if(!LV||LV.live!==L)return;lvAnRender(L.p,L.w,`<circle cx="${L.lp[0]}" cy="${L.lp[1]}" r="${L.rad}" fill="#ffffff40" stroke="#444" stroke-width="1.4" vector-effect="non-scaling-stroke"/>`)})}
+function lvPM(e){const L=LV&&LV.live;if(!L||LV.ign)return;if(typeof qdMv=='function')qdMv(LV.tool,e);const ev=e.getCoalescedEvents?e.getCoalescedEvents():[e];(ev.length?ev:[e]).forEach(q=>{const pt=lvPt(L.g,q);
+ if(L.k=='s'){if(L.sn){lvHlMove(L,q,pt);return}const P=L.it.p;if(L.it.ul){const dx=pt.x-P[0],dy=pt.y-P[1];P[2]=pt.x;P[3]=Math.abs(dy)<Math.abs(dx)*.14?P[1]:pt.y}else{const lx=P[P.length-2],ly=P[P.length-1];if(Math.hypot(pt.x-lx,pt.y-ly)>.8)P.push(pt.x,pt.y)}if(!L.raf)L.raf=requestAnimationFrame(()=>{L.raf=0;if(L.el)L.el.setAttribute('d',lvD(L.it.p))})}
+ else if(L.k=='e')lvErAt(L.lp,[pt.x,pt.y]);
+ else if(L.k=='d')lvDragMv(L,pt);else if(L.k=='z')lvZMv(L,pt);else if(L.k=='c'){if(Math.hypot(q.clientX-L.sx,q.clientY-L.sy)>10)L.moved=1}})}
+function lvZMv(L,pt){const s0=L.it,smax=Math.max(.2,(1000-s0.x)/s0.w);let s=Math.max(40/s0.w,Math.min(smax,(pt.x-s0.x)/s0.w));const z=Math.max(10,Math.min(160,s0.z*s));s=z/s0.z;L.moved=1;L.cl=Object.assign({},s0,{z:Math.round(z*10)/10,w:Math.max(40,Math.round(s0.w*s)),h:Math.round((s0.h||s0.z*1.4)*s)});if(!L.raf)L.raf=requestAnimationFrame(()=>{L.raf=0;const a=LV.m.an[L.p]||[];lvAnRender(L.p,a.map(x=>x===L.it?L.cl:x),lvXsBox(L.p,L.cl))})}
+function lvDragMv(L,pt){const dx=pt.x-L.sx,dy=pt.y-L.sy;if(L.cancel)return;if(!L.armed){if(Math.hypot(dx,dy)>14){clearTimeout(L.tm);L.cancel=1}return}if(!L.moved&&Math.hypot(dx,dy)<7)return;L.moved=1;L.cl.x=Math.max(0,Math.min(1000-L.cl.w,L.it.x+dx));L.cl.y=Math.max(0,L.it.y+dy);if(L.nodom){if(!L.raf)L.raf=requestAnimationFrame(()=>{L.raf=0;const a=LV.m.an[L.p]||[];lvAnRender(L.p,a.map(x=>x===L.it?L.cl:x),lvXsBox(L.p,L.cl))});return}if(!L.dom)lvDragDom(L);if(L.dom){if(!L.raf)L.raf=requestAnimationFrame(()=>{L.raf=0;if(L.dom)L.dom.style.transform='translate('+(L.cl.x-L.it.x)+'px,'+(L.cl.y-L.it.y)+'px)'})}else{const a=LV.m.an[L.p];lvAnRender(L.p,a.map(x=>x===L.it?L.cl:x))}}
+function lvDragDom(L){const a=LV.m.an[L.p],sv=lvAnSvg(L.g,L.p);L.dom=sv.querySelector('[data-k="'+a.indexOf(L.it)+'"]');if(L.dom)L.dom.style.opacity='.72'}
+function lvPU(e){const L=LV&&LV.live;if(!L)return;LV.live=null;if(typeof qdEnd=='function'&&L.it&&L.it.p)qdEnd(LV.tool,L.it.p.length/2);if(L.raf){cancelAnimationFrame(L.raf);L.raf=0}if(L.el)L.el.remove();if(L.sv2)L.sv2.remove();
+ if(L.k=='s'){const it=L.it;const ok=x=>!((x.t=='h'||x.ul)&&x.p.length==4&&Math.hypot(x.p[2]-x.p[0],x.p[3]-x.p[1])<5),ad=[...(L.more||[]),it].filter(ok);if((it.ul&&Math.hypot(it.p[2]-it.p[0],it.p[3]-it.p[1])<6)&&!ad.length||!ad.length){lvAnRender(L.p);return}lvDo({p:L.p,rm:[],ad})}
+ else if(L.k=='e'){if(L.raf)cancelAnimationFrame(L.raf);const keep=new Set(L.w),was=new Set(L.orig),rm=[];L.orig.forEach((it,i)=>{if(!keep.has(it))rm.push({i,it})});const ad=L.w.filter(it=>!was.has(it));if(rm.length||ad.length)lvDo({p:L.p,rm,ad});else lvAnRender(L.p)}
+ else if(L.k=='d')lvDragEnd(L);else if(L.k=='z'){const a=LV.m.an[L.p]||[],i=a.indexOf(L.it);if(L.moved&&i>=0){LV.xs=LV.xs&&LV.xs.it===L.it?{p:L.p,it:L.cl}:LV.xs;lvDo({p:L.p,rm:[{i,it:L.it}],ad:[L.cl]})}else lvAnRender(L.p)}else if(L.k=='c'){if(!L.moved){if(L.ix>=0)lvCm(L.p,L.ix);else lvCmtNew(L.p,L.pt)}}}
+function lvDragEnd(L){clearTimeout(L.tm);if(L.raf){cancelAnimationFrame(L.raf);L.raf=0}const a=LV.m.an[L.p]||[],i=a.indexOf(L.it);if(L.cancel||(L.armed&&!L.moved)||(L.br&&!L.moved)){lvAnRender(L.p)}else if(L.moved&&i>=0){if(LV.xs&&LV.xs.it===L.it)LV.xs={p:L.p,it:L.cl};lvDo({p:L.p,rm:[{i,it:L.it}],ad:[L.cl]})}else{lvAnRender(L.p);lvTa(L.p,L.g,L.it,L.it)}}
+function lvTa(p,g,it,old){lvTaDone();const r=lvR(g),ir=g._i.getBoundingClientRect(),bx=(r.left-ir.left)/ir.width*100,by=(r.top-ir.top)/ir.height*100,bw=r.width/ir.width*100,bh=r.height/ir.height*100,sc=ir.width/(g._i.offsetWidth||ir.width)||1,k=r.width/sc/1000,H=1000*r.height/r.width,ta=document.createElement('textarea'),RT=v=>/[\u0590-\u08FF]/.test(v),o=$('#libV'),S=$('#lvS');
+ ta.className='lvta';ta.dir='auto';ta.value=it.s;ta.rows=1;ta.setAttribute('autocomplete','off');ta.setAttribute('autocorrect','off');ta.spellcheck=false;
+ const mw=Math.max(300,Math.min(620,1000-(it.ax!=null?it.ax:it.x)));const ax=it.ax!=null?it.ax:it.x;let right=old?RT(it.s):false;let rax=old?it.x+it.w:ax;
+ const place=()=>{const rt=RT(ta.value)||(!ta.value&&false);if(rt){ta.style.left='auto';ta.style.right=(100-(bx+Math.min(1000,rax)/1000*bw))+'%';ta.style.maxWidth=(Math.min(620,Math.max(300,rax))/1000*bw)+'%'}else{ta.style.right='auto';ta.style.left=(bx+(old?it.x:ax)/1000*bw)+'%';ta.style.maxWidth=(mw/1000*bw)+'%'}};
+ ta.style.cssText=`top:${by+it.y/H*bh}%;font-size:${it.z*k}px;color:${lvAnCol(it.c)};caret-color:${lvAnCol(it.c)}`;place();g._i.appendChild(ta);
+ /* تثبيت ارتفاع القارئ كي لا تتقلص الصفحة عند ظهور الكيبورد */
+ if(!LV.kbLock){LV.kbLock=1;LV.kbH=o.offsetHeight;o.style.height=LV.kbH+'px'}
+ LV.ta={ta,p,g,it,old,s0:S.scrollTop,l0:S.scrollLeft,vd:0};if(old)lvAnRender(p,(LV.m.an[p]||[]).filter(x=>x!==old),'');
+ const fit=()=>{ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'},vis=()=>{try{const vv=window.visualViewport;if(!vv)return;const kb=vv.height+vv.offsetTop,b=ta.getBoundingClientRect();if(b.bottom>kb-28){const d=b.bottom-(kb-28);S.scrollTop+=d;if(LV.ta)LV.ta.vd=1}}catch(_){}};
+ let rq=0;ta.addEventListener('input',()=>{if(rq)return;rq=requestAnimationFrame(()=>{rq=0;place();fit();vis()})});ta.addEventListener('pointerdown',ev=>ev.stopPropagation());ta.addEventListener('blur',()=>setTimeout(lvTaDone,150));fit();setTimeout(()=>{ta.focus();setTimeout(vis,380)},30)}
+function lvTaDone(){const T=LV&&LV.ta;if(!T)return;LV.ta=null;const o=$('#libV');if(LV.kbLock){LV.kbLock=0;LV.taT=Date.now()+700;if(o)o.style.height='';if(T.vd){const S0=$('#lvS');requestAnimationFrame(()=>requestAnimationFrame(()=>{if(S0&&LV){S0.scrollTop=T.s0;S0.scrollLeft=T.l0}}))}}
+ const s=T.ta.value.replace(/\s+$/,''),r=lvR(T.g),tr=T.ta.getBoundingClientRect(),h=Math.round(T.ta.scrollHeight*((T.g._i.getBoundingClientRect().width/(T.g._i.offsetWidth||1))||1)/r.width*1000);let x=Math.max(0,Math.round((tr.left-r.left)/r.width*1000)),w=Math.round(tr.width/r.width*1000)+16;w=Math.max(40,Math.min(w,1000-x));T.ta.remove();
+ const nit=Object.assign({},T.it,{s,h,x,w,ax:undefined});
+ if(LV.xs&&T.old&&LV.xs.it===T.old&&s)LV.xs={p:T.p,it:nit};
+ const fin=()=>{if(s&&LV&&lvTightFix(T.p,nit)){lvAnRender(T.p);lvAnSave()}};
+ if(T.old){const a=LV.m.an&&LV.m.an[T.p]||[],i=a.indexOf(T.old);if(i<0){lvAnRender(T.p);return}if(s==T.old.s){lvAnRender(T.p);return}lvDo(s?{p:T.p,rm:[{i,it:T.old}],ad:[nit]}:{p:T.p,rm:[{i,it:T.old}],ad:[]});fin()}
+ else if(s){lvDo({p:T.p,rm:[],ad:[nit]});fin()}else lvAnRender(T.p)}
+function lvAnPaint(x,items,f){x.save();x.scale(f,f);items.forEach(it=>{if(it.t=='r'){x.save();x.globalAlpha=.42;x.globalCompositeOperation='multiply';x.fillStyle=it.c;it.rs.forEach(q=>x.fillRect(q[0],q[1],q[2],q[3]));x.restore()}else if(it.t=='c'){x.save();x.globalAlpha=.55;x.fillStyle='#ffd600';x.beginPath();x.arc(it.x,it.y,9,0,6.2832);x.fill();x.globalAlpha=.85;x.strokeStyle='#d9a800';x.lineWidth=1.3;x.stroke();x.restore()}else if(it.t=='x'){x.fillStyle=it.c;x.font='600 '+it.z+'px sans-serif';x.textBaseline='top';const rtl=lvAr(it.s);x.direction=rtl?'rtl':'ltr';x.textAlign=rtl?'right':'left';const ax=rtl?it.x+it.w:it.x,ft=(tt,yy)=>{if(it.n){const mw=x.measureText(tt).width,x0=rtl?ax-mw:ax;x.save();x.globalAlpha=.5;x.globalCompositeOperation='multiply';x.fillStyle='#ffd600';x.fillRect(x0-3,yy-it.z*.05,mw+6,it.z*1.3);x.restore()}x.fillText(tt,ax,yy)};let y=it.y+it.z*.2;it.s.split('\n').forEach(par=>{let line='';par.split(' ').forEach(w=>{const tr=line?line+' '+w:w;if(line&&x.measureText(tr).width>it.w){ft(line,y);y+=it.z*1.4;line=w}else line=tr});ft(line,y);y+=it.z*1.4})}else{x.save();x.globalAlpha=it.t=='h'?.4:1;x.globalCompositeOperation=it.t=='h'?'multiply':'source-over';x.strokeStyle=it.c;x.lineWidth=it.w;x.lineCap=it.t=='h'?'butt':'round';x.lineJoin='round';x.stroke(new Path2D(lvD(it.p)));x.restore()}});x.restore()}
+
+/* ===== محرك عرض PDF: pdf.js + الرسم الأصلي (PdfRenderer)، فتح الكتاب، طابور الرسم، ذاكرة الصفحات، البلاطات، الفتح السريع ===== */
+
+/* ---------- pdf.js: نسخة محلية بجانب التطبيق (سريعة وتعمل بلا إنترنت)، وإن غابت فمن الشبكة ---------- */
+function libPdfJs(){if(libPdfP)return libPdfP;
+ libPdfP=(async()=>{const mod=await import(new URL('pdf.min.mjs',document.baseURI).href);mod.GlobalWorkerOptions.workerSrc=new URL('pdf.worker.min.mjs',document.baseURI).href;libPdfV='6.2.108';return mod})().catch(e=>{libPdfP=null;throw e});return libPdfP}
+const libWarm=()=>{if(libWarmed)return;libWarmed=1;(window.requestIdleCallback||setTimeout)(()=>libPdfJs().then(libResProbe).catch(dbg))};
+/* عامل pdf.js واحد مشترك: لا يُنشأ عامل جديد (وتحليل ملف 1.3MB) عند كل فتح */
+let libWk=null;
+function libWorker(lib){try{if(libWk&&libWk.destroyed)libWk=null;if(!libWk&&lib&&lib.PDFWorker)libWk=new lib.PDFWorker({name:'qm'});return libWk||undefined}catch(e){libWk=null;return undefined}}
+/* موارد pdf.js (cmaps/خطوط/wasm): تُفحص في الخلفية (محلياً ثم CDN) ولا يُنتظر أي شبكة عند فتح الكتاب؛ إن لم تتوفر تُترك فارغة فلا تعلّق الصفحة الأولى */
+let libRes=null,libResP=null;
+function libResProbe(){if(libResP)return libResP;
+ libResP=(async()=>{const ok=async b=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),2500);try{const r=await fetch(b+'standard_fonts/FoxitSerif.pfb',{method:'HEAD',signal:c.signal});return r.ok&&!/html/i.test(r.headers.get('content-type')||'')}catch(e){return false}finally{clearTimeout(t)}};
+  let b=null;const loc=new URL('pdfjs/',document.baseURI).href,cdn='https://cdn.jsdelivr.net/npm/pdfjs-dist@'+(libPdfV||'6.2.108')+'/';
+  if(await ok(loc))b=loc;else if(navigator.onLine!==false&&await ok(cdn))b=cdn;
+  libRes=b?{cMapUrl:b+'cmaps/',cMapPacked:true,standardFontDataUrl:b+'standard_fonts/',wasmUrl:b+'wasm/',iccUrl:b+'iccs/'}:{};return libRes})().catch(()=>(libRes={}));return libResP}
+const libLowMem=()=>{try{return natIs()||!!(navigator.deviceMemory&&navigator.deviceMemory<=6)}catch(e){return false}};
+/* قراءة على الطلب (نطاقات 64KB) بدل تحميل الملف كله؛ سقف لحجم الصور؛ لا جلب تلقائي لباقي الصفحات */
+function libDocOpts(lib,ck){const o=Object.assign({isEvalSupported:false,enableXfa:false,stopAtErrors:false,disableAutoFetch:true,disableStream:false,rangeChunkSize:ck||65536,maxImageSize:libLowMem()?6.4e7:1.2e8},libRes||{}),w=libWorker(lib);if(w)o.worker=w;return o}
+/* مصدر الملف: size + read(begin,end) يقرأ جزءاً فقط (Blob.slice أو طلب Range لملف الجهاز) + full() احتياطي */
+function libBlobSrc(b){return{size:b.size,read:async(a,e)=>new Uint8Array(await b.slice(a,e).arrayBuffer()),full:async()=>b}}
+const libB2U=t=>{if(!t)return new Uint8Array(0);const b=atob(t),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+/* ملف الجهاز: قراءة نطاقات حقيقية عبر الإضافة الأصلية (خادم Capacitor يتجاهل Range ويُرجع الملف كاملاً فيُفسد القراءة)؛ وإلا الملف كاملاً */
+async function libDevSrc(m){const N=libNat(),CK=524288;
+ if(N&&N.readRange){try{const r0=await N.readRange({path:m.dev,offset:0,length:CK}),sz=+r0.size||0;
+  if(sz>0){const first=libB2U(r0.data);if(first.length!=Math.min(CK,sz))throw new Error('first '+first.length);
+   return{size:sz,first,chunk:CK,read:async(a,e)=>{for(let k=0;;k++){try{const r=await N.readRange({path:m.dev,offset:a,length:e-a}),u=libB2U(r.data);if(u.length!=Math.min(e,sz)-a)throw new Error('short '+u.length);return u}catch(x){if(k)throw x;await new Promise(r=>setTimeout(r,150))}}},full:()=>libDevBlob(m)}}}catch(e){dbg(e,'readRange')}}
+ return null}
+async function libGetS(m){if(m.dev){try{const s=await libDevSrc(m);if(s)return s}catch(e){dbg(e)}}const b=await libGetB(m);return b?libBlobSrc(b):null}
+async function libSrc(m){if(!libHas(m)){toast('هذا الملف لم يعد موجوداً على الجهاز — احذفه وأضفه من جديد');return null}const s=await libGetS(m);if(!s)toast('تعذّر قراءة الملف من الجهاز');return s}
+async function libOpenDoc(s,onTask,onProg,dead){
+ const lib=await libPdfJs();if(typeof Blob!='undefined'&&s instanceof Blob)s=libBlobSrc(s);
+ await Promise.race([libResProbe(),new Promise(r=>setTimeout(r,1200))]);
+ let pwc=0;const gone=()=>!!(dead&&dead()),pwErr=()=>{const e=new Error('password');e.name='PasswordException';return e};
+ const start=o=>{const task=lib.getDocument(Object.assign(libDocOpts(lib,s.chunk),o));task.onPassword=(cb,why)=>{const p=prompt(trL(why==2?'كلمة السر غير صحيحة، أعد المحاولة':'هذا الملف محمي بكلمة سر'));if(p)cb(p);else{pwc=1;task.destroy()}};if(onProg)task.onProgress=onProg;if(onTask)onTask(task);return task};
+ if(lib.PDFDataRangeTransport&&s.size>262144&&s.read){let t1=null,rej=null;const bad=new Promise((_,no)=>{rej=no});bad.catch(()=>{});
+  try{const first=s.first||await s.read(0,Math.min(s.size,65536));if(gone())throw new Error('abort');
+   class RT extends lib.PDFDataRangeTransport{requestDataRange(a,e){s.read(a,e).then(d=>{if(!gone())this.onDataRange(a,d)}).catch(x=>{dbg(x);rej(x)})}abort(){}}
+   t1=start({range:new RT(s.size,first)});
+   return await Promise.race([t1.promise,bad,new Promise((_,no)=>setTimeout(()=>no(new Error('range timeout')),20000))])}
+  catch(e){if(t1){try{t1.destroy()}catch(x){}}if(pwc)throw pwErr();if(e&&e.name=='PasswordException')throw e;if(gone())throw e;dbg(e)}}
+ if(gone())throw new Error('abort');
+ const b=await s.full(),t2=start({data:new Uint8Array(await b.arrayBuffer())});
+ try{return await t2.promise}catch(e){if(pwc)throw pwErr();throw e}}
+const libCanvas=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));const x=c.getContext('2d',{alpha:false});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);return[c,x]};
+
+/* ---------- قارئ PDF ---------- */
+let LV=null;
+const lvLoadNote=(t,p)=>{const s=document.querySelector('#lvLd span');if(s&&t)s.textContent=t;if(p!=null){const i=document.querySelector('#lvLd .lvlb i');if(i)i.style.width=p+'%'}};
+const lvProg=o=>{try{if(o&&o.total>0&&LV&&!LV.pdf)lvLoadNote('',20+Math.min(55,Math.round(o.loaded/o.total*55)))}catch(e){}};
+const LV_COL=['#111111','#e53935','#1e88e5','#2e7d32','#fb8c00','#8e24aa','#ffd600'],LV_W={pen:[2.5,5,9],hl:[16,26,40],ul:[2.5,4.5,7],txt:[22,30,42],er:[10,18,30]};
+const lvPrefs=()=>{const d={dir:'v',bg:'orig',snap:false,zf:false,keep:false,sz:1,es:24,ew:false,fl:1,fx:'slide',tz:false,two:false,cc:'',cols:{pen:'#e53935',hl:'#ffd600',ul:'#e53935',txt:'#111111'}};try{const o=Object.assign(d,JSON.parse(localStorage.getItem('libVP')||'{}'));o.cols=Object.assign({pen:'#e53935',hl:'#ffd600',ul:'#e53935',txt:'#111111'},o.cols);o.fx='slide';o.fl=1;return o}catch(e){return d}};
+const lvPrefSet=o=>{try{localStorage.setItem('libVP',JSON.stringify(Object.assign(lvPrefs(),o)))}catch(e){}};
+async function libView(id,sp){try{await libView1(id,sp)}catch(e){dbg(e);if(LV&&LV.m&&LV.m.id==id){lvClose(true);toast('تعذّر فتح الكتاب')}}}
+async function libView1(id,sp){const m=libM_(id);if(!m||LV)return;libThumbAbort();const P=lvPrefs();try{sessionStorage.setItem('qmLV',JSON.stringify({id,p:sp||m.lp||1}))}catch(e){}
+ const L=LV={m,pdf:null,np:m.np||1,cur:Math.max(1,sp||m.lp||1),dir:P.dir,bg:P.bg,snap:P.snap,zf:!!P.zf,keep:P.keep,z:1,ed:false,tool:null,cols:P.cols,sz:P.sz,es:Math.max(8,Math.min(72,+P.es||24)),ew:!!P.ew,fz:1,sb:null,fl:P.fl,fx:P.fx||'slide',tz:!!P.tz,two:!!P.two,cc:P.cc||'',ar:0,anim:0,undo:[],redo:[],live:null,ta:null,ign:0,els:[],done:new Set(),run:new Set(),want:new Set(),stale:new Set(),ratio:1.414,wake:null,obs:null,raf:0,st:0,sheet:'',nt:'th',busy:0,txt:{},fid:0,padT:60,padB:110,lt:0,pz:0,tp:{t:0,x:0,y:0,tm:0}};
+ lvBuild();
+ lvLoadNote('جارٍ قراءة الملف من الجهاز…',8);const s=await libSrc(m);if(LV!==L)return;if(!s){lvClose(true);return}lvLoadNote('جارٍ فتح المستند…',20);
+ /* فتح أصلي أولاً (أندرويد): الصفحة من PdfRenderer مباشرة، وpdf.js بالخلفية. أي فشل ⇒ الطريقة القديمة أدناه */
+ {let F=null;try{F=await libFastOpen(L,m,s)}catch(e){dbg(e,'fast');qlog('fast:fail',String(e&&e.message||e));F=null}
+  if(LV!==L){try{F&&F.destroy()}catch(e){}return}
+  if(F){const wh=await F.getPage(L.cur).then(p=>p.getViewport({scale:1})).catch(()=>null);
+   if(wh&&wh.width>0){L.pdf=F;L.np=F.numPages;L.cur=Math.min(L.cur,L.np);L.ratio=wh.height/wh.width;L.natR=F._path;L.natP=Promise.resolve(F._path);L.natS=1;L.fast=1;qlog('open:fast',{np:L.np});
+    if(m.np!=L.np){m.np=L.np;libPut(m)}lvLoadNote('',100);lvLayout();const ld0=$('#lvLd');if(ld0){ld0.classList.add('out');setTimeout(()=>ld0.remove(),300)}libLazyKick(L);return}
+   try{F.destroy()}catch(e){}}}
+ let pdf=null,p1=null,tk=null,late=false;const T0=performance.now();qJank();qlog('open:start',{n:m.name&&m.name.slice(0,40),size:s.size,range:!!s.read&&s.size>262144});
+ const attempt=async(t1,t2)=>{late=false;tk=null;pdf=null;p1=null;const t0=performance.now();
+  pdf=await Promise.race([libOpenDoc(s,t=>{tk=t;if(late)try{t.destroy()}catch(e3){}},lvProg,()=>LV!==L||late),new Promise((_,no)=>setTimeout(()=>no(new Error('timeout-open')),t1))]);
+  qlog('open:doc',{ms:Math.round(performance.now()-t0),np:pdf.numPages});lvLoadNote('جارٍ تجهيز الصفحة الأولى…',80);
+  p1=await Promise.race([pdf.getPage(1),new Promise((_,no)=>setTimeout(()=>no(new Error('timeout-p1')),t2))]);qlog('open:p1',{ms:Math.round(performance.now()-t0)})};
+ const cleanup=()=>{late=true;try{tk&&tk.destroy()}catch(e2){}try{pdf&&pdf.destroy()}catch(e2){}pdf=null;tk=null};
+ let err=null;try{await attempt(20000,12000)}catch(e){err=e;dbg(e,'open1');cleanup();if(LV!==L)return;}
+ if(err){if(LV!==L)return;const pw=err&&err.name=='PasswordException';qlog('open:fail',String(err&&err.message));lvClose(true);toast(pw?'لم تُدخل كلمة سر صحيحة':'تعذّر قراءة الملف — سيُفتح بتطبيق آخر');if(!pw){const bb=await libBlob(m);if(bb)libShow(bb,m.name)}return}
+ if(LV!==L){try{pdf.destroy()}catch(e){}return}
+ L.pdf=pdf;L.lib=await libPdfJs();L.np=pdf.numPages;L.cur=Math.min(L.cur,L.np);if(p1){const v=p1.getViewport({scale:1});L.ratio=v.height/v.width}qlog('open:ready',{ms:Math.round(performance.now()-T0)});L.natP=libNatPrep(L,s);L.natP.then(()=>{L.natS=1;if(LV===L)lvIdle()},()=>{L.natS=1});
+ if(LV!==L)return;if(m.np!=L.np){m.np=L.np;libPut(m)}
+ lvLoadNote('',100);lvLayout();const ld=$('#lvLd');if(ld){ld.classList.add('out');setTimeout(()=>ld.remove(),300)}}
+function lvObserve(){if(LV.obs)LV.obs.disconnect();const h=LV.dir=='h';LV.obs=new IntersectionObserver(es=>{if(!LV)return;es.forEach(e=>{const i=+e.target.dataset.p;if(e.isIntersecting)LV.want.add(i);else{LV.want.delete(i);lvFree(i)}});lvPump()},{root:$('#lvS'),rootMargin:h?(LV.two?'0px 55%':'0px 100%'):((typeof libLowMem=='function'&&libLowMem())?'50% 0px':'100% 0px')});LV.els.forEach(g=>LV.obs.observe(g))}
+function lvPump(){if(!LV||!LV.pdf)return;while(LV.busy<((typeof libLowMem=='function'&&libLowMem())?1:2)){let best=0,bd=1e9;LV.want.forEach(i=>{if(LV.run.has(i)||LV.done.has(i)&&!LV.stale.has(i))return;const gg=LV.els[i-1];if(gg&&gg._nx>Date.now())return;const d=Math.abs(i-LV.cur);if(d>2&&lvFit()&&typeof libLowMem=='function'&&libLowMem())return;if(d<bd){bd=d;best=i}});if(!best)break;lvDraw(best)}}
+const libU2B=u=>{let t='';for(let i=0;i<u.length;i+=0x8000)t+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(t)};
+/* رسم أصلي عبر PdfRenderer في أندرويد: الملف يُنسخ للكاش مرة واحدة عند فتح الكتاب فقط (لا شيء عند فتح التطبيق)، ويبقى pdf.js احتياطياً */
+/* نسخ الكتاب المخزّن إلى كاش أندرويد: مرة واحدة وبالخلفية؛ لا يوقف رسم الصفحة الأولى، ولا يعود من الصفر إن أُغلق الكتاب ثم فُتح أثناء النسخ.
+   نسخة كتاب آخر تُلغي نسخة السابق (حتى لا يحذف تنظيف الكاش ملفاً قيد الكتابة). */
+let NATCP={},NATTOK=0,NATN=0,NATFU=1;
+function libNatCopy(m,s){const N=libNat(),k=m.id+':'+s.size;if(NATCP[k])return NATCP[k];const tok=++NATTOK;
+ const pr=(async()=>{const r=await N.cacheBegin({id:m.id,size:s.size});if(r.ready)return r.path;const b=await s.full(),CH=1572864;
+  for(let o=0;o<b.size;o+=CH){if(tok!==NATTOK)return null;const u=new Uint8Array(await b.slice(o,o+CH).arrayBuffer());await N.cacheAppend({path:r.path,data:libU2B(u)});await new Promise(f=>setTimeout(f,LV?0:30))}
+  return tok===NATTOK?r.path:null})();
+ NATCP[k]=pr;const done=()=>{if(NATCP[k]===pr)delete NATCP[k]};pr.then(done,done);return pr}
+async function libNatPrep(L,s){const N=libNat();if(!(N&&N.pdfRender&&N.pdfInfo&&N.cacheBegin&&natIs()))return null;
+ try{let p=L.m.dev;if(!p){if(!(s&&s.full))return null;p=await libNatCopy(L.m,s);if(!p||LV!==L)return null}
+  const info=await N.pdfInfo({path:p});if(!info||info.pages!=L.np){qlog('nat:pages',(info&&info.pages)+'/'+L.np);return null}L.natR=p;qlog('nat:ready');lvNatUp(L);return p}catch(e){dbg(e,'natprep');qlog('nat:prep-fail',String(e&&e.message||e));L.natOff=true;return null}}
+/* لما يجهز الرسم الأصلي بعد أن رُسمت صفحات بـ pdf.js: تُعاد الصفحات الظاهرة بالأصلي بصمت (الصورة القديمة تبقى حتى تُستبدل) */
+function lvNatUp(L){if(LV!==L||!L.natR||L.natOff)return;let n=0;L.done.forEach(i=>{const g=L.els[i-1];if(g&&!g._nat){L.stale.add(i);n++}});
+ L.want.forEach(i=>{const g=L.els[i-1];if(g&&g._nx>Date.now()){g._fail=0;g._nx=0;const rb=g._i&&g._i.querySelector('.lvrt');if(rb)rb.remove();n++}});qlog('nat:up',n);if(n)lvPump()}
+async function libNatDraw(L,i,c,x,o){if(L.natOff||!L.natP)return false;try{let p=L.natR;if(!p){if(L.natGr)return false;
+   /* مهلة قصيرة تكفي ملفاً جاهزاً بالكاش أو ملف جهاز؛ بعدها pdf.js يرسم فوراً ولا ننتظر نسخ الكتاب كله */
+   p=await Promise.race([L.natP,new Promise(f=>setTimeout(()=>f(null),L.m.dev?4000:700))]);if(!p){L.natGr=1;qlog('nat:wait-none');return false}}
+  if(!p||L.natOff)return false;
+  const N=libNat(),t0=performance.now(),rq=async fu=>{const r=await Promise.race([N.pdfRender(Object.assign({path:p,page:i-1,q:88},o,fu?{file:true}:{})),new Promise((_,no)=>setTimeout(()=>no(new Error('nat timeout')),20000))]);
+   const im=new Image();im.src=r.path?libFileUrl(r.path)+'?n='+(++NATN):'data:image/jpeg;base64,'+r.data;await im.decode();return im};
+  let im=null;if(NATFU){try{im=await rq(true)}catch(e){if(/nat timeout|page range|too big|render:/.test(String(e&&e.message||e)))throw e;NATFU=0;qlog('nat:file-off',String(e&&e.message||e))}}
+  if(!im)im=await rq(false);
+  x.drawImage(im,0,0,c.width,c.height);L.natBad=0;qlog('nat:ok',i+' '+Math.round(performance.now()-t0)+'ms');return true}
+ catch(e){L.natBad=(L.natBad||0)+1;dbg(e,'natdraw');qlog('nat:fail',String(e&&e.message||e));if(L.natBad>=2)L.natOff=true;return false}}
+async function lvDraw(i){const L=LV,g=L.els[i-1];if(!g||g._nx>Date.now())return;L.run.add(i);L.busy++;const k=g._k=(g._k||0)+1;qlog('draw:s',i);
+ try{const pg=await Promise.race([L.pdf.getPage(i),new Promise((_,no)=>setTimeout(()=>no(new Error('page timeout')),30000))]);if(LV!==L||g._k!==k)return;const v1=pg.getViewport({scale:1}),S=$('#lvS'),h=lvFit();if(!h)lvRatio(g,i,v1);else g._r=v1.height/v1.width;g._pw=v1.width;
+  const cssW=h?Math.max(50,Math.min(lvTw()?S.clientWidth/2:S.clientWidth,(S.clientHeight-L.padT-L.padB)*v1.width/v1.height)):g.clientWidth,dpr=Math.min(window.devicePixelRatio||1,2);let sc=cssW/v1.width*dpr;const bz=1;const px=v1.width*v1.height*sc*sc,cap=(libLowMem()?2.2e6:3.2e6)*libCapK*((innerWidth>innerHeight&&libLowMem())?.62:1);if(px>cap)sc*=Math.sqrt(cap/px);
+  const vp=pg.getViewport({scale:sc}),[c,x]=libCanvas(vp.width,vp.height);if(h){c.style.width=Math.round(cssW)+'px';c.style.height='auto'}
+  qlog('render:s',i+' '+c.width+'x'+c.height);const t0=performance.now(),nd=await libNatDraw(L,i,c,x,{width:c.width});if(LV!==L||g._k!==k)return;if(!nd){const t=pg.render({canvasContext:x,viewport:vp});g._t=t;await Promise.race([t.promise,new Promise((_,no)=>setTimeout(()=>{try{t.cancel()}catch(x2){}no(new Error('render timeout'))},30000))]);if(LV!==L||g._k!==k)return}
+  libSlow('draw',i,performance.now()-t0,c.width+'x'+c.height);qlog('draw:e',i+' '+Math.round(performance.now()-t0)+'ms');g._fail=0;g._nx=0;g._nat=nd?1:0;const rb=g._i.querySelector('.lvrt');if(rb)rb.remove();lvPut(g,c);g.classList.add('ok');lvAnRender(i);L.done.add(i);L.stale.delete(i);if(!nd&&L.natR&&!L.natOff)L.stale.add(i);lvTrim();if(pg._lz){g._tlp={v1,cssW};lvTlLazy(L,i)}else await lvTL(L,pg,g,v1,cssW,k);try{pg.cleanup()}catch(e){}}
+ catch(e){if(!(e&&e.name=='RenderingCancelledException')&&g._k===k){dbg(e);g._fail=(g._fail||0)+1;if(g._fail<3){g._nx=Date.now()+g._fail*700;setTimeout(()=>{if(LV===L)lvPump()},g._fail*700+40)}else{g._nx=9e15;lvFailUi(g,i)}}}
+ finally{L.run.delete(i);L.busy--;if(LV===L){lvPump();lvIdle()}}}
+function lvFailUi(g,i){if(!g._i||g._i.querySelector('.lvrt'))return;qlog('draw:fail',{i});const b=document.createElement('button');b.type='button';b.className='lvrt';b.textContent='تعذّر عرض الصفحة — اضغط لإعادة المحاولة';b.onclick=ev=>{ev.stopPropagation();lvRetry(i)};g._i.appendChild(b);}
+function lvRetry(i){const g=LV&&LV.els[i-1];if(!g)return;g._fail=0;g._nx=0;const b=g._i.querySelector('.lvrt');if(b)b.remove();LV.done.delete(i);LV.want.add(i);lvPump()}
+function lvFree(i){const g=LV&&LV.els[i-1];if(!g)return;g._k=(g._k||0)+1;g._fail=0;g._nx=0;const rb=g._i&&g._i.querySelector('.lvrt');if(rb)rb.remove();try{g._t&&g._t.cancel()}catch(e){}g._t=null;lvTileDel(g);const c=g._i&&g._i.querySelector('canvas');if(c){c.width=c.height=0;c.remove()}const tl=g._i&&g._i.querySelector('.textLayer');if(tl)tl.remove();g.classList.remove('ok');LV.done.delete(i);LV.stale.delete(i)}
+/* نافذة الذاكرة: لا يبقى مرسوماً إلا ما هو ظاهر + الصفحة السابقة والتالية (cur-1 .. cur+1)، وما سواه يُحرَّر فوراً */
+function lvTrim(){const L=LV;if(!L)return;const k=lvTw()?2:1,keep=new Set(L.want);for(let d=-1;d<=k;d++)keep.add(L.cur+d);[...L.done].forEach(i=>{if(!keep.has(i)&&!L.run.has(i))lvFree(i)})}
+/* رسم استباقي صامت للصفحة التالية ثم السابقة في وقت خمول المعالج، فيصبح التقليب فورياً */
+function lvIdle(){const L=LV;if(!L||!L.pdf||L.busy||L.idl)return;if(L.natP&&!L.natS&&!L.m.dev)return;L.idl=1;(window.requestIdleCallback||(f=>setTimeout(f,350)))(()=>{L.idl=0;if(LV!==L||L.busy||L.anim||L.fz>1||!L.pdf)return;for(const d of (lvTw()?[2,-1,3]:[1,-1])){const i=L.cur+d;if(i<1||i>L.np||L.run.has(i)||(L.done.has(i)&&!L.stale.has(i)))continue;lvDraw(i);break}},{timeout:1500})}
+function lvRatio(g,i,v1){if(lvFit())return;const r=v1.height/v1.width,c=g._r||LV.ratio;if(Math.abs(r-c)/c<.004)return;const S=$('#lvS'),b=g.offsetHeight;g._r=r;g.style.aspectRatio='1/'+r;if(LV.m.an&&LV.m.an[i])lvAnRender(i);if(i<LV.cur){const d=g.offsetHeight-b;if(d)S.scrollTop+=d}}
+async function lvSizes(){const L=LV;if(!L||lvFit()||L.np>60)return;for(let s=1;s<=L.np;s+=4){while(LV===L&&L.busy)await new Promise(r=>setTimeout(r,250));if(LV!==L)return;const ids=[];for(let i=s;i<s+4&&i<=L.np;i++)ids.push(i);await Promise.all(ids.map(async i=>{try{const pg=await L.pdf.getPage(i);if(LV===L&&L.dir=='v')lvRatio(L.els[i-1],i,pg.getViewport({scale:1}))}catch(e){}}));await new Promise(r=>setTimeout(r,120))}}
+/* دقة عالية عند التكبير: يُرسم الجزء الظاهر فقط من الصفحة بدقة الشاشة فوق الصفحة، فتبقى الحروف حادّة مهما كبّرت.
+   الموضع والحجم بالنسبة المئوية من الصفحة، فلا يختلّ عند تغيّر التكبير. */
+function lvTileDel(g){if(!g)return;g._tk=(g._tk||0)+1;try{g._tt&&g._tt.cancel()}catch(e){}g._tt=null;const t=g._i&&g._i.querySelector('.lvtile');if(t){t.width=t.height=0;t.remove()}}
+function lvTileSoon(){const L=LV;if(!L)return;clearTimeout(L.tt);L.tt=setTimeout(()=>{if(LV===L)lvTile()},200)}
+async function lvTile(){const L=LV;if(!L||!L.pdf)return;const S=$('#lvS');if(!S)return;const sr=S.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);
+ const on=L.lf?(L.fz>1.15&&L.sb):L.z>=1.6;if(!on){L.els.forEach(lvTileDel);return}
+ const ids=L.lf?L.sb.it.map(o=>o.i):[...L.want];
+ for(const i of ids){try{await lvTilePage(L,i,sr,dpr)}catch(e){dbg(e)}if(LV!==L)return}}
+async function lvTilePage(L,i,sr,dpr){const g=L.els[i-1];if(!g||!g._i||!g.classList.contains('ok'))return;
+ const e=g._i,q=e.getBoundingClientRect(),x0=Math.max(q.left,sr.left),y0=Math.max(q.top,sr.top),x1=Math.min(q.right,sr.right),y1=Math.min(q.bottom,sr.bottom);
+ if(x1-x0<8||y1-y0<8||q.width<20||q.height<20){lvTileDel(g);return}
+ const k=g._tk=(g._tk||0)+1;try{g._tt&&g._tt.cancel()}catch(er){}
+ const pg=await L.pdf.getPage(i);if(LV!==L||g._tk!==k)return;
+ const v1=pg.getViewport({scale:1});let d=dpr;const area=(x1-x0)*(y1-y0);const cap=((typeof libLowMem=='function'&&libLowMem())?2.6e6:4.2e6)*(typeof libCapK=='number'?libCapK:1);if(area*d*d>cap)d=Math.sqrt(cap/area);
+ if(typeof qlog=='function')qlog('tile:s',i);const tt0=performance.now(),s=q.width/v1.width*d,vp=pg.getViewport({scale:s,offsetX:-(x0-q.left)*d,offsetY:-(y0-q.top)*d}),[c,x]=libCanvas((x1-x0)*d,(y1-y0)*d);
+ c.className='lvtile';c.style.left=((x0-q.left)/q.width*100)+'%';c.style.top=((y0-q.top)/q.height*100)+'%';c.style.width=((x1-x0)/q.width*100)+'%';c.style.height=((y1-y0)/q.height*100)+'%';
+ const nd=typeof libNatDraw=='function'&&await libNatDraw(L,i,c,x,{tw:c.width,th:c.height,scale:s,ox:-(x0-q.left)*d,oy:-(y0-q.top)*d});if(LV!==L||g._tk!==k)return;
+ if(!nd){const t=pg.render({canvasContext:x,viewport:vp});g._tt=t;
+ try{await Promise.race([t.promise,new Promise((_,no)=>setTimeout(()=>{try{t.cancel()}catch(x2){}no(new Error('tile timeout'))},20000))])}catch(er){if(er&&er.name=='RenderingCancelledException')return;throw er}}
+ if(LV!==L||g._tk!==k)return;if(typeof libSlow=='function')libSlow('tile',i,performance.now()-tt0,c.width+'x'+c.height);
+ const old=e.querySelector('.lvtile'),base=e.querySelector('canvas:not(.lvtile)');if(old){old.width=old.height=0;old.remove()}
+ if(base)base.after(c);else e.insertBefore(c,e.firstChild);try{pg.cleanup()}catch(er){}}/* ===== فتح الكتب «أصلي أولاً» (أندرويد) =====
+   الصفحة تظهر من محرك أندرويد (PdfRenderer) مباشرة بعد معرفة عدد الصفحات وأحجامها؛ وpdf.js لا يُفتح إلا بالخلفية بعد ظهور الصفحة،
+   ويُستعمل للبحث والنص والفهرس والتصدير (وكاحتياط للرسم) فقط. بذلك لا تتوقف الصفحة الأولى على فتح pdf.js ولا على نسخ الملف.
+   L.pdf هنا واجهة بنفس دوال pdf.js التي يستعملها القارئ (getPage/getViewport/render/getTextContent/getOutline…) فلا يتغيّر أي كود للأدوات.
+   أي فشل قبل ظهور الصفحة الأولى ⇒ libView1 يرجع تلقائياً لطريقة الفتح القديمة (pdf.js أولاً). */
+async function libFastOpen(L,m,s){
+ const N=libNat();if(!(N&&natIs()&&typeof N.pdfSizes=='function'&&typeof N.pdfRender=='function'))return null;
+ let path=m.dev||'';
+ if(!path){if(typeof N.cacheHas!='function'||!s||!s.size)return null;const r=await N.cacheHas({id:m.id,size:s.size});if(!(r&&r.ready&&r.path))return null;path=r.path}
+ const f0=Math.max(0,(L.cur||1)-1-3);
+ const info=await Promise.race([N.pdfSizes({path,from:f0,count:12}),new Promise((_,no)=>setTimeout(()=>no(new Error('sizes timeout')),9000))]);
+ if(!info||!(info.pages>=1)||!Array.isArray(info.sizes)||!info.sizes.length)return null;
+ const F=libLazyPdf(L,m,s,path,info);if(!F||!F._ok(Math.min(info.pages,(L.cur||1))))return null;
+ F._path=path;return F}
+function libLazyPdf(L,m,s,path,info){
+ const N=libNat(),np=info.pages,sz=new Array(np),pend={};let doc=null,prom=null,dead=false,tk=null;
+ const put=(f,a)=>{for(let k=0;k<a.length;k++){const r=a[k];if(r&&r[0]>0&&r[1]>0&&f+k<np)sz[f+k]=[+r[0],+r[1]]}};put(info.from||0,info.sizes);
+ const cancelErr=()=>{const e=new Error('cancelled');e.name='RenderingCancelledException';return e};
+ /* pdf.js الحقيقي: يُفتح مرة واحدة عند أول حاجة (أو بعد ظهور الصفحة الأولى)، وفشله لا يغلق القارئ */
+ const load=()=>prom||(prom=(async()=>{const lib=await libPdfJs();
+   const d=await Promise.race([libOpenDoc(s,t=>{tk=t;if(dead)try{t.destroy()}catch(e){}},null,()=>dead||LV!==L),new Promise((_,no)=>setTimeout(()=>no(new Error('timeout-open')),90000))]);
+   if(dead||LV!==L){try{d.destroy()}catch(e){}throw new Error('closed')}
+   doc=d;L.lib=lib;qlog('lazy:pdfjs-ready',d.numPages);libLazyReady(L);return d})().catch(e=>{qlog('lazy:pdfjs-fail',String(e&&e.message||e));if(!dead&&LV===L&&!L._lzT){L._lzT=1;toast('تعذّر تجهيز البحث والنص لهذا الملف')}throw e}));
+ const ensure=async i=>{if(sz[i-1])return sz[i-1];const f=Math.max(0,i-1-4);
+   if(!pend[f])pend[f]=N.pdfSizes({path,from:f,count:24}).then(r=>{if(r&&Array.isArray(r.sizes))put(r.from||0,r.sizes)}).finally(()=>{delete pend[f]});
+   await pend[f];if(!sz[i-1])throw new Error('no size '+i);return sz[i-1]};
+ const pageOf=async i=>{const wh=await ensure(i),w=wh[0],h=wh[1];
+  let rp=null;const P={_lz:1,pageNumber:i,
+   getViewport:o=>{const sc=(o&&o.scale)||1;return{width:w*sc,height:h*sc,scale:sc,offsetX:(o&&o.offsetX)||0,offsetY:(o&&o.offsetY)||0}},
+   cleanup(){try{rp&&rp.cleanup()}catch(e){}},
+   _real:async()=>rp||(rp=await (await load()).getPage(i)),
+   getTextContent:async o=>(await P._real()).getTextContent(o),
+   render:o=>{let t=null,cx=false;const promise=(async()=>{const p=await P._real();if(cx)throw cancelErr();const v=o.viewport||{},vp=p.getViewport({scale:v.scale||1,offsetX:v.offsetX||0,offsetY:v.offsetY||0});t=p.render(Object.assign({},o,{viewport:vp}));await t.promise})();promise.catch(()=>{});return{promise,cancel(){cx=true;try{t&&t.cancel()}catch(e){}}}}};
+  return P};
+ const F={numPages:np,_lz:1,
+  _ok:i=>!!sz[i-1],_load:load,_doc:()=>doc,
+  getPage:async i=>{if(dead)throw new Error('closed');try{return await pageOf(i)}catch(e){dbg(e,'lazypage');return (await load()).getPage(i)}},
+  destroy(){dead=true;try{tk&&tk.destroy()}catch(e){}try{doc&&doc.destroy()}catch(e){}doc=null}};
+ /* أي دالة أخرى من pdf.js (getOutline/getDestination/getPageIndex…) تنتظر فتح pdf.js ثم تُنفَّذ */
+ return new Proxy(F,{get:(t,k)=>k in t?t[k]:(typeof k=='string'&&k!='then'&&k!='toJSON'?(...a)=>load().then(d=>d[k](...a)):undefined)})}
+/* بعد أن يجهز pdf.js: تُبنى طبقات النص للصفحات التي رُسمت أصلياً قبل ذلك (التحديد/البحث) */
+function libLazyReady(L){if(LV!==L)return;try{L.done.forEach(i=>lvTlLazy(L,i))}catch(e){dbg(e)}}
+function lvTlLazy(L,i){const g=L.els[i-1],d=L.pdf&&L.pdf._doc&&L.pdf._doc();if(!g||!g._tlp||!d)return;const t=g._tlp,k=g._k;g._tlp=null;
+ d.getPage(i).then(rp=>lvTL(L,rp,g,t.v1,t.cssW,k).catch(dbg).then(()=>{try{rp.cleanup()}catch(e){}})).catch(dbg)}
+/* يبدأ فتح pdf.js بالخلفية بعد ظهور أول صفحة (أو بعد مهلة قصيرة) */
+function libLazyKick(L){let n=0;const go=()=>{if(LV!==L||!L.pdf||!L.pdf._load)return;if(!L.done.size&&n++<14){setTimeout(go,300);return}setTimeout(()=>{if(LV===L&&L.pdf&&L.pdf._load)L.pdf._load().catch(()=>{})},500)};setTimeout(go,300)}
+
+/* ===== واجهة القارئ: الأدوات، منتقي الألوان، طبقة النص والتحديد، الفهرس، البحث، العلامات والملاحظات ===== */
+function lvUi(){if(!LV)return;const s=$('#lvSub'),r=$('#lvR'),a=$('#lvA'),bb=$('#lvB'),bm=$('#lvBm'),pct=LV.np>1?Math.round((LV.cur-1)/(LV.np-1)*100):100;if(s)s.textContent='صفحة '+LV.cur+' من '+LV.np+' • '+pct+'%';if(r){r.max=LV.np;r.value=LV.cur}if(a&&document.activeElement!==a)a.value=LV.cur;if(bb)bb.textContent=LV.np;{const pr=$('#lvPr i');if(pr)pr.style.width=pct+'%'}if(bm)bm.classList.toggle('on',(LV.m.bk||[]).includes(LV.cur))}
+function lvNote(msg){const o=$('#libV');if(!o)return;o.querySelectorAll('.lvnt').forEach(x=>x.remove());const d=document.createElement('div');d.className='lvnt';d.textContent=msg;o.appendChild(d);setTimeout(()=>d.classList.add('out'),1400);setTimeout(()=>d.remove(),1800)}
+function lvMark(){const m=LV.m,a=m.bk=m.bk||[],i=a.indexOf(LV.cur);if(i<0){a.push(LV.cur);lvNote('أُضيفت علامة في الصفحة '+LV.cur)}else{a.splice(i,1);lvNote('أُزيلت العلامة')}libPut(m);lvUi()}
+function lvMarkDel(p){const m=LV.m;m.bk=(m.bk||[]).filter(x=>x!=p);libPut(m);lvUi();if(LV.sheet=='nav'&&LV.nt=='mk')lvNavBody()}
+
+/* ---------- اللوحات: الصفحات / الفهرس / العلامات / البحث / الإعدادات ---------- */
+function lvKbOn(){const o=$('#libV');if(!o||!LV||LV.kbLock||LV.cmL)return;LV.cmL=1;LV.cmW=innerWidth;LV.cmH=o.offsetHeight;o.style.height=LV.cmH+'px'}
+function lvKbOff(){if(!LV||!LV.cmL)return;LV.cmL=0;LV.taT=Date.now()+700;const o=$('#libV'),h0=LV.cmH;if(o&&!LV.kbLock)o.style.height='';setTimeout(()=>{const q=$('#libV');if(LV&&q&&!LV.ta&&!LV.cmL&&!LV.kbLock&&Math.abs(q.offsetHeight-h0)>2)window.dispatchEvent(new Event('resize'))},820)}
+function lvUnscroll(){const o=$('#libV');if(o){o.scrollTop=0;o.scrollLeft=0}}
+function lvBkTap(){if(!LV)return;if(Date.now()-(LV.shT||0)<500)return;lvSheet('')}
+function lvSheet(n,t){const p=$('#lvP'),k=$('#lvBk');if(!p)return;if(n){LV.shT=Date.now();const m=$('#lvSm');if(m)m.remove();LV.txm=0;LV.sel=null;const c=$('#lvCp');if(c){c.remove();LV.cpOpen=0}try{const ae=document.activeElement;if(ae&&ae!==document.body&&ae.closest&&ae.closest('#libV')&&!ae.closest('#lvP'))ae.blur()}catch(_){}}
+ LV.sheet=n;if(t)LV.nt=t;
+ /* بطاقة التعليق تلتصق بأعلى الشاشة كي لا يغطيها الكيبورد، وتبقى بقية الأوراق ثابتة */
+ {const cx=n=='cm';if(n&&p.classList.contains('cmx')!=cx){p.style.transition='none';p.classList.toggle('cmx',cx);void p.offsetHeight;p.style.transition=''}}
+ p.classList.toggle('open',!!n);k.classList.toggle('open',!!n);$('#libV').classList.toggle('shO',!!n);p.classList.toggle('nav',n=='nav');
+ if(n!='cm'){try{const ct=$('#lvCmT');if(ct&&document.activeElement===ct)ct.blur()}catch(_){}if(LV.cmL){lvKbOff();lvUnscroll()}}
+ if(n=='nav')lvNavHtml();else if(n=='set')p.innerHTML=lvSetHtml();else if(n=='cm'){lvKbOn();lvCmHtml()}else{if(LV.cmRef&&LV.cmRef.nw){const q=LV.cmRef.p;LV.cmRef=null;lvAnRender(q)}if(LV.tobs)LV.tobs.disconnect()}}
+function lvNavHtml(){const p=$('#lvP'),T=[['th','الصفحات'],['toc','الفهرس'],['mk','العلامات'],['an','التعليقات']];p.innerHTML=`<div class="lvph"></div><div class="lvtb">${T.map(([k,t])=>`<button type="button" class="${LV.nt==k?'on':''}" onclick="lvSheet('nav','${k}')">${t}</button>`).join('')}</div><div class="lvpb" id="lvPb"></div>`;lvNavBody()}
+function lvNavBody(){const b=$('#lvPb');if(b)({th:lvThumbs,toc:lvToc,mk:lvMarks,an:lvNotes,fd:lvFind})[LV.nt](b)}
+const lvPick=n=>{lvSheet('');lvGo(n,false)};
+function lvThumbs(b){b.className='lvpb lvth';b.innerHTML=Array.from({length:LV.np},(_,i)=>`<div role="button" tabindex="0" class="${i+1==LV.cur?'on':''}" data-p="${i+1}" onclick="lvPick(${i+1})" ><i style="padding-top:${(LV.ratio*100).toFixed(1)}%"></i><b>${i+1}</b></div>`).join('');
+ b.style.gridAutoRows=Math.round((b.clientWidth-20)/3*LV.ratio)+'px';const bs=[...b.children];if(LV.tobs)LV.tobs.disconnect();LV.tobs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){LV.tobs.unobserve(e.target);lvThumb(e.target)}}),{root:b,rootMargin:'300px 0px'});bs.forEach(x=>LV.tobs.observe(x));const c=bs[LV.cur-1];if(c)c.scrollIntoView({block:'center'})}
+function lvThumb(btn){const L=LV;L.tq=(L.tq||Promise.resolve()).then(async()=>{if(LV!==L||!btn.isConnected)return;const pg=await L.pdf.getPage(+btn.dataset.p),v=pg.getViewport({scale:1}),vp=pg.getViewport({scale:140*Math.min(window.devicePixelRatio||1,2)/v.width}),[c,x]=libCanvas(vp.width,vp.height);await pg.render({canvasContext:x,viewport:vp}).promise;if(btn.isConnected){btn.insertBefore(c,btn.firstChild);btn.classList.add('ok')}try{pg.cleanup()}catch(e){}}).catch(dbg)}
+async function lvToc(b){b.className='lvpb';b.innerHTML='<div class="lvem">جارٍ تحميل الفهرس…</div>';const L=LV;let o=L.outline;if(o===undefined){try{o=await L.pdf.getOutline()}catch(e){o=null}L.outline=o}
+ if(LV!==L||L.nt!='toc'||!$('#lvPb'))return;if(!o||!o.length){b.innerHTML='<div class="lvem">لا يوجد فهرس داخل هذا الملف</div>';return}
+ L.tocI=[];const walk=(a,d)=>a.map(x=>{const i=L.tocI.push(x)-1;return `<button type="button" class="lvto" style="padding-inline-start:${14+d*16}px" onclick="lvTocGo(${i})">${esc(x.title||'—')}</button>`+(x.items&&x.items.length?walk(x.items,d+1):'')}).join('');b.innerHTML=walk(o,0)}
+async function lvTocGo(i){const L=LV,x=L&&L.tocI&&L.tocI[i];if(!x)return;try{let d=x.dest;if(typeof d=='string')d=await L.pdf.getDestination(d);if(!d||LV!==L)return;const r=d[0],n=r&&typeof r=='object'?await L.pdf.getPageIndex(r)+1:(+r||0)+1;lvPick(n)}catch(e){dbg(e)}}
+function lvMarks(b){b.className='lvpb';const a=(LV.m.bk||[]).slice().sort((x,y)=>x-y);b.innerHTML=a.length?a.map(p=>`<div class="lvmk"><button type="button" onclick="lvPick(${p})">${svg('lbMark')} صفحة ${p}</button><button type="button" class="lvdl" onclick="lvMarkDel(${p})" aria-label="حذف">${svg('x')}</button></div>`).join(''):'<div class="lvem">لا توجد علامات بعد<br><small>اضغط أيقونة العلامة أعلى القارئ لحفظ الصفحة الحالية</small></div>'}
+function lvFind(b){b.className='lvpb';b.innerHTML=`<div class="lvfs"><input id="lvFq" type="search" enterkeyhint="search" placeholder="ابحث داخل الكتاب…" value="${esc(LV.fq||'')}" onkeydown="if(event.key=='Enter')lvSearch()"><button type="button" onclick="lvSearch()" aria-label="بحث">${svg('lbSearch')}</button></div><div id="lvFr">${LV.fh||''}</div>`}
+const lvFr=h=>{const e=$('#lvFr');if(e)e.innerHTML=h;if(LV)LV.fh=h};
+async function lvText(i){const L=LV;if(L.txt[i]!=null)return L.txt[i];const pg=await L.pdf.getPage(i),tc=await pg.getTextContent(),s=libNorm(tc.items.map(x=>x.str).join(' ').replace(/\s+/g,' '));L.txt[i]=s;try{pg.cleanup()}catch(e){}return s}
+async function lvSearch(){const L=LV,i0=$('#lvFq'),q0=(i0&&i0.value||'').trim(),q=libNorm(q0);L.fq=q0;if(q.length<2){lvFr('<div class="lvem">اكتب حرفين على الأقل</div>');return}
+ const id=++L.fid,hits=[];let seen=0;try{L.rx=libRx(q0)}catch(e){L.rx=null}lvHlAll();lvFr('<div class="lvem">جارٍ البحث… 0%</div>');
+ for(let s=1;s<=L.np&&hits.length<200;s+=6){const ids=[];for(let i=s;i<s+6&&i<=L.np;i++)ids.push(i);let tx;try{tx=await Promise.all(ids.map(lvText))}catch(e){dbg(e);break}if(LV!==L||L.fid!==id)return;
+  tx.forEach((t,j)=>{if(t.length>20)seen++;let k=t.indexOf(q);if(k<0)return;const a=Math.max(0,k-26);hits.push({p:ids[j],a:esc(t.slice(a,k)),m:esc(t.slice(k,k+q.length)),z:esc(t.slice(k+q.length,k+q.length+44))})});
+  lvFr('<div class="lvem">جارٍ البحث… '+Math.round(Math.min(s+5,L.np)/L.np*100)+'%'+(hits.length?'<br><small>'+hits.length+' نتيجة</small>':'')+'</div>')}
+ if(LV!==L||L.fid!==id)return;
+ lvFr(hits.length?`<div class="lvhc">${hits.length>=200?'أكثر من 200':hits.length} نتيجة</div>`+hits.map(h=>`<button type="button" class="lvhit" onclick="lvPick(${h.p})"><b>${h.p}</b><span>…${h.a}<mark>${h.m}</mark>${h.z}…</span></button>`).join(''):`<div class="lvem">${seen?'لا توجد نتائج':'هذا الملف صور ممسوحة ضوئياً ولا يدعم البحث النصي'}</div>`)}
+function lvHlSpans(g){if(!g||!g._i)return;const tl=g._i.querySelector('.textLayer');if(!tl)return;const rx=LV&&LV.rx;tl.querySelectorAll('span').forEach(sp=>sp.classList.toggle('lvmt',!!(rx&&sp.textContent.length>1&&rx.test(sp.textContent))))}
+function lvHlAll(){LV.els.forEach((g,i)=>{if(LV.done.has(i+1))lvHlSpans(g)})}
+function lvSetHtml(){const seg=(rows,fn,cur)=>`<div class="lvseg">${rows.map(([k,t])=>`<button type="button" class="${cur==k?'on':''}" onclick="${fn}(${typeof k=='string'?`'${k}'`:k})">${t}</button>`).join('')}</div>`,
+ sw=(t,d,on,fn)=>`<label class="lvtg"><span class="lvtt">${t}${d?`<small>${d}</small>`:''}</span><input type="checkbox" ${on?'checked':''} onchange="${fn}(this.checked)"></label>`;
+ return `<div class="lvph"></div><div class="lvsttl">إعدادات القراءة</div>
+ <div class="lvl">طريقة العرض</div><div class="lvgrp">
+  <div class="lvrw"><span class="lvtt">اتجاه التصفّح</span>${seg([['v','رأسي'],['h','أفقي']],'lvDir',LV.dir)}</div>
+  ${sw('عرض صفحتين','مثل الكتاب المفتوح؛ يفعّل التصفّح الأفقي تلقائياً',LV.two,'lvTwo')}
+  ${sw('صفحة واحدة لكل سحبة','يمنع تخطّي صفحات عند السحب السريع، للشاشة العريضة',LV.snap,'lvSnap')}
+  <div class="lvtg"><span class="lvtt">التكبير</span><div class="lvzm"><button type="button" onclick="lvZoomBy(-1)" aria-label="تصغير">${svg('minus')}</button><b id="lvZt">${Math.round((LV.lf?LV.fz||1:LV.z)*100)}%</b><button type="button" onclick="lvZoomBy(1)" aria-label="تكبير">${svg('plus')}</button></div></div>
+ </div>
+ <div class="lvl">لون الخلفية</div><div class="lvo">${[['orig','الأصل'],['paper','ورقي'],['eye','مريح للعين'],['night','ليلي'],['bw','أبيض وأسود']].map(([k,t])=>`<button type="button" class="lvbg ${k} ${LV.bg==k?'on':''}" onclick="lvBg('${k}')"><span>Aa</span>${t}</button>`).join('')}</div>
+ <div class="lvl">التقليب</div><div class="lvgrp">
+  ${sw('التقليب بلمس الأطراف','اضغط يمين الصفحة أو يسارها (أو أعلاها وأسفلها) للانتقال',LV.tz,'lvTz')}
+  ${sw('التقليب أثناء التكبير','تظهر سهمان صغيران شفافان على الجانبين للانتقال بين الصفحات أثناء التكبير',LV.zf,'lvZf')}
+ </div>
+ <div class="lvl">الشاشة</div><div class="lvgrp">${sw('إبقاء الشاشة مضاءة','لا تنطفئ الشاشة أثناء القراءة',LV.keep,'lvKeep')}</div>
+ <div class="lvl">الملف</div>
+ <button type="button" class="lvsh" onclick="lvExport()">${svg('download')} حفظ نسخة PDF بالتعديلات</button>
+ <button type="button" class="lvsh" onclick="libShare('${esc(LV.m.id)}')">${svg('share')} مشاركة الملف الأصلي</button>`}
+function lvTopCol(){if(!LV)return;const o=$('#libV');if(!o)return;o.classList.toggle('lvtcol');const p0=LV.padT||0;lvPads();if(LV.dir=='v'&&!lvFit()){const d=(LV.padT||0)-p0;if(d)$('#lvS').scrollTop+=d}lvRefit(40)}
+function lvEdCol(){if(!LV)return;const o=$('#libV');if(!o)return;o.classList.toggle('lvecol');lvPads();lvRefit(40)}
+function lvEdToggle(on){if(!LV||!LV.pdf)return;lvTaDone();lvCancelLive();try{if(LV.xs)lvXSel(null)}catch(e){dbg(e)}LV.ed=!!on;const o=$('#libV');o.classList.toggle('lved',LV.ed);if(LV.ed){o.classList.remove('lvh');LV.tool=LV.tool||'pen';lvSheet('');if(!$('#lvEc')){const b=document.createElement('button');b.id='lvEc';b.type='button';b.className='lvec';b.setAttribute('aria-label','طيّ/إظهار شريط التعديل');b.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';b.onclick=lvEdCol;o.appendChild(b)}}else{LV.tool=null;lvAnFlush();o.classList.remove('lvecol');const b=$('#lvEc');if(b)b.remove()}$('#lvS').classList.toggle('ed',!!LV.tool);lvEdUi();const pt0=LV.padT||0;lvPads();if(LV.dir=='v'&&!lvFit()){const d=(LV.padT||0)-pt0;if(d)$('#lvS').scrollTop+=d}lvRefit()}
+function lvTool(t){if(!LV)return;lvTaDone();lvCancelLive();if(t!='mv'&&LV.xs)lvXSel(null);LV.tool=t;$('#lvS').classList.toggle('ed',!!t);lvEdUi()}
+function lvCol(c){LV.cols[LV.tool]=c;lvPrefSet({cols:LV.cols});lvEdUi()}
+const lvH2x=(h,s,l)=>{s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1))),x=v=>Math.round(255*v).toString(16).padStart(2,'0');return '#'+x(f(0))+x(f(8))+x(f(4))};
+function lvCP(cb){if(!LV)return;const old=$('#lvCp');if(old){old.remove();LV.cpOpen=0;return}LV.cpOpen=1;LV.cpCb=cb;const d=document.createElement('div');d.id='lvCp';d.className='lvcp';
+ d.innerHTML=`<div class="lvcpt"><b>طيف الألوان</b><span id="lvCpPv" class="lvcpv"></span></div><input type="range" id="lvCpH" class="lvcph" min="0" max="360" value="${LV.ch==null?50:LV.ch}" aria-label="درجة اللون"><input type="range" id="lvCpL" class="lvcpl" min="18" max="88" value="${LV.cl||55}" aria-label="الإضاءة"><div class="lvcpb"><button type="button" onclick="lvCpClose()">إلغاء</button><button type="button" class="ok" onclick="lvCpOk()">استخدام اللون</button></div>`;
+ $('#libV').appendChild(d);const up=()=>{const c=lvH2x(+$('#lvCpH').value,92,+$('#lvCpL').value);$('#lvCpPv').style.background=c;$('#lvCpL').style.setProperty('--lc',c);LV.cpc=c};$('#lvCpH').oninput=up;$('#lvCpL').oninput=up;up()}
+function lvCpClose(){const d=$('#lvCp');if(d)d.remove();if(LV)LV.cpOpen=0}
+function lvCpOk(){if(!LV)return;const c=LV.cpc,cb=LV.cpCb,h=$('#lvCpH'),l=$('#lvCpL');if(h)LV.ch=+h.value;if(l)LV.cl=+l.value;lvCpClose();if(!c)return;LV.cc=c;lvPrefSet({cc:c});if(cb)cb(c)}
+const lvCpSel=()=>lvCP(c=>lvSelHl(c));
+function lvEs(v){if(!LV)return;LV.es=Math.max(8,Math.min(72,+v||24));lvPrefSet({es:LV.es})}
+function lvEw(){if(!LV)return;LV.ew=!LV.ew;lvPrefSet({ew:LV.ew});lvEdUi()}
+function lvSz(i){LV.sz=i;lvPrefSet({sz:i});lvEdUi()}
+function lvUdUi(){const u=$('#lvUn'),r=$('#lvRe');if(u)u.disabled=!LV.undo.length;if(r)r.disabled=!LV.redo.length}
+function lvEdUi(){const e=$('#lvE');if(!e||!LV)return;const t=LV.tool,T=[[null,'lbHand','تصفّح'],['pen','lbPen','قلم'],['hl','lbHl','تحديد'],['ul','lbUl','تسطير'],['txt','lbText','نص'],['mv','lbMove','تحكم'],['cmt','lbCm','تعليق'],['er','lbEr','ممحاة']];
+ const mvr=()=>LV.xs?`<div class="lvxc"><button type="button" onclick="lvXSc(.88)" aria-label="تصغير النص">A−</button><button type="button" onclick="lvXSc(1.14)" aria-label="تكبير النص">A+</button><button type="button" onclick="lvXEdit()" aria-label="تعديل النص">${svg('edit')}</button><button type="button" class="lvxcl" style="--c:${esc(LV.xs.it.c)}" onclick="lvCP(lvXSetColor)" aria-label="لون النص"><i></i></button><button type="button" onclick="lvXCopy()" aria-label="نسخ النص">${svg('lbCopy')}</button><button type="button" onclick="lvXCm()" aria-label="تعليق على النص">${svg('lbCm')}</button><button type="button" class="lvxd" onclick="lvXDel()" aria-label="حذف النص">${svg('trash')}</button></div>`:'<span class="lvhn">اضغط على نص لتحديده، ثم حرّكه أو كبّره بالمقبض</span>';
+ const cols=t&&t!='er'&&t!='mv'&&t!='cmt'?`<div class="lvcs">${LV_COL.map(c=>`<button type="button" class="${LV.cols[t]==c?'on':''}" style="--c:${c}" onclick="lvCol('${c}')" aria-label="لون"></button>`).join('')}${LV.cc&&!LV_COL.includes(LV.cc)?`<button type="button" class="${LV.cols[t]==LV.cc?'on':''}" style="--c:${LV.cc}" onclick="lvCol('${LV.cc}')" aria-label="لون"></button>`:''}<button type="button" class="lvrb" onclick="lvCP(lvCol)" aria-label="طيف الألوان"></button></div>`:'';
+ const szs=t=='mv'?mvr():t=='cmt'?'<span class="lvhn">اضغط على أي مكان في الصفحة لإضافة تعليق</span>':t=='er'?`<input type="range" class="lvrg" min="8" max="72" value="${LV.es}" oninput="lvEs(this.value)" aria-label="حجم الممحاة"><button type="button" class="lvew ${LV.ew?'on':''}" onclick="lvEw()">مسح الخط كاملاً</button>`:t?`<div class="lvzs">${[0,1,2].map(i=>`<button type="button" class="${LV.sz==i?'on':''}" onclick="lvSz(${i})" aria-label="حجم"><i style="--s:${6+i*4}px"></i></button>`).join('')}</div>`:'<span class="lvhn">وضع التصفّح: تحريك وتكبير</span>';
+ e.innerHTML=`<div class="lvet">${T.map(([k,i,n])=>`<button type="button" class="${t===k?'on':''}" onclick="lvTool(${k?`'${k}'`:'null'})">${svg(i)}<span>${n}</span></button>`).join('')}</div><div class="lver">${cols}${szs}</div>`;const u=$('#lvUn'),r=$('#lvRe');if(u)u.disabled=!LV.undo.length;if(r)r.disabled=!LV.redo.length}
+function lvBusy(m){let b=$('#lvBz');if(!m){if(b)b.remove();return}if(!b){b=document.createElement('div');b.id='lvBz';b.className='lvd';b.innerHTML='<div class="lvdb" style="text-align:center"><div class="lvsp" style="margin:0 auto 14px"></div><b id="lvBzt"></b></div>';$('#libV').appendChild(b)}$('#lvBzt').textContent=m}
+
+
+async function lvTL(L,pg,g,v1,cssW,k){if(LV!==L||g._k!==k)return;let tc=null;try{tc=await pg.getTextContent()}catch(e){dbg(e)}
+ if(LV!==L||g._k!==k)return;const old=g._i.querySelector('.textLayer');if(old)old.remove();
+ /* صفحة مصورة (بلا نص): لا طبقة نص إطلاقاً لتوفير الذاكرة والمعالج */
+ if(!tc||!tc.items||!tc.items.some(x=>x.str&&x.str.trim())){g._nt=1;return}
+ g._nt=0;const vp=pg.getViewport({scale:cssW/v1.width}),tl=document.createElement('div');tl.className='textLayer';tl.style.setProperty('--scale-factor',vp.scale);tl.style.setProperty('--total-scale-factor',vp.scale);const sv=g._i.querySelector('.lva');if(sv)g._i.insertBefore(tl,sv);else g._i.appendChild(tl);
+ try{if(L.lib.TextLayer){await new L.lib.TextLayer({textContentSource:tc,container:tl,viewport:vp}).render()}else if(L.lib.renderTextLayer){await L.lib.renderTextLayer({textContent:tc,container:tl,viewport:vp,textDivs:[]}).promise}}catch(e){dbg(e)}
+ try{if(!tl.querySelector('.endOfContent')){const eo=document.createElement('div');eo.className='endOfContent';tl.appendChild(eo)}}catch(_){}
+ if(LV===L&&g._k===k)lvHlSpans(g);else tl.remove()}
+document.addEventListener('selectionchange',()=>{if(!LV||LV.tool||LV.sheet)return;clearTimeout(LV.selT);LV.selT=setTimeout(lvSelMenu,160)});
+/* منع قفزات التحديد: عنصر endOfContent يوضع بعد نقطة التثبيت فلا يمتد التحديد إلى بقية الصفحة عند السحب فوق الفراغ (نفس حلّ pdf.js) */
+(function(){let prev=null;const reset=()=>{document.querySelectorAll('.textLayer.selecting').forEach(t=>{t.classList.remove('selecting');const e=t.querySelector('.endOfContent');if(e){e.style.width='';e.style.height='';e.style.userSelect='';t.appendChild(e)}})};
+ const up=()=>setTimeout(reset,60);document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',up,true);document.addEventListener('touchend',up,true);
+ document.addEventListener('selectionchange',()=>{try{if(!LV)return;const sel=getSelection();if(!sel||!sel.rangeCount){reset();prev=null;return}
+  const layers=document.querySelectorAll('#lvS .textLayer'),act=new Set();for(let i=0;i<sel.rangeCount;i++){const r=sel.getRangeAt(i);layers.forEach(t=>{if(!act.has(t)&&r.intersectsNode(t))act.add(t)})}
+  layers.forEach(t=>{if(act.has(t))t.classList.add('selecting');else if(t.classList.contains('selecting')){t.classList.remove('selecting');const e=t.querySelector('.endOfContent');if(e){e.style.width='';e.style.height='';e.style.userSelect='';t.appendChild(e)}}});
+  const range=sel.getRangeAt(0),ms=prev&&(range.compareBoundaryPoints(Range.END_TO_END,prev)===0||range.compareBoundaryPoints(Range.START_TO_END,prev)===0);
+  let a=ms?range.startContainer:range.endContainer;if(a.nodeType===3)a=a.parentNode;
+  if(!ms&&range.endOffset===0){let n=0;do{while(a&&!a.previousSibling&&n++<50)a=a.parentNode;if(!a)break;a=a.previousSibling}while(a&&!a.childNodes.length&&n++<50)}
+  const pe=a&&a.parentElement,tl=pe&&pe.closest&&pe.closest('.textLayer'),en=tl&&tl.querySelector('.endOfContent');
+  if(en&&pe){en.style.width=tl.style.width;en.style.height=tl.style.height;en.style.userSelect='text';pe.insertBefore(en,ms?a:a.nextSibling)}
+  prev=range.cloneRange()}catch(e){}})})();
+document.addEventListener('scroll',()=>{if(!LV||LV.txm||!LV.sel||!$('#lvSm')||LV.selR)return;LV.selR=requestAnimationFrame(()=>{LV.selR=0;lvSelPos()})},true);
+/* الكتابة على الملف: لمسة عليها تُظهر قائمة التطبيق السوداء (نسخ / حذف) بدل قائمة أندرويد */
+function lvTxAt(cx,cy){try{const el=document.elementsFromPoint(cx,cy).find(e=>e.closest&&e.closest('.lvg')),g=el&&el.closest('.lvg');if(!g||!g._i)return null;const p=+g.dataset.p,a=(LV.m.an&&LV.m.an[p])||[],rr=lvR(g),k=1000/rr.width,pt={x:(cx-rr.left)*k,y:(cy-rr.top)*k},it=[...a].reverse().find(q=>q.t=='x'&&lvHit(q,pt,6));return it?{p,g,it,pt}:null}catch(e){return null}}
+function lvTxTap(x,y){try{const S=$('#lvS'),r=S.getBoundingClientRect(),cx=x+r.left,cy=y+r.top,el=document.elementsFromPoint(cx,cy).find(e=>e.closest&&e.closest('.lvg')),g=el&&el.closest('.lvg');if(!g||!g._i)return false;const p=+g.dataset.p,a=(LV.m.an&&LV.m.an[p])||[],rr=lvR(g),k=1000/rr.width,pt={x:(cx-rr.left)*k,y:(cy-rr.top)*k},cmI=[...a].map((q,ix)=>({q,ix})).reverse().find(o=>((o.q.t=='r'&&o.q.n)||o.q.t=='c')&&lvHit(o.q,pt,o.q.t=='c'?12:4));if(cmI){lvCm(p,cmI.ix);return true}return false}catch(e){dbg(e);return false}}
+function lvTxCopy(){const R=LV.txr;if(!R)return;const t=R.it.s||'';let ok=false;try{navigator.clipboard.writeText(t);ok=true}catch(e){}if(!ok)try{const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();ok=true}catch(e){}lvNote(ok?'تم نسخ النص':'تعذّر النسخ');LV.txm=0;lvSmHide()}
+function lvTxCm(){const R=LV.txr;if(!R)return;LV.txm=0;lvSmHide();LV.cmRef={p:R.p,it:R.it};lvSheet('cm')}
+function lvTxDel(){const R=LV.txr;if(!R)return;const a=LV.m.an&&LV.m.an[R.p]||[],i=a.indexOf(R.it);LV.txm=0;lvSmHide();if(i>=0)lvDo({p:R.p,rm:[{i,it:R.it}],ad:[]})}
+function lvSmHide(){if(LV&&(LV.cpOpen||LV.txm))return;const m=$('#lvSm');if(m)m.remove();if(LV)LV.sel=null}
+/* نص التحديد مع إعادة الفراغات بين الكلمات: بعض ملفات PDF العربية ترسم الفراغ فجوةً بلا حرف مسافة، فنقيسها هندسياً */
+function lvSelText(r,tl,sel){const plain=()=>sel.toString().replace(/\s+/g,' ').trim();try{const w=document.createTreeWalker(tl,NodeFilter.SHOW_TEXT),cr=document.createRange();let out='',prev=null,cnt=0,n;
+ while((n=w.nextNode())){if(!r.intersectsNode(n))continue;const a=n===r.startContainer?r.startOffset:0,b=n===r.endContainer?r.endOffset:n.data.length;
+  for(let i=a;i<b;i++){const c=n.data[i];if(/\s/.test(c)){if(out&&!out.endsWith(' '))out+=' ';prev=null;continue}if(++cnt>1500)return plain();
+   cr.setStart(n,i);cr.setEnd(n,i+1);const q=cr.getBoundingClientRect();if(q.width<0.5||q.height<0.5){out+=c;continue}
+   if(prev&&out&&!out.endsWith(' ')){const hh=Math.max(q.height,prev.h);if(Math.abs((q.top+q.bottom)/2-prev.cy)>0.6*hh)out+=' ';else if(Math.max(prev.l-q.right,q.left-prev.r)>0.17*hh)out+=' '}
+   out+=c;prev={l:q.left,r:q.right,cy:(q.top+q.bottom)/2,h:q.height}}}
+ return out.replace(/\s+/g,' ').trim()||plain()}catch(e){dbg(e,'seltext');return plain()}}
+function lvSelMenu(){if(!LV||LV.tool||LV.cpOpen||LV.sheet)return;const sel=getSelection();if(!sel||sel.isCollapsed||!sel.rangeCount){lvSmHide();return}const r=sel.getRangeAt(0);let n=r.commonAncestorContainer;n=n.nodeType==1?n:n.parentElement;const tl=n&&n.closest&&n.closest('.textLayer');const g=tl&&tl.closest('.lvg');if(!g||!g._i){lvSmHide();return}
+ const gW=tl.clientWidth||1e9,gH=tl.clientHeight||1e9,rs=[...r.getClientRects()].filter(q=>q.width>2&&q.height>2&&!(q.width>=gW*.97&&q.height>=gH*.6));if(!rs.length){lvSmHide();return}LV.txm=0;{let _t=null;const rc=r.cloneRange();LV.sel={p:+g.dataset.p,g,rs,get text(){if(_t==null){_t=lvSelText(rc,tl,sel)}return _t}}}
+ let m=$('#lvSm');if(!m){m=document.createElement('div');m.id='lvSm';m.className='lvsm';$('#libV').appendChild(m)}
+ const ck=(LV.cc||'')+'|'+(LV.sel?1:0);if(m.dataset.ck!=ck){m.dataset.ck=ck;m.innerHTML=['#ffd600','#69f0ae','#ff80ab','#82b1ff'].concat(LV.cc&&!['#ffd600','#69f0ae','#ff80ab','#82b1ff'].includes(LV.cc)?[LV.cc]:[]).map(c=>`<button type="button" class="lvsc2" style="--c:${c}" onclick="lvSelHl('${c}')" aria-label="تظليل"></button>`).join('')+`<button type="button" class="lvsc2 lvrb" onclick="lvCpSel()" aria-label="طيف الألوان"></button>`+`<button type="button" class="lvsb" onclick="lvSelHl('#ffd600',1)">${svg('lbCm')}<span>تعليق</span></button><button type="button" class="lvsb" onclick="lvSelCopy()">${svg('lbCopy')}<span>نسخ</span></button>`}
+ lvSelPos(rs)}
+function lvSelPos(rs){const m=$('#lvSm');if(!m)return;if(!rs){try{const sel=getSelection();if(!sel.rangeCount||sel.isCollapsed)return;rs=[...sel.getRangeAt(0).getClientRects()].filter(q=>q.width>2&&q.height>2&&q.height<(window.innerHeight*.5))}catch(_){return}}if(!rs.length)return;const f=rs[0],W=window.innerWidth,mw=m.offsetWidth||250;let top=f.top-58;if(top<(LV.padT||70)+4)top=rs[rs.length-1].bottom+16;m.style.top=Math.round(Math.min(top,window.innerHeight-90))+'px';m.style.left=Math.round(Math.max(8,Math.min(W-mw-8,f.left+f.width/2-mw/2)))+'px'}
+function lvSelRects(){const S=LV.sel,rr=lvR(S.g),k=1000/rr.width;let rs=S.rs.map(q=>({l:q.left,t:q.top,r:q.right,b:q.bottom})).sort((a,b)=>a.t-b.t||a.l-b.l);const out=[];rs.forEach(q=>{const c=out[out.length-1];if(c&&Math.abs(q.t-c.t)<(c.b-c.t)*.6&&q.l<=c.r+(c.b-c.t)){c.l=Math.min(c.l,q.l);c.r=Math.max(c.r,q.r);c.t=Math.min(c.t,q.t);c.b=Math.max(c.b,q.b)}else out.push({...q})});return out.map(q=>[Math.round((q.l-rr.left)*k*10)/10,Math.round((q.t-rr.top)*k*10)/10,Math.round((q.r-q.l)*k*10)/10,Math.round((q.b-q.t)*k*10)/10])}
+function lvSelHl(c,cm){const S=LV.sel;if(!S)return;const it={t:'r',c,rs:lvSelRects(),s:S.text.slice(0,300),n:''};const p=S.p;try{getSelection().removeAllRanges()}catch(e){}lvSmHide();lvDo({p,rm:[],ad:[it]});if(cm){LV.cmRef={p,it};lvSheet('cm')}}
+function lvSelCopy(){const S=LV.sel;if(!S)return;try{navigator.clipboard.writeText(S.text);lvNote('تم نسخ النص')}catch(e){lvNote('اضغط مطولاً على النص لنسخه')}try{getSelection().removeAllRanges()}catch(e){}lvSmHide()}
+function lvCm(p,i){const it=(LV.m.an&&LV.m.an[p]||[])[i];if(!it||(it.t!='r'&&it.t!='x'&&it.t!='c'))return;LV.cmRef={p,it};lvSheet('cm')}
+function lvCmHtml(){const R=LV.cmRef,p=$('#lvP');if(!R){return}p.innerHTML=`<div class="lvcmh"><div class="lvl">تعليق على الصفحة ${R.p}</div><button type="button" class="lvcmx" onclick="lvSheet('')" aria-label="إغلاق">${svg('x')}</button></div>${R.it.s?`<div class="lvq" style="border-inline-start:4px solid ${R.it.c}">${esc(R.it.s||'')}</div>`:''}<textarea id="lvCmT" class="lvcm" placeholder="اكتب تعليقك هنا…" dir="auto" enterkeyhint="done">${esc(R.it.n||'')}</textarea><div class="lvcr"><button type="button" class="lvsh" style="margin:0;flex:1" onclick="lvCmSave()">حفظ التعليق</button><button type="button" class="lvsh" style="margin:0;width:auto;color:#ff8a80" onclick="lvCmDel()">${svg('trash')} حذف</button></div>`;p.scrollTop=0;setTimeout(()=>{const t=$('#lvCmT');if(t&&!R.it.n&&LV&&LV.sheet=='cm'){try{t.focus({preventScroll:true})}catch(_){t.focus()}lvUnscroll()}},280)}
+function lvCmSave(){const R=LV.cmRef,t=$('#lvCmT');if(!R)return;const a=LV.m.an&&LV.m.an[R.p]||[],i=a.indexOf(R.it);const n=(t&&t.value||'').trim();lvSheet('');if(R.nw){if(n)lvDo({p:R.p,rm:[],ad:[Object.assign({},R.it,{n})]});else lvAnRender(R.p);return}if(i<0)return;if(n==(R.it.n||''))return;lvDo({p:R.p,rm:[{i,it:R.it}],ad:[Object.assign({},R.it,{n})]})}
+/* تأكيد داخل القارئ (نافذة ask العامة تقع خلف القارئ) */
+function lvAsk(msg,fn,yes){const o=document.createElement('div');o.className='lvd';o.id='lvAq';o.innerHTML=`<div class="lvdb"><b>${esc(msg)}</b><div class="row" style="gap:10px;margin-top:14px;flex-wrap:nowrap"><button type="button" class="g" style="flex:1" id="lvAqN">لا</button><button type="button" style="flex:1;background:#d32f2f;color:#fff" id="lvAqY">${esc(yes||'نعم، احذف')}</button></div></div>`;$('#libV').appendChild(o);$('#lvAqN').onclick=()=>o.remove();$('#lvAqY').onclick=()=>{o.remove();try{fn()}catch(e){dbg(e)}}}
+function lvCmDel(){lvAsk('هل تريد حذف التعليق؟',lvCmDel2)}
+function lvCmDel2(){const R=LV.cmRef;if(!R)return;const a=LV.m.an&&LV.m.an[R.p]||[],i=a.indexOf(R.it);lvSheet('');if(i>=0&&R.it.t=='x'){lvDo({p:R.p,rm:[{i,it:R.it}],ad:[Object.assign({},R.it,{n:''})]});return}if(i>=0)lvDo({p:R.p,rm:[{i,it:R.it}],ad:[]})}
+function lvNotes(b){b.className='lvpb';const L=[];Object.keys(LV.m.an||{}).forEach(p=>LV.m.an[p].forEach(it=>{if(it.t=='r'||it.t=='c'||(it.t=='x'&&it.n))L.push({p:+p,it})}));L.sort((x,y)=>x.p-y.p);LV.nl=L;
+ b.innerHTML=L.length?L.map((o,k)=>`<div class="lvnr"><button type="button" class="lvnt2" onclick="lvPick(${o.p})"><b>${o.p}</b><span style="border-inline-start:3px solid ${o.it.c}">${esc((o.it.s||'').slice(0,110))}${o.it.n?`<em${o.it.s?'':' class="only"'}>${esc(o.it.n)}</em>`:''}</span></button><button type="button" class="lvnx" aria-label="حذف" onclick="lvNoteDel(${k})">${svg('trash')}</button></div>`).join(''):'<div class="lvem">لا توجد تظليلات أو تعليقات بعد<br><small>حدّد نصاً ثم اختر لوناً أو «تعليق»، أو استخدم أداة «تعليق» من وضع التعديل لوضع نقطة على أي مكان</small></div>'}
+function lvNoteDel(k){const o=LV.nl&&LV.nl[k];if(!o)return;lvAsk('هل تريد حذف هذا '+((o.it.n||o.it.t=='c')?'التعليق':'التظليل')+'؟',()=>lvNoteDel2(k))}
+function lvNoteDel2(k){const o=LV.nl&&LV.nl[k];if(!o)return;const a=LV.m.an&&LV.m.an[o.p]||[],i=a.indexOf(o.it);if(i<0)return;lvDo({p:o.p,rm:[{i,it:o.it}],ad:[]});lvNavBody()}
+
+/* ===== عرض القارئ: بناء الواجهة، التمرير والتقليب والتكبير واللمس، الإعدادات، الإغلاق والاستئناف ===== */
+function lvBuild(){const o=document.createElement('div');o.id='libV';o.className='lv bg-'+LV.bg+' fx-'+LV.fx+(LV.dir=='h'?' hz':'')+(libLowMem()?' lite':'');
+ o.innerHTML=`<div class="lvpr" id="lvPr"><i></i></div><div class="lvs v" id="lvS" tabindex="-1"><div class="lvw" id="lvW"></div></div>
+ <div class="lvt"><button type="button" class="lvx" onclick="lvClose()" aria-label="إغلاق">${svg('x')}</button><div class="lvn"><b>${esc(libTitle(LV.m))}</b><span id="lvSub" onclick="lvGoAsk()"></span></div><button type="button" class="lvx nb" id="lvBm" onclick="lvMark()" aria-label="علامة">${svg('lbMark')}</button><button type="button" class="lvx nb" onclick="lvTheme()" aria-label="الوضع الليلي">${svg('lbMoon')}</button><button type="button" class="lvx nb lvfs" onclick="lvFull()" aria-label="ملء الشاشة">${svg('lbFull')}</button><button type="button" class="lvx nb" onclick="lvRot()" aria-label="تدوير الشاشة">${svg('lbRot')}</button><button type="button" class="lvx nb" onclick="lvSheet('set')" aria-label="الإعدادات">${svg('sliders')}</button><button type="button" class="lvx ed2" id="lvUn" onclick="lvUndo()" aria-label="تراجع">${svg('lbUndo')}</button><button type="button" class="lvx ed2" id="lvRe" onclick="lvRedo()" aria-label="إعادة">${svg('lbRedo')}</button><button type="button" class="lvx ed2 lvdn2" onclick="lvEdToggle(false)">تم</button></div>
+ <div class="lvb"><div class="lvsc"><input id="lvA" class="lvpi" type="number" inputmode="numeric" min="1" value="1" onfocus="this.select()" onchange="lvGo(this.value,false)" aria-label="رقم الصفحة"><input type="range" id="lvR" min="1" max="${LV.np}" value="${LV.cur}" dir="rtl" aria-label="الصفحة" oninput="lvScrub(this.value)"><span id="lvB">${LV.np}</span></div>
+  <div class="lvdk"><button type="button" onclick="lvSheet('nav','th')">${svg('lbThumbs')}<span>الصفحات</span></button><button type="button" onclick="lvSheet('nav','toc')">${svg('lbList')}<span>الفهرس</span></button><button type="button" onclick="lvSheet('nav','mk')">${svg('lbMark')}<span>العلامات</span></button><button type="button" class="lvedb" onclick="lvEdToggle(true)">${svg('lbPen')}<span>تعديل</span></button></div><div class="lve" id="lvE"></div></div>
+ <button type="button" class="lvtc" id="lvTc" onclick="lvTopCol()" aria-label="طيّ/إظهار الشريط العلوي"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
+ <div class="lvld" id="lvLd"><div class="lvsp"></div><b>${esc(libTitle(LV.m))}</b><span>جارٍ فتح الكتاب…</span><div class="lvlb"><i></i></div><button type="button" class="lvcn" onclick="lvClose(true)">إلغاء</button></div>
+ <div class="lvza2" id="lvZa"><button type="button" class="n" onclick="lvStepZ(1)" aria-label="الصفحة التالية"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="p" onclick="lvStepZ(-1)" aria-label="الصفحة السابقة"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button></div>
+ <div class="lvbk" id="lvBk" onclick="lvBkTap()"></div><div class="lvp" id="lvP"></div>`;
+ document.body.appendChild(o);o.addEventListener('scroll',()=>{if(o.scrollTop||o.scrollLeft){o.scrollTop=0;o.scrollLeft=0}},{passive:true});lvPads();lvUi();lvTouch();lvSnapInit();document.addEventListener('keydown',lvKey);if(LV.keep)lvWake(true);try{$('#lvS').focus({preventScroll:true})}catch(e){}}
+function lvPads(){const o=$('#libV');if(!o)return;const t=$('.lvt'),b=$('.lvb');LV.padT=o.classList.contains('lvtcol')?12:Math.round(t.offsetHeight+(parseFloat(getComputedStyle(t).top)||0))+6;LV.padB=o.classList.contains('lvecol')?10:Math.round(b.offsetHeight+(parseFloat(getComputedStyle(b).bottom)||0))+6;o.style.setProperty('--pt',LV.padT+'px');o.style.setProperty('--pb',LV.padB+'px');$('#lvS').style.scrollPaddingTop=LV.padT+'px';$('#lvS').style.scrollPaddingBottom=LV.padB+'px'}
+const lvFit=()=>!!LV&&(LV.dir=='h'||(LV.dir=='v'&&window.innerHeight>=window.innerWidth*.9));
+function lvLayout(){lvRcDrop();qlog('layout',LV.np+' pages');const S=$('#lvS'),W=$('#lvW'),h=LV.dir=='h',fit=lvFit();LV.lf=fit;clearTimeout(LV.fzt);LV.fz=1;LV.sb=null;lvPads();S.className='lvs '+(h?'h':'v')+(LV.snap&&!h?' snap':'')+(fit&&!h?' fit':'')+(h&&LV.two?' two':'');W.style.width=fit?'':(LV.z*100)+'%';W.innerHTML='';LV.els=[];LV.done=new Set();LV.run=new Set();LV.want=new Set();LV.stale=new Set();
+ const fr=document.createDocumentFragment();for(let i=1;i<=LV.np;i++){const g=document.createElement('div');g.className='lvg';g.dataset.p=i;g.innerHTML='<div class="lvi"></div>';g._i=g.firstChild;if(!fit)g.style.aspectRatio='1/'+LV.ratio;LV.els.push(g);fr.appendChild(g)}
+ W.appendChild(fr);$('#libV').classList.toggle('hz',h);lvObserve();S.removeEventListener('scroll',lvScroll);S.addEventListener('scroll',lvScroll,{passive:true});
+ requestAnimationFrame(()=>{lvGo(LV.cur,false);lvSizes()})}
+function lvScroll(){lvRcDrop();if(LV&&!LV.lf&&LV.z>=1.6)lvTileSoon();if(!LV||LV.raf||LV.anim||LV.rzp)return;LV.raf=requestAnimationFrame(()=>{if(!LV)return;LV.raf=0;if(LV.rzp)return;const S=$('#lvS'),h=LV.dir=='h';let best=LV.cur;
+  if(!h){const y=S.scrollTop+LV.padT+(S.clientHeight-LV.padT-LV.padB)*.3;let lo=0,hi=LV.np-1;while(lo<hi){const mid=(lo+hi+1)>>1;if(LV.els[mid].offsetTop<=y)lo=mid;else hi=mid-1}best=lo+1}
+  else{const r=S.getBoundingClientRect(),line=(r.left+r.right)/2;let bd=1e9;for(let i=Math.max(1,LV.cur-6);i<=Math.min(LV.np,LV.cur+6);i++){const q=LV.els[i-1].getBoundingClientRect(),d=Math.abs((q.left+q.right)/2-line);if(d<bd){bd=d;best=i}}if(bd>r.width)for(let i=1;i<=LV.np;i++){const q=LV.els[i-1].getBoundingClientRect(),d=Math.abs((q.left+q.right)/2-line);if(d<bd){bd=d;best=i}}}
+  if(lvTw()&&best%2==0)best--;
+  if(best!=LV.cur){LV.cur=best;lvUi();lvSave();lvPump()}})}
+const lvTw=()=>!!LV&&!!LV.two&&LV.dir=='h';
+function lvJump(n){const g=LV.els[n-1],S=$('#lvS');if(!g)return;if(LV.dir=='v'){S.scrollTo({top:Math.max(0,g.offsetTop-LV.padT),behavior:'auto'})}else{const r=S.getBoundingClientRect(),q=g.getBoundingClientRect();S.scrollTo({left:S.scrollLeft+(lvTw()?(q.right-r.right):((q.left+q.right)/2-(r.left+r.right)/2)),behavior:'auto'})}}
+function lvGo(n,smooth){if(!LV)return;n=Math.max(1,Math.min(LV.np,Math.round(+n)||1));if(lvTw()&&n%2==0)n--;lvAnimStop(1);if(LV.fz>1)lvStageReset();const ms=smooth&&Math.abs(n-LV.cur)<=2?lvFlipMs():0;
+ LV.cur=n;const g=LV.els[n-1],S=$('#lvS');
+ if(g){if(LV.dir=='v'){const to=Math.max(0,g.offsetTop-LV.padT);if(ms)lvAnim(S,'scrollTop',to,ms,g);else S.scrollTo({top:to,behavior:'auto'})}else if(ms){const r=S.getBoundingClientRect(),q=g.getBoundingClientRect();lvAnim(S,'scrollLeft',S.scrollLeft+(lvTw()?(q.right-r.right):((q.left+q.right)/2-(r.left+r.right)/2)),ms,g)}else lvJump(n)}lvUi();lvSave();lvPump()}
+function lvTwo(on){if(!LV)return;LV.two=!!on;lvPrefSet({two:LV.two});if(on&&LV.dir!='h'){LV.dir='h';lvPrefSet({dir:'h'})}LV.z=1;lvSheet('');lvLayout();if(on&&window.innerHeight>window.innerWidth)lvNote('للقراءة الأوضح دوّر الشاشة بزر التدوير')}
+/* تقليب هادئ: حركة بتسارع وتباطؤ، مدتها من الإعدادات (سريع/متوسط/بطيء)، وتُلغى بلمسة المستخدم */
+const LV_FD=[360,640,980];
+function lvFlipMs(){try{if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return 0}catch(e){}const v=LV_FD[LV.fl];return v==null?LV_FD[1]:v}
+function lvAnimStop(q){const L=LV;if(!L)return;if(L.ar){cancelAnimationFrame(L.ar);L.ar=0}if(!L.anim)return;L.anim=0;const S=$('#lvS');if(S)S.style.scrollSnapType='';L.els.forEach(g=>g.classList.remove('lvfl'));if(!q)lvScroll()}
+function lvAnim(S,prop,to,ms,g){const L=LV;lvAnimStop(1);const from=S[prop],d=to-from;if(Math.abs(d)<2){S[prop]=to;return}
+ L.anim=1;S.style.scrollSnapType='none';if(g){g.style.setProperty('--fd',ms+'ms');g.classList.add('lvfl')}
+ const t0=performance.now(),ez=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+ const tick=now=>{if(LV!==L||!L.anim)return;const t=Math.min(1,(now-t0)/ms);S[prop]=from+d*ez(t);if(t<1)L.ar=requestAnimationFrame(tick);else{L.ar=0;S[prop]=to;lvAnimStop()}};L.ar=requestAnimationFrame(tick)}
+function lvStep(d){if(!LV||LV.fxb)return;const two=lvTw(),c=two&&LV.cur%2==0?LV.cur-1:LV.cur,t=c+(two?2*d:d);if(t<1||t>LV.np){lvNote(t<1?'هذه الصفحة الأولى':'هذه آخر صفحة');return}lvGo(t,2);lvNote(two?'صفحة '+t+(t<LV.np?'–'+(t+1):'')+' من '+LV.np:'صفحة '+t+' من '+LV.np)}
+const lvScrub=v=>{if(!LV)return;const n=Math.max(1,Math.min(LV.np,+v||1));if(n!=LV.cur)lvGo(n,false);const a=$('#lvA');if(a&&document.activeElement!==a)a.value=n};
+function lvZoomTo(z,cx,cy){if(!LV)return;if(LV.lf)return lvStageZoom(z,cx,cy);if(LV.dir=='h')return;z=Math.max(1,Math.min(10,z));const z0=LV.z;if(Math.abs(z-z0)<.01)return;lvTileSoon();const S=$('#lvS'),W=$('#lvW'),r=z/z0,x=S.scrollLeft+cx,y=S.scrollTop+cy-LV.padT;LV.z=z;W.style.width=(z*100)+'%';S.scrollLeft=x*r-cx;S.scrollTop=y*r+LV.padT-cy;const L0=LV;clearTimeout(L0.zst);L0.zst=setTimeout(()=>{if(LV!==L0)return;L0.done.forEach(i=>L0.stale.add(i));lvPump()},240);lvPadSet()}
+function lvPadSet(){const t=$('#lvZt');if(t)t.textContent=Math.round((LV.lf?LV.fz||1:LV.z)*100)+'%';lvZaUpd()}
+function lvZoomBy(d){const S=$('#lvS');lvZoomTo((LV.lf?LV.fz||1:LV.z)*(d>0?1.25:.8),S.clientWidth/2,S.clientHeight/2)}
+/* ---------- تكبير الصفحة في وضع «صفحة واحدة» والوضع الأفقي (يشمل عرض الصفحتين) ----------
+   تحويل CSS على الصفحة الظاهرة فقط (تكبير + تحريك) ثم إعادة رسمها بدقة أعلى بعد التوقف. */
+const lvZmax=16;
+function lvStageBase(){const L=LV,S=$('#lvS');if(!L||!S)return null;if(L.sb)return L.sb;const r=S.getBoundingClientRect(),want=[];
+ if(lvTw()){const a=L.cur%2==0?L.cur-1:L.cur;want.push(a);if(a<L.np)want.push(a+1)}
+ else{let bi=L.cur,ba=-1;for(let i=Math.max(1,L.cur-1);i<=Math.min(L.np,L.cur+1);i++){const g=L.els[i-1];if(!g||!g._i)continue;const q=g._i.getBoundingClientRect(),w=Math.max(0,Math.min(q.right,r.right)-Math.max(q.left,r.left)),h=Math.max(0,Math.min(q.bottom,r.bottom)-Math.max(q.top,r.top));if(w*h>ba){ba=w*h;bi=i}}want.push(bi)}
+ const it=want.map(i=>{const g=L.els[i-1],q=g._i.getBoundingClientRect();return{i,g,e:g._i,l:q.left-r.left,t:q.top-r.top,w:q.width,h:q.height}}).filter(b=>b.w>20&&b.h>20);
+ if(!it.length)return null;
+ return L.sb={it,z:1,tx:0,ty:0,W:r.width,H:r.height,gl:Math.min(...it.map(b=>b.l)),gt:Math.min(...it.map(b=>b.t)),gr:Math.max(...it.map(b=>b.l+b.w)),gb:Math.max(...it.map(b=>b.t+b.h))}}
+/* يثبّت الحركة داخل حدود الشاشة: إن صغرت الصفحة عن الشاشة بقيت في مكانها، وإن كبرت لم يظهر خلفها فراغ */
+function lvStageClamp(b,z,tx,ty){const ax=(lo,hi,T,V)=>{const sz=z*(hi-lo);if(sz<=V)return(1-z)*(lo+hi)/2;return Math.min(-z*lo,Math.max(V-z*hi,T))};return[ax(b.gl,b.gr,tx,b.W),ax(b.gt,b.gb,ty,b.H)]}
+function lvStageApply(z,tx,ty){const L=LV,b=L&&L.sb;if(!b)return;lvRcDrop();const c=lvStageClamp(b,z,tx,ty);b.z=z;b.tx=c[0];b.ty=c[1];L.fz=z;
+ b.it.forEach(o=>{o.e.style.transformOrigin='0 0';o.e.style.transform='translate('+(b.tx+(z-1)*o.l)+'px,'+(b.ty+(z-1)*o.t)+'px) scale('+z+')'})}
+function lvStageOn(b){const S=$('#lvS');if(S)S.classList.add('lvz');b.it.forEach(o=>{o.g.classList.add('lvza');o.e.classList.add('lvzp')})}
+function lvStageSettle(){const L=LV;if(!L)return;clearTimeout(L.fzt);L.fzt=setTimeout(()=>{if(LV!==L)return;lvTile()},160)}
+function lvStageZoom(z,cx,cy){const L=LV;if(!L||!L.lf)return;lvAnimStop(1);z=Math.max(1,Math.min(lvZmax,z));const z0=L.fz||1;if(Math.abs(z-z0)<.01)return;
+ if(z<=1.02){lvStageReset();return}
+ const b=lvStageBase();if(!b)return;if(z0<=1)lvStageOn(b);const k=z/b.z;lvStageApply(z,cx-(cx-b.tx)*k,cy-(cy-b.ty)*k);lvStageSettle();lvPadSet()}
+function lvStageReset(){const L=LV;if(!L)return;clearTimeout(L.fzt);const b=L.sb;L.fz=1;L.sb=null;const S=$('#lvS');if(S)S.classList.remove('lvz');
+ if(b){b.it.forEach(o=>{o.e.style.transform='';o.e.style.transformOrigin='';o.e.classList.remove('lvzp');o.g.classList.remove('lvza');lvTileDel(o.g)})}lvPadSet()}
+function lvTapAt(x,y){if(LV.tool)return;const T=LV.tp,n=Date.now();if(n-T.t<300&&Math.hypot(x-T.x,y-T.y)<36){clearTimeout(T.tm);T.t=0;lvZoomTo((LV.lf?LV.fz||1:LV.z)<1.6?2.5:1,x,y);return}T.t=n;T.x=x;T.y=y;T.tm=setTimeout(()=>{if(!LV)return;T.t=0;lvTap(x,y)},260)}
+function lvTap(x,y){if(LV.sheet)return;if(LV.txm){lvSmHide();LV.txm=0;return}if(lvTxTap(x,y))return;const S=$('#lvS');if(LV.tz&&LV.z<1.2&&(LV.fz||1)<1.2){const w=S.clientWidth,hh=S.clientHeight;if(x<w*.25){lvStep(1);return}if(x>w*.75){lvStep(-1);return}if(y<hh*.18){lvStep(-1);return}if(y>hh*.82){lvStep(1);return}}$('#libV').classList.toggle('lvh')}
+function lvTouch(){const S=$('#lvS'),W=$('#lvW');let pn=0,p0=0,z0=1,cx=0,cy=0,k=1,sx=0,sy=0,st=0,mv=0,pan=0,lx=0,ly=0,sg=null,sp=0;
+ const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY),mid=t=>[(t[0].clientX+t[1].clientX)/2,(t[0].clientY+t[1].clientY)/2];
+ const sgStart=e=>{sg=null;const b=lvStageBase();if(!b)return;const r=S.getBoundingClientRect(),m=mid(e.touches);if((LV.fz||1)<=1)lvStageOn(b);sg={d:dist(e.touches)||1,z:b.z,tx:b.tx,ty:b.ty,mx:m[0]-r.left,my:m[1]-r.top};clearTimeout(LV.tp.tm);LV.tp.t=0};
+ S.addEventListener('touchstart',e=>{if(!LV)return;lvAnimStop();LV.lt=Date.now();if(e.touches.length>=2&&LV.lf){if(LV.tool){LV.ign=1;lvCancelLive()}sp=0;sgStart(e)}else if(LV.tool&&e.touches.length>=2){LV.ign=1;lvCancelLive();pan=1;lx=(e.touches[0].clientX+e.touches[1].clientX)/2;ly=(e.touches[0].clientY+e.touches[1].clientY)/2}else if(e.touches.length==2&&LV.dir=='v'&&!lvFit()){pn=1;p0=dist(e.touches)||1;z0=LV.z;k=1;const r=S.getBoundingClientRect();cx=(e.touches[0].clientX+e.touches[1].clientX)/2-r.left;cy=(e.touches[0].clientY+e.touches[1].clientY)/2-r.top;W.style.transformOrigin=(S.scrollLeft+cx)+'px '+(S.scrollTop+cy)+'px';clearTimeout(LV.tp.tm);LV.tp.t=0}else if(e.touches.length==1){sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=Date.now();mv=0;if((LV.fz||1)>1&&!LV.tool){sp=1;lx=sx;ly=sy}}},{passive:true});
+ S.addEventListener('touchmove',e=>{if(!LV)return;
+  if(sg&&e.touches.length>=2){e.preventDefault();const m=mid(e.touches),r=S.getBoundingClientRect(),mx=m[0]-r.left,my=m[1]-r.top,z=Math.max(1,Math.min(lvZmax,sg.z*dist(e.touches)/sg.d)),f=z/sg.z;lvStageApply(z,mx-(sg.mx-sg.tx)*f,my-(sg.my-sg.ty)*f);return}
+  if(sp&&e.touches.length==1&&LV.sb){e.preventDefault();const t=e.touches[0];lvStageApply(LV.sb.z,LV.sb.tx+t.clientX-lx,LV.sb.ty+t.clientY-ly);lx=t.clientX;ly=t.clientY;if(Math.hypot(t.clientX-sx,t.clientY-sy)>10)mv=1;return}
+  if(pan&&e.touches.length>=2){e.preventDefault();const mx=(e.touches[0].clientX+e.touches[1].clientX)/2,my=(e.touches[0].clientY+e.touches[1].clientY)/2;S.scrollLeft-=mx-lx;S.scrollTop-=my-ly;lx=mx;ly=my;return}if(pn&&e.touches.length==2){e.preventDefault();k=Math.max(1/z0,Math.min(4/z0,dist(e.touches)/p0));W.style.transform='scale('+k+')'}else if(e.touches.length==1&&Math.hypot(e.touches[0].clientX-sx,e.touches[0].clientY-sy)>10)mv=1},{passive:false});
+ S.addEventListener('touchend',e=>{if(!LV)return;LV.lt=Date.now();if(e.touches.length==0){LV.vt=null;LV.zd=0;if(sp&&mv&&LV.sb)lvStageSettle();pan=0;LV.ign=0;sp=0}
+  if(sg){if(e.touches.length<2){sg=null;LV.pz=Date.now();const b=LV.sb;if(!b||b.z<1.05)lvStageReset();else{lvStageSettle();lvPadSet();if(e.touches.length==1&&!LV.tool){sp=1;lx=e.touches[0].clientX;ly=e.touches[0].clientY;mv=1}}}return}
+  if(pn){if(e.touches.length<2){pn=0;W.style.transform='';W.style.transformOrigin='';lvZoomTo(z0*k,cx,cy);LV.pz=Date.now()}return}
+  if(e.touches.length==0&&e.changedTouches.length==1&&!mv&&Date.now()-st<300&&Date.now()-LV.pz>400){const cm=e.target.closest&&e.target.closest('.cm');if(cm){lvCm(+cm.dataset.p,+cm.dataset.i);return}const r=S.getBoundingClientRect(),t=e.changedTouches[0];lvTapAt(t.clientX-r.left,t.clientY-r.top)}},{passive:true});
+ S.addEventListener('click',e=>{if(!LV)return;const cm=e.target.closest&&e.target.closest('.cm');if(cm){lvCm(+cm.dataset.p,+cm.dataset.i);return}if(LV.tool||Date.now()-LV.lt<700)return;const r=S.getBoundingClientRect();lvTapAt(e.clientX-r.left,e.clientY-r.top)});
+ S.addEventListener('pointerdown',lvPD);S.addEventListener('pointermove',lvPM);S.addEventListener('pointerup',lvPU);S.addEventListener('pointercancel',lvPU);
+ S.addEventListener('wheel',e=>{if(LV)lvAnimStop();if(!LV||!e.ctrlKey)return;e.preventDefault();const r=S.getBoundingClientRect();lvZoomTo(LV.z*(e.deltaY<0?1.12:1/1.12),e.clientX-r.left,e.clientY-r.top)},{passive:false})}
+function lvKey(e){if(!LV)return;const t=e.target&&e.target.tagName;if((t=='INPUT'||t=='TEXTAREA')&&e.key!='Escape')return;const k=e.key,h=LV.dir=='h';
+ if(k=='Escape'){lvBack();e.preventDefault()}else if(k=='PageDown'||k==' '&&!e.shiftKey||h&&k=='ArrowLeft'){lvStep(1);e.preventDefault()}else if(k=='PageUp'||k==' '&&e.shiftKey||h&&k=='ArrowRight'){lvStep(-1);e.preventDefault()}else if(k=='Home'){lvGo(1,false);e.preventDefault()}else if(k=='End'){lvGo(LV.np,false);e.preventDefault()}else if(k=='+'||k=='='){lvZoomBy(1)}else if(k=='-'){lvZoomBy(-1)}}
+function lvDir(k){if(!LV||LV.dir==k)return;LV.dir=k;lvPrefSet({dir:k});LV.z=1;LV.cur=LV.cur;lvSheet('');lvLayout()}
+function lvBg(k){LV.bg=k;lvPrefSet({bg:k});const o=$('#libV');o.className=o.className.replace(/bg-\w+/,'bg-'+k);$('#lvP').innerHTML=lvSetHtml()}
+function lvTz(on){if(LV){LV.tz=!!on;lvPrefSet({tz:LV.tz})}}
+function lvZf(on){LV.zf=!!on;lvPrefSet({zf:LV.zf});lvZaUpd();lvNote(on?'ستظهر أسهم للتقليب عند تكبير الصفحة':'أُوقف التقليب أثناء التكبير')}
+function lvZaUpd(){const a=$('#lvZa');if(!a||!LV)return;a.classList.toggle('on',!!LV.zf&&!!LV.lf&&(LV.fz||1)>1.02)}
+function lvStepZ(d){const L=LV,S=$('#lvS');if(!L||!S||L.fxb||L.zfb||!L.lf||(L.fz||1)<=1.02)return;const two=lvTw(),c=two&&L.cur%2==0?L.cur-1:L.cur,t=c+(two?2*d:d);if(t<1||t>L.np){lvNote(t<1?'هذه الصفحة الأولى':'هذه آخر صفحة');return}
+ const z=L.fz||1,tx=L.sb?L.sb.tx:0;L.zfb=1;S.style.transition='opacity 120ms ease';S.style.opacity='0';
+ setTimeout(()=>{if(LV!==L)return;lvGo(t,false);try{lvStageZoom(z,S.clientWidth/2,0);lvStageApply(z,tx,1e9);lvStageSettle()}catch(e){dbg(e)}
+  setTimeout(()=>{if(LV!==L)return;S.style.transition='opacity 170ms ease';S.style.opacity='1';setTimeout(()=>{if(LV!==L)return;S.style.transition='';S.style.opacity='';L.zfb=0},190)},40)},130);lvNote(two?'صفحة '+t+(t<L.np?'–'+(t+1):'')+' من '+L.np:'صفحة '+t+' من '+L.np)}
+/* صفحة بصفحة: سحبة خفيفة تقلّب صفحة واحدة فقط (لا اندفاع عبر عدة صفحات) */
+function lvSnapInit(){const S=$('#lvS');if(!S||S._sn)return;S._sn=1;let t=0,tm=0,a=null;
+ S.addEventListener('touchstart',e=>{if(!LV||!LV.snap||LV.dir!='v'||LV.lf||LV.tool||(LV.z||1)>1.05)return;clearTimeout(tm);t=e.touches.length;if(t==1&&!a)a={i:LV.cur,top:S.scrollTop}},{passive:true});
+ S.addEventListener('touchend',e=>{t=e.touches.length;if(t==0)tm=setTimeout(fin,140)},{passive:true});
+ S.addEventListener('scroll',()=>{if(a&&!t){clearTimeout(tm);tm=setTimeout(fin,140)}},{passive:true});
+ function fin(){if(!a||!LV)return;const q=a;a=null;if(!LV.snap||LV.dir!='v'||LV.lf||(LV.z||1)>1.05)return;const el=LV.els[q.i-1];if(!el)return;const h=el.offsetHeight||S.clientHeight,dy=S.scrollTop-q.top,th=h*.14;let n=q.i;if(dy>th)n=q.i+1;else if(dy<-th)n=q.i-1;n=Math.max(1,Math.min(LV.np,n));lvGo(n,true)}}
+function lvSnap(on){LV.snap=!!on;lvPrefSet({snap:LV.snap});LV.z=1;lvLayout()}
+async function lvWake(on){try{if(on){if(navigator.wakeLock&&LV&&!LV.wake){LV.wake=await navigator.wakeLock.request('screen');LV.wake.addEventListener('release',()=>{if(LV)LV.wake=null})}}else if(LV&&LV.wake){await LV.wake.release();LV.wake=null}}catch(e){dbg(e)}}
+function lvKeep(on){LV.keep=!!on;lvPrefSet({keep:LV.keep});lvWake(LV.keep)}
+/* تدوير الشاشة: نثبّت رقم الصفحة عند أول تغيّر للقياس ونعيده بعد اكتمال التخطيط (كان التمرير المتأخر يحسب صفحة خاطئة فيقفز إلى آخر صفحة) */
+let lvRz=0;window.addEventListener('resize',()=>{lvRcDrop();if(!LV||!LV.pdf)return;if(LV.cmL){if(innerWidth==LV.cmW){lvUnscroll();return}lvKbOff();LV.taT=0}if(LV.ta||Date.now()<(LV.taT||0))return;if(!LV.rzp)LV.rzp=LV.cur;clearTimeout(lvRz);lvRz=setTimeout(()=>{if(!LV)return;const p=LV.rzp;LV.rzp=0;if(p)LV.cur=p;if(lvFit()!==LV.lf){LV.z=1;lvLayout();return}if(LV.fz>1)lvStageReset();lvPads();LV.done.forEach(i=>LV.stale.add(i));lvPump();if(p)lvGo(p,false)},300)});
+document.addEventListener('visibilitychange',()=>{if(LV&&document.visibilityState=='hidden'){try{lvTaDone()}catch(e){}lvAnFlush()}if(LV&&LV.keep&&document.visibilityState=='visible')lvWake(true)});
+function lvSave(){if(!LV)return;try{sessionStorage.setItem('qmLV',JSON.stringify({id:LV.m.id,p:LV.cur}))}catch(e){}clearTimeout(LV.st);LV.st=setTimeout(()=>{if(!LV)return;const m=LV.m;if(m.lp!=LV.cur){m.lp=LV.cur;libPut(m)}},900)}
+function lvGoAsk(){if(!LV||$('#lvD')||!LV.pdf)return;const o=document.createElement('div');o.className='lvd';o.id='lvD';o.innerHTML=`<div class="lvdb"><b>اذهب إلى الصفحة</b><input id="lvGi" type="number" inputmode="numeric" min="1" max="${LV.np}" placeholder="رقم الصفحة (1-${LV.np})" onkeydown="if(event.key=='Enter')lvDOk()"><div class="row" style="gap:10px;margin-top:14px;flex-wrap:nowrap"><button type="button" class="g" style="flex:1" onclick="lvDX()">إلغاء</button><button type="button" style="flex:1" onclick="lvDOk()">انتقال</button></div></div>`;$('#libV').appendChild(o);setTimeout(()=>{const i=$('#lvGi');if(i)i.focus()},60)}
+const lvDX=()=>{const d=$('#lvD');if(d)d.remove()};
+function lvDOk(){const i=$('#lvGi'),n=parseInt(i&&i.value,10);lvDX();if(n>=1)lvGo(n,false)}
+function lvBack(){if(LD){if(LD.find){ldFind(0);return true}ldClose();return true}if(!LV)return false;if($('#lvD')){lvDX();return true}if(LV.ed&&!LV.sheet){lvEdToggle(false);return true}if(LV.sheet){lvSheet('');return true}lvClose(true);return true}
+function lvClose(){if(!LV)return;try{lvAnimStop(1)}catch(e){}try{const N=libNat();if(N){if(LV.fs&&N.immersive)N.immersive({on:false});if(LV.rot&&N.orient)N.orient({mode:'auto'})}}catch(e){}try{lvTaDone()}catch(e){}const v=LV;LV=null;try{sessionStorage.removeItem('qmLV')}catch(e){}clearTimeout(v.st);document.removeEventListener('keydown',lvKey);try{v.obs&&v.obs.disconnect();v.tobs&&v.tobs.disconnect()}catch(e){}v.els.forEach(g=>{try{g._t&&g._t.cancel()}catch(e){}try{g.querySelectorAll('canvas').forEach(c=>{c.width=c.height=0})}catch(e){}});try{v.wake&&v.wake.release()}catch(e){}
+ const m=v.m;if(v.pdf){m.lp=v.cur;libPut(m)}try{v.pdf&&v.pdf.destroy()}catch(e){}const o=document.getElementById('libV');if(o)o.remove();if(tab=='lb')draw()}
+
+function libResume(){try{const o=JSON.parse(sessionStorage.getItem('qmLV')||'null'),m=o&&o.id&&libM_(o.id);if(m&&!LV&&!LD){if(libIsDoc(m))libDocView(o.id,o.p||0);else libView(o.id,o.p)}}catch(e){dbg(e)}}
+/* إعادة ضبط حجم الصفحة عند تغيّر ارتفاع الأشرطة (فتح التعديل/طيّ الشريط) كي لا تتشوّه الصفحة ولا ينزاح التحديد */
+function lvRefit(d){const L=LV;if(!L)return;clearTimeout(L.rft);L.rft=setTimeout(()=>{if(LV!==L||!L.pdf||!L.lf)return;if((L.fz||1)>1){L.rfp=1;return}lvPads();const S=$('#lvS');let ch=0;
+  L.els.forEach(g=>{const c=g._i&&g._i.querySelector('canvas:not(.lvtile)');if(!c||!g._r)return;const w=Math.max(50,Math.min(lvTw()?S.clientWidth/2:S.clientWidth,(S.clientHeight-L.padT-L.padB)/g._r));if(Math.abs((parseFloat(c.style.width)||0)-w)<2)return;ch=1;c.style.width=Math.round(w)+'px';const tl=g._i.querySelector('.textLayer');if(tl&&g._pw){const sc=w/g._pw;tl.style.setProperty('--scale-factor',sc);tl.style.setProperty('--total-scale-factor',sc)}if(g._i.querySelector('.lva'))lvAnRender(+g.dataset.p)});
+  if(ch){L.done.forEach(i=>L.stale.add(i));lvPump()}},d==null?120:d)}
+{const o=lvStageReset;lvStageReset=function(){const r=o.apply(this,arguments);if(LV&&LV.rfp){LV.rfp=0;lvRefit(60)}return r}}
+function lvTheme(){if(!LV)return;lvBg(LV.bg=='night'?'orig':'night')}
+function lvRot(){if(!LV)return;const M=[['auto','تدوير تلقائي'],['landscape','عرضي'],['portrait','طولي']];LV.rot=((LV.rot||0)+1)%3;const m=M[LV.rot];try{const N=libNat();if(N&&N.orient)N.orient({mode:m[0]}).catch(dbg);else if(screen.orientation&&screen.orientation.lock)screen.orientation.lock(m[0]=='auto'?'any':m[0]).catch(()=>lvNote('غير مدعوم هنا'))}catch(e){dbg(e)}lvNote(m[1])}
+function lvFull(){try{const N=libNat();if(N&&N.immersive){LV.fs=!LV.fs;N.immersive({on:LV.fs}).catch(dbg);$('#libV').classList.toggle('lvh',LV.fs);lvNote(LV.fs?'ملء الشاشة':'إنهاء ملء الشاشة');return}const d=document;if(d.fullscreenElement){d.exitFullscreen()}else if(d.documentElement.requestFullscreen)d.documentElement.requestFullscreen()}catch(e){dbg(e)}}
 
 /* ---------- متابعة الطلاب: مجموعات، طلاب بصور، إنجاز يومي، إحصاءات، مقارنات ---------- */
 Object.assign(IC,{group:'<circle cx="12" cy="7.5" r="3"/><circle cx="5" cy="10" r="2.3"/><circle cx="19" cy="10" r="2.3"/><path d="M7 20v-2a5 5 0 0 1 10 0v2M1.5 18.5v-1a3.5 3.5 0 0 1 4-3.4M22.5 18.5v-1a3.5 3.5 0 0 0-4-3.4"/>'});

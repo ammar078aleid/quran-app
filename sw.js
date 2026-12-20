@@ -1,6 +1,6 @@
-/* Service Worker — مُثبِّت القرآن. النسخة: d388cf5e */
-const CACHE='qm-d388cf5e',FONTS='qm-fonts';
-const SHELL=['./','index.html','app.css?v=d388cf5e','app.js?v=d388cf5e','i18n-en.js?v=d388cf5e','manifest.webmanifest','icon-192.png','privacy.html','terms.html'];
+/* Service Worker — مُثبِّت القرآن. النسخة: 0379dc04 */
+const CACHE='qm-0379dc04',FONTS='qm-fonts';
+const SHELL=['./','index.html','app.css?v=0379dc04','app.js?v=0379dc04','i18n-en.js?v=0379dc04','manifest.webmanifest','icon-192.png','privacy.html','terms.html'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>Promise.allSettled(SHELL.map(u=>c.add(new Request(u,{cache:'reload'}))))))});
 self.addEventListener('message',e=>{if(e.data&&e.data.type==='SKIP_WAITING')self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('qm-')&&k!==CACHE&&k!==FONTS).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
