@@ -3170,9 +3170,21 @@ function lvD(p){let d='M'+p[0]+' '+p[1];if(p.length<4)return d+'l0 0';for(let i=
 function lvAnMk(it,idx,pg){const ar=lvAr(it.s||''),r0=it.rs[0],cx=ar?r0[0]+r0[2]:r0[0];return `<g class="cm" data-p="${pg}" data-i="${idx}"><circle cx="${cx}" cy="${r0[1]}" r="30" fill="#000" opacity="0"/><circle cx="${cx}" cy="${r0[1]}" r="9" fill="#c9a24a" stroke="#fff" stroke-width="1.6"/><circle cx="${cx-3.6}" cy="${r0[1]}" r="1.15" fill="#fff"/><circle cx="${cx}" cy="${r0[1]}" r="1.15" fill="#fff"/><circle cx="${cx+3.6}" cy="${r0[1]}" r="1.15" fill="#fff"/></g>`}
 /* لون تعليق/تظليل: يقبل hex/rgb/hsl فقط (يمنع حقن خصائص من نسخة احتياطية أو بيانات مزامنة مُعدّلة) */
 const lvAnCol=c=>/^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%deg]+\))$/i.test(String(c))?String(c):'#e53935';
-function lvAnItem(it,idx,pg){if(it.t=='r'){const ar=lvAr(it.s||''),r0=it.rs[0];return `<g>${it.rs.map(q=>`<rect x="${q[0]}" y="${q[1]}" width="${q[2]}" height="${q[3]}" rx="2" fill="${lvAnCol(it.c)}" opacity=".42"/>`).join('')}${it.n?`<g class="cm" data-p="${pg}" data-i="${idx}"><circle cx="${(ar?r0[0]+r0[2]:r0[0])}" cy="${r0[1]}" r="30" fill="#000" opacity="0"/><circle cx="${(ar?r0[0]+r0[2]:r0[0])}" cy="${r0[1]}" r="9" fill="#c9a24a" stroke="#fff" stroke-width="1.6"/><circle cx="${(ar?r0[0]+r0[2]:r0[0])-3.6}" cy="${r0[1]}" r="1.15" fill="#fff"/><circle cx="${(ar?r0[0]+r0[2]:r0[0])}" cy="${r0[1]}" r="1.15" fill="#fff"/><circle cx="${(ar?r0[0]+r0[2]:r0[0])+3.6}" cy="${r0[1]}" r="1.15" fill="#fff"/></g>`:''}</g>`}
+/* لون التظليل: الألوان الداكنة (بنفسجي/أخضر/أزرق…) بعتمة .4 مع multiply تعطي خلفية قاتمة تُضعف وضوح النص، بعكس الأصفر.
+   نرفع فتح اللون (مع حفظ درجته) حتى تصير نتيجة التظليل بنفس خفّة الأصفر. العرض/التصدير فقط؛ المخزَّن it.c لا يتغيّر، فالتظليلات القديمة تتحسّن تلقائياً. */
+const LV_HLY=.62;
+function lvHlC(c){const m=/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(c||''));if(!m)return c;let h=m[1];if(h.length==3)h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+ const R=parseInt(h.slice(0,2),16)/255,G=parseInt(h.slice(2,4),16)/255,B=parseInt(h.slice(4,6),16)/255,Y=(r,g,b)=>.299*r+.587*g+.114*b;
+ if(Y(R,G,B)>=LV_HLY)return c;
+ const mx=Math.max(R,G,B),mn=Math.min(R,G,B),d=mx-mn;let L=(mx+mn)/2,S=d?d/(1-Math.abs(2*L-1)):0,H=0;
+ if(d){H=mx==R?((G-B)/d)%6:mx==G?(B-R)/d+2:(R-G)/d+4;H*=60;if(H<0)H+=360}
+ if(S>.12)S=Math.max(S,.7);
+ const rgb=l=>{const k=(1-Math.abs(2*l-1))*S,x=k*(1-Math.abs((H/60)%2-1)),o=l-k/2,a=H<60?[k,x,0]:H<120?[x,k,0]:H<180?[0,k,x]:H<240?[0,x,k]:H<300?[x,0,k]:[k,0,x];return[a[0]+o,a[1]+o,a[2]+o]};
+ let lo=L,hi=.97;for(let i=0;i<16;i++){const mid=(lo+hi)/2,q=rgb(mid);if(Y(q[0],q[1],q[2])>=LV_HLY)hi=mid;else lo=mid}
+ return'#'+rgb(hi).map(v=>Math.round(Math.max(0,Math.min(1,v))*255).toString(16).padStart(2,'0')).join('')}
+function lvAnItem(it,idx,pg){if(it.t=='r'){const ar=lvAr(it.s||''),r0=it.rs[0];return `<g>${it.rs.map(q=>`<rect x="${q[0]}" y="${q[1]}" width="${q[2]}" height="${q[3]}" rx="2" fill="${lvHlC(lvAnCol(it.c))}" opacity=".42"/>`).join('')}${it.n?`<g class="cm" data-p="${pg}" data-i="${idx}"><circle cx="${(ar?r0[0]+r0[2]:r0[0])}" cy="${r0[1]}" r="30" fill="#000" opacity="0"/><circle cx="${(ar?r0[0]+r0[2]:r0[0])}" cy="${r0[1]}" r="9" fill="#c9a24a" stroke="#fff" stroke-width="1.6"/><circle cx="${(ar?r0[0]+r0[2]:r0[0])-3.6}" cy="${r0[1]}" r="1.15" fill="#fff"/><circle cx="${(ar?r0[0]+r0[2]:r0[0])}" cy="${r0[1]}" r="1.15" fill="#fff"/><circle cx="${(ar?r0[0]+r0[2]:r0[0])+3.6}" cy="${r0[1]}" r="1.15" fill="#fff"/></g>`:''}</g>`}
  if(it.t=='x'){const H=Math.max(it.h||0,it.z*1.6)+12,tx=esc(it.s),inner=it.n?`<span style="background:rgba(255,214,0,.5);box-decoration-break:clone;-webkit-box-decoration-break:clone;border-radius:3px;padding:0 3px">${tx}</span>`:tx,fo=`<foreignObject data-k="${idx}" x="${it.x}" y="${it.y}" width="${it.w}" height="${H}"><div xmlns="http://www.w3.org/1999/xhtml" dir="auto" style="font-size:${it.z}px;line-height:1.4;color:${lvAnCol(it.c)};white-space:pre-wrap;word-break:break-word;font-weight:600;font-family:inherit">${inner}</div></foreignObject>`;if(!it.n)return fo;const mx=lvTxRtl(it.s)===true?it.x+it.w:it.x;return `<g data-k="${idx}">${fo}<g class="cm" data-p="${pg}" data-i="${idx}"><circle cx="${mx}" cy="${it.y}" r="30" fill="#000" opacity="0"/><circle cx="${mx}" cy="${it.y}" r="9" fill="#c9a24a" stroke="#fff" stroke-width="1.6"/><circle cx="${mx-3.6}" cy="${it.y}" r="1.15" fill="#fff"/><circle cx="${mx}" cy="${it.y}" r="1.15" fill="#fff"/><circle cx="${mx+3.6}" cy="${it.y}" r="1.15" fill="#fff"/></g></g>`}
- return `<path d="${lvD(it.p)}" fill="none" stroke="${lvAnCol(it.c)}" stroke-width="${it.w}" stroke-linecap="${it.t=='h'?'butt':'round'}" stroke-linejoin="round"${it.t=='h'?' opacity=".4"':''}/>`}
+ return `<path d="${lvD(it.p)}" fill="none" stroke="${it.t=='h'?lvHlC(lvAnCol(it.c)):lvAnCol(it.c)}" stroke-width="${it.w}" stroke-linecap="${it.t=='h'?'butt':'round'}" stroke-linejoin="round"${it.t=='h'?' opacity=".4"':''}/>`}
 /* نقطة التعليق الحرّة: دائرة صفراء صغيرة شفافة */
 function lvAnDot(it,idx,pg,tmp){return `<g class="${tmp?'cmt':'cm'}"${tmp?'':` data-p="${pg}" data-i="${idx}"`}><circle cx="${it.x}" cy="${it.y}" r="30" fill="#000" opacity="0"/><circle cx="${it.x}" cy="${it.y}" r="9" fill="rgba(255,214,0,.55)" stroke="#d9a800" stroke-opacity=".85" stroke-width="1.3"/></g>`}
 function lvCmtNew(p,pt){const it={t:'c',x:pt.x,y:pt.y,n:'',c:'#ffd600'};LV.cmRef={p,it,nw:1};lvAnRender(p,null,lvAnDot(it,-1,p,1));lvSheet('cm')}
@@ -3237,7 +3249,7 @@ function lvPD(e){if(!LV||!LV.tool||LV.ign||e.button>0)return;LV.rcg=null;if(e.ta
  if(typeof qdIn=='function')qdIn(t,e.timeStamp);setTimeout(()=>lvProbe(g,{clientX:e.clientX,clientY:e.clientY},t),0);
  if(t=='er'){const rc=lvR(g);LV.live={k:'e',p,g,orig:a.slice(),w:a.slice(),ch:0,raf:0,lp:[pt.x,pt.y],rad:LV.es/2/Math.max(1,rc.width/1000)};lvErAt([pt.x,pt.y],[pt.x,pt.y]);return}
  const it={t:t=='hl'?'h':'p',c:LV.cols[t],w:LV_W[t][LV.sz],p:[pt.x,pt.y]};if(t=='ul'){it.p=[pt.x,pt.y,pt.x,pt.y];it.ul=1}let sn=null,cur=null;
- const sv=lvAnSvg(g,p),el=document.createElementNS('http://www.w3.org/2000/svg','path');el.setAttribute('fill','none');el.setAttribute('stroke',it.c);el.setAttribute('stroke-width',it.w);el.setAttribute('stroke-linecap',it.t=='h'?'butt':'round');el.setAttribute('stroke-linejoin','round');if(it.t=='h')el.setAttribute('opacity','.4');el.setAttribute('d',lvD(it.p));const sv2=sv.cloneNode(false);sv2.setAttribute('class','lvlv');sv.after(sv2);sv2.appendChild(el);LV.live={k:'s',p,g,it,el,sv2,sn,cur,more:[]}}
+ const sv=lvAnSvg(g,p),el=document.createElementNS('http://www.w3.org/2000/svg','path');el.setAttribute('fill','none');el.setAttribute('stroke',it.t=='h'?lvHlC(it.c):it.c);el.setAttribute('stroke-width',it.w);el.setAttribute('stroke-linecap',it.t=='h'?'butt':'round');el.setAttribute('stroke-linejoin','round');if(it.t=='h')el.setAttribute('opacity','.4');el.setAttribute('d',lvD(it.p));const sv2=sv.cloneNode(false);sv2.setAttribute('class','lvlv');if(it.t=='h')sv2.style.mixBlendMode='multiply';sv.after(sv2);sv2.appendChild(el);LV.live={k:'s',p,g,it,el,sv2,sn,cur,more:[]}}
 /*ER-BEGIN*/
 /* ممحاة PDF: مسح تدريجي دقيق مثل ممحاة الدفتر — تقصّ الخط عند دائرة الممحاة وتُبقي ما تبقّى منه.
    قطر الدائرة بالبكسل (لا يتغيّر مع التكبير)، وخيار «مسح الخط كاملاً» يحذف الخط كله عند لمسه.
@@ -3325,7 +3337,7 @@ function lvTaDone(){const T=LV&&LV.ta;if(!T)return;const o=$('#libV');
  const fin=()=>{if(s&&LV&&lvTightFix(T.p,nit)){lvAnRender(T.p);lvAnSave()}};
  if(T.old){const a=LV.m.an&&LV.m.an[T.p]||[],i=a.indexOf(T.old);if(i<0){lvAnRender(T.p);return}if(s==T.old.s){lvAnRender(T.p);return}lvDo(s?{p:T.p,rm:[{i,it:T.old}],ad:[nit]}:{p:T.p,rm:[{i,it:T.old}],ad:[]});fin()}
  else if(s){lvDo({p:T.p,rm:[],ad:[nit]});fin()}else lvAnRender(T.p)}
-function lvAnPaint(x,items,f){x.save();x.scale(f,f);items.forEach(it=>{if(it.t=='r'){x.save();x.globalAlpha=.42;x.globalCompositeOperation='multiply';x.fillStyle=it.c;it.rs.forEach(q=>x.fillRect(q[0],q[1],q[2],q[3]));x.restore()}else if(it.t=='c'){x.save();x.globalAlpha=.55;x.fillStyle='#ffd600';x.beginPath();x.arc(it.x,it.y,9,0,6.2832);x.fill();x.globalAlpha=.85;x.strokeStyle='#d9a800';x.lineWidth=1.3;x.stroke();x.restore()}else if(it.t=='x'){x.fillStyle=it.c;x.font='600 '+it.z+'px sans-serif';x.textBaseline='top';const rtl=lvTxRtl(it.s)===true;x.direction=rtl?'rtl':'ltr';x.textAlign=rtl?'right':'left';const ax=rtl?it.x+it.w:it.x,ft=(tt,yy)=>{if(it.n){const mw=x.measureText(tt).width,x0=rtl?ax-mw:ax;x.save();x.globalAlpha=.5;x.globalCompositeOperation='multiply';x.fillStyle='#ffd600';x.fillRect(x0-3,yy-it.z*.05,mw+6,it.z*1.3);x.restore()}x.fillText(tt,ax,yy)};let y=it.y+it.z*.2;it.s.split('\n').forEach(par=>{let line='';par.split(' ').forEach(w=>{const tr=line?line+' '+w:w;if(line&&x.measureText(tr).width>it.w){ft(line,y);y+=it.z*1.4;line=w}else line=tr});ft(line,y);y+=it.z*1.4})}else{x.save();x.globalAlpha=it.t=='h'?.4:1;x.globalCompositeOperation=it.t=='h'?'multiply':'source-over';x.strokeStyle=it.c;x.lineWidth=it.w;x.lineCap=it.t=='h'?'butt':'round';x.lineJoin='round';x.stroke(new Path2D(lvD(it.p)));x.restore()}});x.restore()}
+function lvAnPaint(x,items,f){x.save();x.scale(f,f);items.forEach(it=>{if(it.t=='r'){x.save();x.globalAlpha=.42;x.globalCompositeOperation='multiply';x.fillStyle=lvHlC(it.c);it.rs.forEach(q=>x.fillRect(q[0],q[1],q[2],q[3]));x.restore()}else if(it.t=='c'){x.save();x.globalAlpha=.55;x.fillStyle='#ffd600';x.beginPath();x.arc(it.x,it.y,9,0,6.2832);x.fill();x.globalAlpha=.85;x.strokeStyle='#d9a800';x.lineWidth=1.3;x.stroke();x.restore()}else if(it.t=='x'){x.fillStyle=it.c;x.font='600 '+it.z+'px sans-serif';x.textBaseline='top';const rtl=lvTxRtl(it.s)===true;x.direction=rtl?'rtl':'ltr';x.textAlign=rtl?'right':'left';const ax=rtl?it.x+it.w:it.x,ft=(tt,yy)=>{if(it.n){const mw=x.measureText(tt).width,x0=rtl?ax-mw:ax;x.save();x.globalAlpha=.5;x.globalCompositeOperation='multiply';x.fillStyle='#ffd600';x.fillRect(x0-3,yy-it.z*.05,mw+6,it.z*1.3);x.restore()}x.fillText(tt,ax,yy)};let y=it.y+it.z*.2;it.s.split('\n').forEach(par=>{let line='';par.split(' ').forEach(w=>{const tr=line?line+' '+w:w;if(line&&x.measureText(tr).width>it.w){ft(line,y);y+=it.z*1.4;line=w}else line=tr});ft(line,y);y+=it.z*1.4})}else{x.save();x.globalAlpha=it.t=='h'?.4:1;x.globalCompositeOperation=it.t=='h'?'multiply':'source-over';x.strokeStyle=it.t=='h'?lvHlC(it.c):it.c;x.lineWidth=it.w;x.lineCap=it.t=='h'?'butt':'round';x.lineJoin='round';x.stroke(new Path2D(lvD(it.p)));x.restore()}});x.restore()}
 
 /* ===== محرك عرض PDF: pdf.js + الرسم الأصلي (PdfRenderer)، فتح الكتاب، طابور الرسم، ذاكرة الصفحات، البلاطات، الفتح السريع ===== */
 
@@ -3671,11 +3683,11 @@ function lvBuild(){const o=document.createElement('div');o.id='libV';o.className
  document.body.appendChild(o);o.addEventListener('scroll',()=>{if(o.scrollTop||o.scrollLeft){o.scrollTop=0;o.scrollLeft=0}},{passive:true});lvPads();lvUi();lvTouch();lvSnapInit();document.addEventListener('keydown',lvKey);if(LV.keep)lvWake(true);try{$('#lvS').focus({preventScroll:true})}catch(e){}}
 function lvPads(){const o=$('#libV');if(!o)return;const t=$('.lvt'),b=$('.lvb');LV.padT=o.classList.contains('lvtcol')?12:Math.round(t.offsetHeight+(parseFloat(getComputedStyle(t).top)||0))+6;LV.padB=o.classList.contains('lvecol')?10:Math.round(b.offsetHeight+(parseFloat(getComputedStyle(b).bottom)||0))+6;o.style.setProperty('--pt',LV.padT+'px');o.style.setProperty('--pb',LV.padB+'px');$('#lvS').style.scrollPaddingTop=LV.padT+'px';$('#lvS').style.scrollPaddingBottom=LV.padB+'px'}
 const lvFit=()=>!!LV&&(LV.dir=='h'||(LV.dir=='v'&&window.innerHeight>=window.innerWidth*.9));
-function lvLayout(){lvRcDrop();qlog('layout',LV.np+' pages');const S=$('#lvS'),W=$('#lvW'),h=LV.dir=='h',fit=lvFit();LV.lf=fit;clearTimeout(LV.fzt);LV.fz=1;LV.sb=null;lvPads();S.className='lvs '+(h?'h':'v')+(LV.snap&&!h?' snap':'')+(fit&&!h?' fit':'')+(h&&LV.two?' two':'');W.style.width=fit?'':(LV.z*100)+'%';W.innerHTML='';LV.els=[];LV.done=new Set();LV.run=new Set();LV.want=new Set();LV.stale=new Set();
+function lvLayout(){lvRcDrop();qlog('layout',LV.np+' pages');const S=$('#lvS'),W=$('#lvW'),h=LV.dir=='h',fit=lvFit();LV.lf=fit;LV.vw=innerWidth;LV.vh=innerHeight;clearTimeout(LV.fzt);LV.fz=1;LV.sb=null;lvPads();S.className='lvs '+(h?'h':'v')+(LV.snap&&!h?' snap':'')+(fit&&!h?' fit':'')+(h&&LV.two?' two':'');W.style.width=fit?'':(LV.z*100)+'%';W.innerHTML='';LV.els=[];LV.done=new Set();LV.run=new Set();LV.want=new Set();LV.stale=new Set();
  const fr=document.createDocumentFragment();for(let i=1;i<=LV.np;i++){const g=document.createElement('div');g.className='lvg';g.dataset.p=i;g.innerHTML='<div class="lvi"></div>';g._i=g.firstChild;if(!fit)g.style.aspectRatio='1/'+LV.ratio;LV.els.push(g);fr.appendChild(g)}
  W.appendChild(fr);$('#libV').classList.toggle('hz',h);lvObserve();S.removeEventListener('scroll',lvScroll);S.addEventListener('scroll',lvScroll,{passive:true});
- requestAnimationFrame(()=>{lvGo(LV.cur,false);lvSizes()})}
-function lvScroll(){lvRcDrop();if(LV&&!LV.lf&&LV.z>=1.6)lvTileSoon();if(!LV||LV.raf||LV.anim||LV.rzp)return;LV.raf=requestAnimationFrame(()=>{if(!LV)return;LV.raf=0;if(LV.rzp)return;const S=$('#lvS'),h=LV.dir=='h';let best=LV.cur;
+ requestAnimationFrame(()=>{lvGo(LV.cur,false);lvSizes();lvRzSnap()})}
+function lvScroll(){lvRcDrop();lvRzSnap();if(LV&&!LV.lf&&LV.z>=1.6)lvTileSoon();if(!LV||LV.raf||LV.anim||LV.rzp)return;LV.raf=requestAnimationFrame(()=>{if(!LV)return;LV.raf=0;if(LV.rzp)return;const S=$('#lvS'),h=LV.dir=='h';let best=LV.cur;
   if(!h){const y=S.scrollTop+LV.padT+(S.clientHeight-LV.padT-LV.padB)*.3;let lo=0,hi=LV.np-1;while(lo<hi){const mid=(lo+hi+1)>>1;if(LV.els[mid].offsetTop<=y)lo=mid;else hi=mid-1}best=lo+1}
   else{const r=S.getBoundingClientRect(),line=(r.left+r.right)/2;let bd=1e9;for(let i=Math.max(1,LV.cur-6);i<=Math.min(LV.np,LV.cur+6);i++){const q=LV.els[i-1].getBoundingClientRect(),d=Math.abs((q.left+q.right)/2-line);if(d<bd){bd=d;best=i}}if(bd>r.width)for(let i=1;i<=LV.np;i++){const q=LV.els[i-1].getBoundingClientRect(),d=Math.abs((q.left+q.right)/2-line);if(d<bd){bd=d;best=i}}}
   if(lvTw()&&best%2==0)best--;
@@ -3756,9 +3768,38 @@ function lvSnapInit(){const S=$('#lvS');if(!S||S._sn)return;S._sn=1;let t=0,tm=0
 function lvSnap(on){LV.snap=!!on;lvPrefSet({snap:LV.snap});LV.z=1;lvLayout()}
 async function lvWake(on){try{if(on){if(navigator.wakeLock&&LV&&!LV.wake){LV.wake=await navigator.wakeLock.request('screen');LV.wake.addEventListener('release',()=>{if(LV)LV.wake=null})}}else if(LV&&LV.wake){await LV.wake.release();LV.wake=null}}catch(e){dbg(e)}}
 function lvKeep(on){LV.keep=!!on;lvPrefSet({keep:LV.keep});lvWake(LV.keep)}
-/* تدوير الشاشة: نثبّت رقم الصفحة عند أول تغيّر للقياس ونعيده بعد اكتمال التخطيط (كان التمرير المتأخر يحسب صفحة خاطئة فيقفز إلى آخر صفحة) */
-let lvRz=0;window.addEventListener('resize',()=>{lvRcDrop();if(!LV||!LV.pdf)return;if(LV.cmL){if(innerWidth==LV.cmW){lvUnscroll();return}lvKbOff();LV.taT=0}if(LV.ta||Date.now()<(LV.taT||0))return;if(!LV.rzp)LV.rzp=LV.cur;clearTimeout(lvRz);lvRz=setTimeout(()=>{if(!LV)return;const p=LV.rzp;LV.rzp=0;if(p)LV.cur=p;if(lvFit()!==LV.lf){LV.z=1;lvLayout();return}if(LV.fz>1)lvStageReset();lvPads();LV.done.forEach(i=>LV.stale.add(i));lvPump();if(p)lvGo(p,false)},300)});
-document.addEventListener('visibilitychange',()=>{if(LV&&document.visibilityState=='hidden'){try{lvTaDone()}catch(e){}lvAnFlush()}if(LV&&LV.keep&&document.visibilityState=='visible')lvWake(true)});
+/* تغيّر حجم النافذة (تدوير، نافذة عائمة/منبثقة فوق التطبيق، شريط الحالة، لوحة الإشعارات…):
+   القاعدة: لا نغيّر ما يراه القارئ. نلتقط عند أول حدث: الصفحة + موضعك داخلها + التكبير ومركزه، وبعد استقرار القياس نعيدها كما كانت.
+   وضع «صفحة كاملة ⇄ تمرير متواصل» لا يُبدَّل إلا إذا بقي الشرط ~1 ثانية (النافذة المنبثقة تُغيّر القياس لحظياً ثم يرجع)،
+   وإن بُدِّل ثم رجع الوضع الأول نُعيد موضعه وتكبيره. مراقب بسيط يلتقط أي تغيّر فاته الحدث. */
+/* لقطة موضعك داخل الصفحة تُحدَّث مع كل تمرير، وتتوقف حالما يتغيّر قياس النافذة (حدث resize يصل بعد أن يتغيّر التخطيط فلا يصلح لالتقاط الموضع وقتها) */
+function lvRzSnap(){const L=LV;if(!L||L.rzp||L.lf||L.dir!='v'||!L.els||Math.abs(innerWidth-L.vw)>=2||Math.abs(innerHeight-L.vh)>=2)return;
+ const S=$('#lvS'),g=L.els[L.cur-1];if(!S||!g||!g.offsetHeight)return;
+ L.rzf={p:L.cur,f:(S.scrollTop+L.padT-g.offsetTop)/g.offsetHeight,x:S.scrollWidth>S.clientWidth+2?(S.scrollLeft+S.clientWidth/2)/S.scrollWidth:null}}
+function lvRzCap(){const L=LV;if(!L)return;L.rzs=null;
+ try{if(L.lf){const b=L.sb;if(b&&(L.fz||1)>1&&b.gr>b.gl&&b.gb>b.gt){const z=b.z;L.rzs={z,fx:((b.W/2-b.tx)/z-b.gl)/(b.gr-b.gl),fy:((b.H/2-b.ty)/z-b.gt)/(b.gb-b.gt)}}}}catch(e){dbg(e)}}
+function lvRzPos(f){const L=LV,S=$('#lvS');if(!L||!S||!f||L.lf||L.dir!='v')return;const n=f.p||L.cur,g=L.els[n-1];if(!g||!g.offsetHeight)return;L.cur=n;
+ S.scrollTop=Math.max(0,g.offsetTop-L.padT+f.f*g.offsetHeight);if(f.x!=null&&S.scrollWidth>S.clientWidth+2)S.scrollLeft=Math.max(0,f.x*S.scrollWidth-S.clientWidth/2)}
+function lvRzZoom(zs){const L=LV;if(!L||!zs||!L.lf)return;lvRefit(0);setTimeout(()=>{if(LV!==L||!L.lf||(L.fz||1)>1)return;const b=lvStageBase();if(!b||b.gr<=b.gl||b.gb<=b.gt)return;lvStageOn(b);lvStageApply(zs.z,b.W/2-zs.z*(b.gl+zs.fx*(b.gr-b.gl)),b.H/2-zs.z*(b.gt+zs.fy*(b.gb-b.gt)));lvStageSettle();lvPadSet()},90)}
+function lvRzDo(n){const L=LV;if(!L||!L.pdf){return}
+ const p=L.rzp,flip=lvFit()!==L.lf;
+ if(flip&&n<1){lvRz=setTimeout(()=>lvRzDo(n+1),700);return}
+ L.rzp=0;const f=L.rzf,zs=L.rzs;L.rzs=null;if(f&&f.p)L.cur=f.p;else if(p)L.cur=p;
+ const dw=Math.abs(innerWidth-(L.vw||0))>=2,dh=Math.abs(innerHeight-(L.vh||0))>=2;L.vw=innerWidth;L.vh=innerHeight;
+ if(flip){const k=L.rzk;L.rzk={lf:L.lf,p:L.cur,f,s:zs,t:Date.now()};L.rzf=null;lvLayout();
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(LV!==L)return;if(k&&k.lf===L.lf&&k.p===L.cur&&Date.now()-k.t<180000){if(k.f)lvRzPos(k.f);if(k.s)lvRzZoom(k.s)}}));return}
+ if(!dw&&!dh)return;
+ if(L.lf){L.rzf=null;if(L.fz>1)lvStageReset();lvPads();L.done.forEach(i=>L.stale.add(i));lvPump();if(L.cur)lvGo(L.cur,false);if(zs)lvRzZoom(zs);return}
+ lvPads();if(dw){L.done.forEach(i=>L.stale.add(i));lvPump()}
+ if(f){lvRzPos(f);requestAnimationFrame(()=>lvRzPos(f))}else if(p)lvGo(p,false);
+ lvScroll()}
+let lvRz=0;window.addEventListener('resize',()=>{lvRcDrop();if(!LV||!LV.pdf)return;if(LV.cmL){if(innerWidth==LV.cmW){lvUnscroll();return}lvKbOff();LV.taT=0}if(LV.ta||Date.now()<(LV.taT||0))return;
+ if(!LV.rzp&&LV.vw!=null&&Math.abs(innerWidth-LV.vw)<2&&Math.abs(innerHeight-LV.vh)<2&&lvFit()===LV.lf)return;
+ if(!LV.rzp){LV.rzp=LV.cur;lvRzCap()}
+ clearTimeout(lvRz);lvRz=setTimeout(()=>lvRzDo(0),300)});
+function lvRzChk(){const L=LV;if(!L||!L.pdf||L.rzp||L.ta||L.cmL||document.hidden)return;if(lvFit()!==L.lf||Math.abs(innerWidth-L.vw)>=2||Math.abs(innerHeight-L.vh)>=2)window.dispatchEvent(new Event('resize'))}
+setInterval(lvRzChk,1500);window.addEventListener('focus',()=>setTimeout(lvRzChk,350));window.addEventListener('pageshow',()=>setTimeout(lvRzChk,350));window.addEventListener('orientationchange',()=>setTimeout(lvRzChk,500));
+document.addEventListener('visibilitychange',()=>{if(LV&&document.visibilityState=='hidden'){try{lvTaDone()}catch(e){}lvAnFlush()}if(LV&&LV.keep&&document.visibilityState=='visible')lvWake(true);if(document.visibilityState=='visible')setTimeout(lvRzChk,350)});
 function lvSave(){if(!LV)return;try{sessionStorage.setItem('qmLV',JSON.stringify({id:LV.m.id,p:LV.cur}))}catch(e){}clearTimeout(LV.st);LV.st=setTimeout(()=>{if(!LV)return;const m=LV.m;if(m.lp!=LV.cur){m.lp=LV.cur;libPut(m)}},900)}
 function lvGoAsk(){if(!LV||$('#lvD')||!LV.pdf)return;const o=document.createElement('div');o.className='lvd';o.id='lvD';o.innerHTML=`<div class="lvdb"><b>اذهب إلى الصفحة</b><input id="lvGi" type="number" inputmode="numeric" min="1" max="${LV.np}" placeholder="رقم الصفحة (1-${LV.np})" onkeydown="if(event.key=='Enter')lvDOk()"><div class="row" style="gap:10px;margin-top:14px;flex-wrap:nowrap"><button type="button" class="g" style="flex:1" onclick="lvDX()">إلغاء</button><button type="button" style="flex:1" onclick="lvDOk()">انتقال</button></div></div>`;$('#libV').appendChild(o);setTimeout(()=>{const i=$('#lvGi');if(i)i.focus()},60)}
 const lvDX=()=>{const d=$('#lvD');if(d)d.remove()};
@@ -4032,7 +4073,7 @@ function hqRpR(P){const td=ymd(new Date());let f,t=td;
  let n=Math.round((Date.parse(t)-Date.parse(f))/864e5)+1;if(n>400){const d=new Date(t+'T12:00:00');d.setDate(d.getDate()-399);f=ymd(d);n=400}
  return{k:P.k,f,t,n}}
 /* الفترة الافتراضية للتقرير = الفترة المعروضة الآن في الصفحة */
-function hqRpFromPer(){const p=String(hqV.per),P=hqRpNew('w');if(p=='1')P.k='d';else if(p=='30')P.k='m';else if(p=='c'&&hqV.cf&&hqV.ct){P.k='c';P.f=hqV.cf;P.t=hqV.ct}return P}
+function hqRpFromPer(){const p=String(hqV.per),P=hqRpNew('w');if(p=='1')P.k='d';else if(p=='30')P.k='m';else if(p=='c'&&hqV.cf&&hqV.ct){P.k='c';P.f=hqV.cf;P.t=hqV.ct}else if(p=='all'){const R=hqPerRg();P.k='c';P.f=R.f;P.t=R.t}return P}
 function hqRpSet(P,k,v){if(v===undefined){if(HQ_RPK.some(x=>x[0]==k))P.k=k;return}if(!HQ_DRX.test(v||''))return;const td=ymd(new Date());if(v>td)v=td;if(k=='f'){P.f=v;if(!HQ_DRX.test(P.t||'')||P.t<v)P.t=v}else{P.t=v;if(!HQ_DRX.test(P.f||'')||P.f>v)P.f=v}}
 const hqRpUi=(P,fn)=>`<div class="hqch hqxc hqrp" style="padding:4px 0">${HQ_RPK.map(([k,a,b])=>`<button type="button" class="${P.k==k?'on':'g'}" onclick="${fn}('${k}')">${hqT(a,b)}</button>`).join('')}</div>`
  +(P.k=='c'?`<div class="hqcd" style="padding:2px 0 6px"><label><span class="m">${hqT('من','From')}</span><input type="date" value="${esc(P.f||'')}" max="${ymd(new Date())}" onchange="${fn}('f',this.value)"></label><label><span class="m">${hqT('إلى','To')}</span><input type="date" value="${esc(P.t||'')}" max="${ymd(new Date())}" onchange="${fn}('t',this.value)"></label></div>`:'');
@@ -4346,6 +4387,8 @@ function hqAtAll(gid,d){const g=hqGrp(gid);if(!g)return;g.att=g.att||{};const a=
 function hqAtClr(gid,d){const g=hqGrp(gid);if(!g)return;ask(hqT('مسح تسجيل حضور هذا اليوم؟ (يبقى من سمّع حاضراً تلقائياً)','Clear this day\'s attendance marks? (Students who recited stay present automatically)'),()=>{if(g.att)delete g.att[d];save();hqAtRefresh()},hqT('نعم، امسح','Yes, clear'))}
 function hqAtNav(n){const td=ymd(new Date()),x=new Date(hqAtDate()+'T12:00:00');x.setDate(x.getDate()+n);const d=ymd(x);hqV.ad=d>=td?td:d;hqAtRefresh()}
 function hqAtToday(){hqV.ad=ymd(new Date());hqAtRefresh()}
+/* فتح ملف الطالب مباشرة (من صف الحضور وغيره): نفس تنقّل بقية القوائم + رجوع لأعلى الصفحة */
+function hqStOpen(gid,sid){hqV.g=gid;hqV.v='s';hqV.s=sid;draw();window.scrollTo(0,0)}
 function hqAtGo(gid){hqV.v='g';hqV.g=gid;hqV.gt='at';hqV.ad=ymd(new Date());draw();window.scrollTo(0,0)}
 function hqAtRefresh(){const g=hqGrp(hqV.g),el=$('#hvat');if(g&&el&&tab=='hq'&&hqV.v=='g'&&(hqV.gt||'st')=='at')el.outerHTML=hqAtView(g);else draw()}
 function hqAtCnt(C,d){const c={p:0,l:0,e:0,a:0,u:0};(C.g.st||[]).forEach(s=>{const x=hqAtOf(C,s,d).s;c[x||'u']++});return c}
@@ -4354,7 +4397,7 @@ function hqAtDayChip(g,d){const off=(g.off||[]).find(x=>x&&x.d==d);if(off)return
 const hqDots=a=>`<span class="hvdots">${a.map(x=>`<i class="${x}"></i>`).join('')}</span>`;
 function hqAtRow(C,s,d){const g=C.g,o=hqAtOf(C,s,d),A=hqAtSt(C,s,10);
  const seg=HQ_AS.map(([k,a,b,ic])=>`<button type="button" class="s${k}${o.s==k?' on':''}${o.s==k&&o.auto?' au':''}" onclick="hqAtSet(${g.id},${s.id},'${d}','${k}')" aria-pressed="${o.s==k}">${svg(ic)}<span>${hqT(a,b)}</span></button>`).join('');
- return `<div class="hva"><div class="hvah">${hqAv(s)}<span class="hvn"><b>${esc(s.n)}</b>${hqDots(A.dots)}</span><span class="hvrt"><b>${A.rate==null?'—':A.rate+'%'}</b><small>${A.streak?svg('flame')+' '+A.streak:hqT('نسبة الحضور','Attendance')}</small></span></div>${o.auto?`<div class="m hvau">${hqT('حاضر تلقائياً لأنه سمّع اليوم — اضغط «حاضر» لتثبيته','Present automatically (recited today) — tap Present to confirm')}</div>`:''}<div class="hvsg">${seg}</div></div>`}
+ return `<div class="hva"><div class="hvah"><button type="button" class="hvbt hvlk" onclick="hqStOpen(${g.id},${s.id})" aria-label="${hqT('فتح ملف الطالب: ','Open student profile: ')}${esc(s.n)}">${hqAv(s)}<span class="hvn"><b>${esc(s.n)}</b>${hqDots(A.dots)}</span><span class="ch">${svg('chev')}</span></button><span class="hvrt"><b>${A.rate==null?'—':A.rate+'%'}</b><small>${A.streak?svg('flame')+' '+A.streak:hqT('نسبة الحضور','Attendance')}</small></span></div>${o.auto?`<div class="m hvau">${hqT('حاضر تلقائياً لأنه سمّع اليوم — اضغط «حاضر» لتثبيته','Present automatically (recited today) — tap Present to confirm')}</div>`:''}<div class="hvsg">${seg}</div></div>`}
 function hqAtView(g){const L=g.st||[],d=hqAtDate(),C=hqCtx(g,30),td=ymd(new Date()),w=new Date(d+'T12:00:00'),c=hqAtCnt(C,d);
  const dn=hqT(HQ_DN[w.getDay()],['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][w.getDay()]);
  const chips=[['p',c.p],['l',c.l],['e',c.e],['a',c.a],['u',c.u]].map(([k,n])=>`<span class="hvc c${k}"><b>${n}</b>${k=='u'?hqT('غير مسجّل','Unmarked'):hqT(HQ_AS.find(x=>x[0]==k)[1],HQ_AS.find(x=>x[0]==k)[2])}</span>`).join('');
@@ -4390,9 +4433,10 @@ function hqRank(g){const m=hqV.rkm||'pg',R=hqRkRows(g,m),mx=Math.max(1,...R.map(
 Object.assign(IC,{link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'});
 /* ----- مكوّنات صغيرة مشتركة ----- */
 const hqStrip=a=>`<div class="hzst">${a.map(([n,l,oc])=>`<div class="hzsi"${oc?` onclick="${oc}" role="button" tabindex="0"`:''}><b>${hqLtr(n)}</b><span>${l}</span></div>`).join('')}</div>`;
-const hqAcOpen=k=>!!(hqV.ac&&hqV.ac[k]);
-function hqAcT(k,el){hqV.ac=hqV.ac||{};hqV.ac[k]=hqV.ac[k]?0:1;const c=el&&el.closest('.hzac');if(c){c.classList.toggle('open',!!hqV.ac[k]);el.setAttribute('aria-expanded',hqV.ac[k]?'true':'false')}}
-const hqAcc=(k,title,sum,body)=>`<div class="c hzac${hqAcOpen(k)?' open':''}"><button type="button" class="hzah" onclick="hqAcT('${k}',this)" aria-expanded="${hqAcOpen(k)}"><b>${title}</b><span class="hzas">${sum}</span><span class="ch">${svg('chev')}</span></button><div class="hzab">${body}</div></div>`;
+/* حالة الطيّ: ما ضغطه المستخدم يُحفظ؛ وإن لم يضغط بعد يُفتح القسم افتراضياً إذا طُلب (def) */
+const hqAcOpen=(k,def)=>hqV.ac&&k in hqV.ac?!!hqV.ac[k]:!!def;
+function hqAcT(k,el){hqV.ac=hqV.ac||{};const c=el&&el.closest('.hzac'),on=c?!c.classList.contains('open'):!hqAcOpen(k);hqV.ac[k]=on?1:0;if(c){c.classList.toggle('open',on);el.setAttribute('aria-expanded',on?'true':'false')}}
+const hqAcc=(k,title,sum,body,def)=>`<div class="c hzac${hqAcOpen(k,def)?' open':''}"><button type="button" class="hzah" onclick="hqAcT('${k}',this)" aria-expanded="${hqAcOpen(k,def)}"><b>${title}</b><span class="hzas">${sum}</span><span class="ch">${svg('chev')}</span></button><div class="hzab">${body}</div></div>`;
 function hqWaOpenG(id){const g=hqGrp(id);if(g&&g.wa)hqWaOpen(g.wa)}
 /* ----- صف طالب داخل المجموعة ----- */
 function hqSc(g,s,dy,td,rk){const x=hqSum(s,hqV.per),jz=hqJz(s,hqV.rv),cur=hqCur(s,hqV.rv,jz),p=cur?hqPct(cur.d,cur.t):0,ac=hqAtChip(g,s,td);
@@ -4424,19 +4468,42 @@ function hqStDay(g,s){const td=ymd(new Date()),C=hqCtx(g,1),o=hqAtOf(C,s,td),ab=
  +`<button type="button" class="hzadd" onclick="hqEntOpen(${g.id},${s.id},0)"${ab?' disabled':''}>${svg('plus')} ${hqT(hqW('إنجاز جديد','مراجعة جديدة'),hqV.rv?'New review':'New session')}</button>`
  +(ab?`<div class="m hzabn">${hqT(ab=='a'?'الطالب غائب اليوم — لا يمكن تسجيل إنجاز.':'الطالب غائب بعذر اليوم — لا يمكن تسجيل إنجاز.',ab=='a'?'Absent today — cannot log a session.':'Excused today — cannot log a session.')}</div>`:'')+`</div>`}
 /* ----- صفحة الطالب ----- */
+/* ===== سجل الغياب: تواريخ الغياب (a) والغياب بعذر (e) لطالب، من الأحدث للأقدم =====
+   days: عدد الأيام للخلف (الافتراضي 90) أو فترة {f,t} (مثل ناتج hqRpR/hqPerRg). كل عنصر: {d:'2026-11-19', k:'a'|'e', dn:'الخميس', l:'الخميس 2026-11-19'} */
+function hqAbsDates(g,sid,days){const td=ymd(new Date());let f,t=td;
+ if(days&&typeof days=='object'&&days.f&&days.t){f=days.f;t=days.t>td?td:days.t}
+ else{const n=Math.max(1,Math.min(400,Math.round(+days)||90)),d=new Date();d.setDate(d.getDate()-(n-1));f=ymd(d)}
+ const A=g&&g.att||{},out=[];Object.keys(A).forEach(d=>{const k=A[d]&&A[d][sid];if((k=='a'||k=='e')&&d>=f&&d<=t)out.push({d,k})});
+ out.sort((x,y)=>x.d<y.d?1:x.d>y.d?-1:0);
+ return out.map(x=>{const w=new Date(x.d+'T12:00:00'),i=isNaN(w)?-1:w.getDay();x.dn=i<0?'':hqT(HQ_DN[i],HQ_DNE[i]);x.l=(x.dn?x.dn+' ':'')+x.d;return x})}
+const hqDyW=n=>hqT(n==1?'يوم واحد':n==2?'يومان':n<=10?n+' أيام':n+' يوماً',n+(n==1?' day':' days'));
+/* نافذة سجل الغياب في ملف الطالب: الفترة المختارة إن كانت أوسع من يوم، وإلا آخر 90 يوماً */
+function hqAbWin(){const p=String(hqV.per);
+ if(p=='all')return{w:400,lbl:hqT('كل المدة المسجّلة','All recorded time')};
+ if(p=='7'||p=='30'||(p=='c'&&hqV.cf&&hqV.ct)){const R=hqPerRg();return{w:R,lbl:hqRpLbl(R)}}
+ return{w:90,lbl:hqT('آخر 90 يوماً','Last 90 days')}}
+const hqAbChip=(x,cls)=>`<span class="hvabc ${x.k}${cls?' '+cls:''}"><i></i>${esc(x.dn)} ${hqLtr(x.d)}${x.k=='e'?' • '+hqT('بعذر','Excused'):''}</span>`;
+function hqAbT(el){const c=el&&el.closest('.hvab');if(!c)return;const on=c.classList.toggle('all');el.textContent=on?el.dataset.l:el.dataset.m;el.setAttribute('aria-expanded',on?'true':'false')}
+/* قسم «سجل الغياب»: ملخص بالعدد + شرائح التواريخ (أول lim ثم «عرض الكل») */
+function hqAbSec(g,s,W,lim){lim=lim||6;const L=hqAbsDates(g,s.id,W.w),a=L.filter(x=>x.k=='a').length,e=L.length-a;
+ const sm=!L.length?`<div class="m hvab0">${hqT('لا يوجد غياب مسجّل','No absence recorded')}</div>`
+  :`<div class="hvabs">${a?`<span class="a">${hqT('غاب','Absent')} <b>${hqDyW(a)}</b></span>`:`<span class="a0">${hqT('لا غياب بدون عذر','No unexcused absence')}</span>`}${e?`<span class="e">${hqT('بعذر','Excused')} <b>${hqDyW(e)}</b></span>`:''}</div>`;
+ return `<div class="hvab"><div class="hvabh"><b>${hqT('سجل الغياب','Absence log')}</b><span class="m">${W.lbl}</span></div>${sm}`
+  +(L.length?`<div class="hvabl">${L.map((x,i)=>hqAbChip(x,i>=lim?'x':'')).join('')}</div>`:'')
+  +(L.length>lim?`<button type="button" class="g hvabm" onclick="hqAbT(this)" aria-expanded="false" data-m="${esc(hqT('عرض الكل','Show all')+' ('+L.length+')')}" data-l="${esc(hqT('عرض أقل','Show less'))}">${esc(hqT('عرض الكل','Show all')+' ('+L.length+')')}</button>`:'')+`</div>`}
 function hqStudent(g,s){const x=hqSum(s,hqV.per),xa=hqSum(s,'all'),L=(s.log||[]).filter(e=>hqIn(e,hqV.per)).slice().sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:b.id-a.id),dy=hqDayState(g),td=ymd(new Date());
  const jz=hqJz(s,hqV.rv),cur=hqCur(s,hqV.rv,jz),avg=xa.n?xa.pg/xa.n:0,full=jz.filter((z,i)=>i&&z.r==0).length,q=hqQp(jz.cov),
   last=xa.last?hqT(hqW('آخر إنجاز','آخر مراجعة'),hqV.rv?'Last review':'Last session')+': '+hqDayL(xa.last):hqT(hqW('لا إنجازات بعد','لا مراجعات بعد'),hqV.rv?'No reviews yet':'No sessions yet'),
-  A=hqAtSt(hqCtx(g,30),s,14),
+  A=hqAtSt(hqCtx(g,30),s,14),AW=hqAbWin(),AB=hqAbSec(g,s,AW),abAny=hqAbsDates(g,s.id,AW.w).some(q=>q.k=='a'),
   atSum=A.n?(A.rate==null?'—':A.rate+'%')+' • '+hqT('حاضر','Present')+' '+(A.p+A.l)+' • '+hqT('غائب','Absent')+' '+A.a:hqT('لا أيام دوام بعد','No class days yet'),
-  atBody=(A.n?`<div class="hvac1"><span class="hvring" style="--p:${A.rate==null?0:A.rate}"><b>${A.rate==null?'—':A.rate+'%'}</b></span><span class="hvstt"><span class="sp2"><b>${A.p}</b>${hqT('حاضر','Present')}</span><span class="sl"><b>${A.l}</b>${hqT('متأخر','Late')}</span><span class="se"><b>${A.e}</b>${hqT('بعذر','Excused')}</span><span class="sa"><b>${A.a}</b>${hqT('غائب','Absent')}</span></span></div>${hqDots(A.dots)}${A.streak?`<div class="hvsk">${svg('flame')}<span>${hqT(A.streak+(A.streak==1?' يوم متواصل':' أيام متواصلة'),A.streak+(A.streak==1?' day in a row':' days in a row'))}</span></div>`:''}`:`<div class="m" style="margin:4px 0 8px">${hqT('لا أيام دوام مسجّلة بعد. حدّد أيام دوام المجموعة أو سجّل حضوراً.','No class days yet. Set the group\'s class days or mark attendance.')}</div>`)
-   +`<div class="row" style="gap:8px;flex-wrap:nowrap"><button type="button" class="g hvgo" style="flex:1" onclick="hqAtGo(${g.id})">${svg('calendar')} ${hqT('تسجيل الحضور','Take attendance')}</button><button type="button" class="g hvgo" style="flex:1" onclick="hqAROpen(${g.id},${s.id})">${svg('file')} ${hqT('تقرير الحضور','Attendance report')}</button></div>`;
+  atBody=(A.n?`<button type="button" class="hvbt hvtap" onclick="hqAROpen(${g.id},${s.id})" aria-label="${hqT('تقرير الحضور','Attendance report')}"><span class="hvac1"><span class="hvring" style="--p:${A.rate==null?0:A.rate}"><b>${A.rate==null?'—':A.rate+'%'}</b></span><span class="hvstt"><span class="sp2"><b>${A.p}</b>${hqT('حاضر','Present')}</span><span class="sl"><b>${A.l}</b>${hqT('متأخر','Late')}</span><span class="se"><b>${A.e}</b>${hqT('بعذر','Excused')}</span><span class="sa"><b>${A.a}</b>${hqT('غائب','Absent')}</span></span></span>${hqDots(A.dots)}</button>${A.streak?`<div class="hvsk">${svg('flame')}<span>${hqT(A.streak+(A.streak==1?' يوم متواصل':' أيام متواصلة'),A.streak+(A.streak==1?' day in a row':' days in a row'))}</span></div>`:''}`:`<div class="m" style="margin:4px 0 8px">${hqT('لا أيام دوام مسجّلة بعد. حدّد أيام دوام المجموعة أو سجّل حضوراً.','No class days yet. Set the group\'s class days or mark attendance.')}</div>`)
+   +AB+`<div class="row" style="gap:8px;flex-wrap:nowrap"><button type="button" class="g hvgo" style="flex:1" onclick="hqAtGo(${g.id})">${svg('calendar')} ${hqT('تسجيل الحضور','Take attendance')}</button><button type="button" class="g hvgo" style="flex:1" onclick="hqAROpen(${g.id},${s.id})">${svg('file')} ${hqT('تقرير الحضور','Attendance report')}</button></div>`;
  return hqBar(esc(g.n),"hqV.v='g';draw()",hqEdIc(`hqSEdit(${g.id},${s.id})`)+hqIc2(g.id,s.id))
  +`<div class="hzh hzs2"><div class="hzh1"><span class="hzr" style="--p:${q}">${hqAv(s,'big')}</span><span class="hzn"><div class="hqnm"><b class="hzt1">${esc(s.n)}</b>${hqBadge(s,dy,td)}</div><div class="m">${last}</div><div class="hzchs">${full?`<span class="hzch">${hqKindT(full)}</span>`:''}${q?`<span class="hzch">${q}% ${hqT('من المصحف','of the Quran')}</span>`:''}</div></span></div>${hqCurCard(g,s,cur,avg)}</div>`
  +hqStDay(g,s)+hqPerBar()
  +hqStrip([[hqN(x.pg,x.ap),hqLb(x.pg,'p'),`hqLists('p',${g.id},${s.id})`],[hqN(x.jz),hqLb(x.jz,'j'),`hqLists('j',${g.id},${s.id})`],[hqN(x.sr),hqLb(x.sr,'s'),`hqLists('s',${g.id},${s.id})`],[x.n,hqLb(x.n,'n')]])
  +(x.n?`<div class="m hzavg">${hqT(x.nd+' يوم • المتوسط '+hqN(Math.round(x.pg/x.n*10)/10)+' صفحة للجلسة',x.nd+' days • average '+hqN(Math.round(x.pg/x.n*10)/10)+' pages per session')}</div>`:'')
- +hqAcc('at',hqT('الحضور والدوام','Attendance'),atSum,atBody)
+ +hqAcc('at',hqT('الحضور والدوام','Attendance'),atSum,atBody,abAny)
  +hqAcc('jz',hqV.rv?hqT('مراجعة الأجزاء','Juz review'):hqT('تقدّم الأجزاء','Juz progress'),hqT(full+' من 30 مكتمل',full+' of 30 complete'),hqJzGridIn(g,s,jz,cur))
  +`<div class="hzsec"><b>${hqT(hqV.rv?'سجل المراجعات':'سجل الإنجازات',hqV.rv?'Review log':'Progress log')}</b><span class="m">${L.length}</span></div>`+hqLog(g,s,L)+'<div style="height:24px"></div>'}
 /* ===== تقرير الحضور والدوام (PDF / نص): مجموعة • كل المجموعات • طالب — يوم / أسبوع / شهر / أخرى ===== */
@@ -4460,7 +4527,10 @@ ${all?'':`<div class="m" style="margin-top:8px">${hqT('الطالب','Student')}
 <button type="button" class="g" onclick="$('#sh').innerHTML=''">${hqT('إغلاق','Close')}</button>`);hqARPrev()}
 function hqARPrev(){const p=$('#hqarp');if(!p)return;const D=hqARData();if(!D){p.innerHTML=`<div class="m">${hqT('لا طلاب في الاختيار الحالي.','No students in the current selection.')}</div>`;return}
  const T=hqARTot(D),k=D.G.reduce((a,x)=>a+x.sts.length,0);
- p.innerHTML=`<b>${hqRpLbl(D.R)}</b><div class="m">${D.all?D.G.length+' '+hqT('مجموعة','groups')+' • ':''}${k} ${hqT('طالب','students')}</div><div class="hqarc">${['p','l','e','a'].map(c=>`<span class="c${c}"><b>${T[c]}</b>${hqAtT(c)}</span>`).join('')}<span class="cr"><b>${T.rate==null?'—':T.rate+'%'}</b>${hqT('النسبة','Rate')}</span></div>`+(T.p+T.l+T.e+T.a?'':`<div class="m" style="color:var(--bad)">${hqT('لا حضور مسجّل في هذه الفترة (سيصدر التقرير بلا بيانات).','No attendance recorded in this period (the report will be empty).')}</div>`)}
+ p.innerHTML=`<b>${hqRpLbl(D.R)}</b><div class="m">${D.all?D.G.length+' '+hqT('مجموعة','groups')+' • ':''}${k} ${hqT('طالب','students')}</div><div class="hqarc">${['p','l','e','a'].map(c=>`<span class="c${c}"><b>${T[c]}</b>${hqAtT(c)}</span>`).join('')}<span class="cr"><b>${T.rate==null?'—':T.rate+'%'}</b>${hqT('النسبة','Rate')}</span></div>`+(T.p+T.l+T.e+T.a?'':`<div class="m" style="color:var(--bad)">${hqT('لا حضور مسجّل في هذه الفترة (سيصدر التقرير بلا بيانات).','No attendance recorded in this period (the report will be empty).')}</div>`)+hqARAbs(D)}
+/* تواريخ غياب الطالب (وبعذر) كاملة بنفس فترة التقرير — عند اختيار طالب واحد */
+function hqARAbs(D){if(!D||!D.one)return'';const m=D.G[0],x=m.sts[0];if(!x)return'';const L=hqAbsDates(m.g,x.s.id,D.R);
+ return `<div class="hvab all" style="margin-top:8px"><div class="hvabh"><b>${hqT('أيام الغياب','Absent days')}</b><span class="m">${L.length?hqDyW(L.length):''}</span></div>`+(L.length?`<div class="hvabl" style="max-height:28vh;overflow:auto">${L.map(q=>hqAbChip(q)).join('')}</div>`:`<div class="m hvab0">${hqT('لا يوجد غياب مسجّل','No absence recorded')}</div>`)+`</div>`}
 const HQ_ACL={p:'#2e7d32',l:'#e08a00',e:'#1e6fd0',a:'#d13b3b',u:'#777'};
 const hqAcS=k=>`<b style="color:${HQ_ACL[k||'u']}">${k?hqAtT(k):'—'}</b>`;
 const HQ_DNE=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];

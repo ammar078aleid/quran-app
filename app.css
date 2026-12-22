@@ -574,7 +574,8 @@ nav{left:8px;right:8px;padding:5px;gap:0}nav button{min-width:0;font-size:10.5px
 .lvnt{position:absolute;z-index:6;left:50%;bottom:calc(140px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#000c;color:#fff;padding:9px 18px;border-radius:20px;font-size:13.5px;font-weight:600;white-space:nowrap;transition:opacity .35s}.lvnt.out{opacity:0}
 /* تلوين «ورقي/مريح للعين»: طبقة ضرب (multiply) ملتصقة بحدود الصفحة نفسها (.lvi) فوق الكانفس والبلاط وتحت التعليقات والنص،
    لا بإطار التمرير (.lvg) ولا بخلفية القارئ؛ لذلك تبقى منطبقة 100% على الصفحة عند التكبير (.lvi يتحوّل بـ transform) ومع عرض صفحتين.
-   .lvi معزولة (isolation) فلا يتأثر المزج بما حولها، وكل ما فوق الطبقة (z-index:2) لا يُلوَّن. */
+   .lvi معزولة (isolation) فلا يتأثر المزج بما حولها. مهم: لا نعطي .lva/.lvlv/.textLayer أي z-index هنا؛ لأن z-index على .lva يجعلها سياق تكديس مستقلاً
+   فيُعزل مزج (multiply) أقلام التظليل ويرجع مزجاً عادياً يبهّت النص تحت الألوان الداكنة. طبقة اللون فوق الكل بمزج multiply فتبقى الألوان متناسقة. */
 .lv.bg-paper{--lvt:#f1e6c8}.lv.bg-eye{--lvt:#d4ebcf}
 .lv.bg-paper .lvs{background:#d9ccaa}.lv.bg-eye .lvs{background:#a8c9a6}
 .lv.bg-paper .lvs.v:not(.fit) .lvg,.lv.bg-eye .lvs.v:not(.fit) .lvg{background:var(--lvt)!important}
@@ -583,7 +584,8 @@ nav{left:8px;right:8px;padding:5px;gap:0}nav button{min-width:0;font-size:10.5px
 .lv.bg-paper .lvi::before,.lv.bg-eye .lvi::before{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;background:var(--lvt);mix-blend-mode:multiply}
 .lv.bg-paper .lvi>canvas:not(.lvtile),.lv.bg-eye .lvi>canvas:not(.lvtile){position:relative;z-index:0}
 .lv.bg-paper .lvi>canvas.lvtile,.lv.bg-eye .lvi>canvas.lvtile{z-index:0}
-.lv.bg-paper .lvi .textLayer,.lv.bg-eye .lvi .textLayer,.lv.bg-paper .lvi .lva,.lv.bg-eye .lvi .lva,.lv.bg-paper .lvi .lvlv,.lv.bg-eye .lvi .lvlv{z-index:2}
+/* الوضع الليلي: الصفحة سوداء فمزج multiply يُخفي التظليل ويعتّم النص الأبيض تحت الألوان الداكنة؛ نستعمل مزجاً عادياً بشفافية التظليل نفسها فيظهر التظليل ويبقى النص فاتحاً */
+.lv.bg-night .lva>g,.lv.bg-night .lvlv{mix-blend-mode:normal!important}
 .lv.bg-night .lvs{background:#000}.lv.bg-night .lvg{background:#000!important}.lv.bg-night .lvg canvas{filter:invert(1) hue-rotate(180deg)}.lv.bg-night .lvg::before{color:#ffffff22}
 .lvbk{position:absolute;inset:0;z-index:7;background:#0009;opacity:0;pointer-events:none;transition:opacity .2s}.lvbk.open{opacity:1;pointer-events:auto}
 .lvp{position:absolute;z-index:8;inset-inline:0;bottom:0;background:#1a1b21;color:#fff;border-radius:24px 24px 0 0;padding:10px 16px calc(18px + env(safe-area-inset-bottom,0px));transform:translateY(105%);transition:transform .26s ease;max-height:84%;overflow:auto;box-shadow:0 -10px 40px #0008}.lvp.open{transform:none}
@@ -1267,6 +1269,19 @@ body.nbfs .lkb{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 .hva{margin:8px 14px;padding:10px 10px 8px;border-radius:18px;background:var(--card);border:1px solid color-mix(in srgb,var(--pri) 9%,var(--bd));box-shadow:var(--sh1)}
 .hvah{display:flex;align-items:center;gap:10px}.hvah .hqa{width:42px;height:42px}.hvn{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.hvn b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hvrt{display:flex;flex-direction:column;align-items:center;min-width:48px;line-height:1.2}.hvrt b{font-size:16px}.hvrt small{color:var(--mut);font-size:11px;display:flex;align-items:center;gap:2px}.hvrt small .ic{width:12px;height:12px;color:#e8731a}
+/* أزرار شفافة داخل بطاقات الحضور: اسم/صورة الطالب (يفتح ملفه) والعدادات (تفتح التقرير) — بلا خلفية الزر الافتراضية ولا تداخل مع أزرار الحالة أسفلها */
+.hvbt{margin:0;padding:0;min-height:0;background:transparent!important;color:inherit!important;border:0;box-shadow:none!important;border-radius:12px;text-align:start;font:inherit}.hvbt:active{transform:none}
+.hvlk{flex:1;min-width:0;display:flex;align-items:center;gap:10px}.hvlk .ch{flex:none;display:inline-flex;color:var(--mut)}
+.hvtap{display:block;width:100%}.hvtap .hvdots{margin-top:2px}
+/* سجل الغياب بملف الطالب */
+.hvab{margin:10px 0 8px;padding-top:10px;border-top:1px dashed var(--bd)}.hvabh{display:flex;align-items:center;justify-content:space-between;gap:8px}.hvabh b{font-size:14px}.hvabh .m{font-size:11.5px}
+.hvabs{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;margin:6px 0 2px;font-size:13px}.hvabs b{font-size:16px}.hvabs .a b{color:var(--aa)}.hvabs .e b{color:var(--ae)}.hvabs .a0{color:var(--ap)}
+.hvab0{margin:6px 0 2px;color:var(--ap)}
+.hvabl{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.hvabc{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:12.5px;line-height:1.3;background:color-mix(in srgb,var(--aa) 9%,transparent);border:1px solid color-mix(in srgb,var(--aa) 30%,transparent)}
+.hvabc.e{background:color-mix(in srgb,var(--ae) 9%,transparent);border-color:color-mix(in srgb,var(--ae) 30%,transparent)}
+.hvabc i{width:8px;height:8px;border-radius:50%;background:var(--aa);flex:none}.hvabc.e i{background:var(--ae)}
+.hvab:not(.all) .hvabc.x{display:none}.hvabm{width:100%;margin:4px 0 6px;padding:7px 12px;font-size:13px}
 .hvdots{display:flex;gap:4px;align-items:center;min-height:9px}.hvdots i{width:9px;height:9px;border-radius:50%;background:color-mix(in srgb,var(--mut) 28%,transparent);display:inline-block}
 .hvdots i.p{background:var(--ap)}.hvdots i.l{background:var(--al)}.hvdots i.e{background:var(--ae)}.hvdots i.a{background:var(--aa)}
 .hvau{margin:6px 2px 0;font-size:11.5px;color:var(--ap)}
