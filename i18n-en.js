@@ -9,3 +9,5 @@ Object.assign(EN,{"لا توجد تذكيرات تحتاج تنفيذاً الآ
 Object.assign(EN,{"إشعار يومي": "Daily notification", "وقت الإشعار اليومي": "Daily notification time", "«إشعار يومي»: يصلك إشعار في الوقت الذي تحدده حتى والتطبيق مغلق، ولا يصلك إن كنت قد أنجزت ما يخصّه اليوم. يلزم السماح بالإشعارات.": "\"Daily notification\": you get a notification at the time you choose even when the app is closed, and not if you have already done it today. Notifications must be allowed.", "«إشعار يومي»: يعمل خارج التطبيق على نسخة الأندرويد فقط.": "\"Daily notification\": works outside the app on the Android version only."});
 
 Object.assign(EN,{"الرئيسية":"Home","تم":"Done"});
+
+Object.assign(EN,{"الملف غير موجود في مكتبتك":"File not found in your library"});

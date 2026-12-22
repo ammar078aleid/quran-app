@@ -45,11 +45,19 @@ function homeHero(){const n=new Date(),d=due(),td=S.logs.filter(l=>l.date==ymd(n
  gr=h<5?'ليلة مباركة':h<12?'صباح الخير':h<17?'نهارك سعيد':h<20?'مساء الخير':'مساء النور',nm=((prof().name||'').trim().split(' ')[0])||'';
  const dk=ymd(n)+S.lang;if(!homeHero.c||homeHero.c.k!=dk){let hj='',gd='';try{const en=S.lang=='en';hj=n.toLocaleDateString(en?'en-u-ca-islamic-umalqura-nu-latn':'ar-SA-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'long',year:'numeric'});gd=n.toLocaleDateString(en?'en-US':'ar-SY-u-nu-latn',{weekday:'long',day:'numeric',month:'long'})}catch(e){}homeHero.c={k:dk,hj,gd}}const{hj,gd}=homeHero.c;
  return `<section class="bento"><div class="bt hi"><div class="hr-g">${gr}${nm?'، '+esc(nm):''}</div><div class="hr-d">${hj}</div><div class="hr-m">${gd}</div></div><div class="bt rg"><div class="ring"><svg viewBox="0 0 80 80"><circle class="rb" cx="40" cy="40" r="34"/><circle class="rf" cx="40" cy="40" r="34" stroke-dasharray="${(213.6*pct/100).toFixed(1)} 213.6"/></svg><b>${pct}%</b></div><span>إنجاز اليوم</span></div><div class="bt s1"><b>${d.length}</b><span>مهام متبقية</span></div><div class="bt s2"><b>${st}</b><span>يوم متواصل</span></div></section>`}
+/* «تابع القراءة» على الشاشة الرئيسية: من مؤشر qmLast (يُكتب في libPut). نفس تصميم بطاقة المكتبة. */
+function homeResume(){try{const c=JSON.parse(localStorage.getItem('qmLast')||'null');if(!c||!c.id||!(c.lp>1)||!c.np||c.lp>=c.np)return '';
+ if(typeof libLoaded!='undefined'&&libLoaded&&!libM.some(x=>x.id==c.id&&!x.trashAt))return '';
+ const doc=c.np==101,pc=Math.max(1,Math.min(99,Math.round(doc?c.lp-1:c.lp/c.np*100)));
+ return `<div class="lbR hRs" role="button" tabindex="0" onclick="homeResumeGo('${esc(c.id)}')"><div class="hRi">${qic('notebook')}</div><div class="lbRi"><span class="lbRk">تابع القراءة</span><b>${esc(String(c.n||'').replace(/\.[^.]{1,5}$/,''))}</b><span class="m">${doc?'وثيقة Word':'صفحة '+c.lp+' من '+c.np}</span><div class="lbRp"><i class="lbRb"><b style="width:${pc}%"></b></i><em>${pc}%</em></div></div><span class="hRg" aria-hidden="true">${svg('lbL')}</span></div>`}catch(e){return ''}}
+async function homeResumeGo(id){try{if(!libLoaded)await libLoad();const m=libM_(id);if(!m||m.trashAt){try{localStorage.removeItem('qmLast')}catch(e){}toast('الملف غير موجود في مكتبتك');draw();return}await libOpen(id)}catch(e){dbg(e)}}
+/* هيكل تحميل ثابت (بلا حركة) بنفس أبعاد البطاقات */
+function skelCards(n){return `<div class="skl" aria-hidden="true"><i class="skb sk1"></i><i class="skb sk2"></i><div class="sklg">${'<div class="skc"><i class="skb"></i><i class="skb s"></i><i class="skb s2"></i></div>'.repeat(n)}</div></div>`}
 function homeQA(){const A=[['qAdd=!qAdd;draw()','plus','مهمة جديدة',qAdd],["go('rv')",'cal','المراجعة'],["go('ex')",'pen','اختبار'],["go('jm')",'grid','الأجزاء'],['qTim=!qTim;draw()','timer','المؤقت',qTim],["nbCur=0;go('nb')",'notebook','الدفتر']];
  return `<div class="qa">${A.map(a=>`<button type="button" class="${a[3]?'on':''}" onclick="${a[0]}">${qic(a[1])}<span>${a[2]}</span></button>`).join('')}</div>`}
 function home(){
  const d=due();
- return `${remBox()}${homeHero()}${homeQA()}<div class="c${qTim?'':' hid'}" id="tbox">${tbox()}</div>
+ return `${remBox()}${homeHero()}${homeResume()}${homeQA()}<div class="c${qTim?'':' hid'}" id="tbox">${tbox()}</div>
  ${qAdd?`<div class="c frm"><b>مهمة جديدة</b>
  <div class="row" style="flex-wrap:nowrap;gap:6px"><input id="ts" value="${esc(pkTgt?'':pkSum())}" placeholder="اكتب المهمة أو اختر: سور / أجزاء / صفحات" autocomplete="off" oninput="selClear()" style="flex:1;margin:0;min-width:0"><button type="button" onclick="pkOpen()" style="padding:10px 14px">${svg('plus')} اختيار</button></div><input id="tn" placeholder="اسم المهمة (اختياري)" autocomplete="off">
  <div class="row"><input id="ta" type="number" placeholder="من آية" style="flex:1"><input id="tb" type="number" placeholder="إلى آية" style="flex:1"></div>
@@ -2517,7 +2525,9 @@ const libHas=m=>m.dl!==false;
 const libDate=ts=>{const d=new Date(ts||Date.now()),p=n=>String(n).padStart(2,'0');return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()};
 const libTitle=m=>m.name.replace(/\.pdf$/i,'');
 const libLocal=m=>{const o={};Object.keys(m).forEach(k=>{if(k[0]!='_')o[k]=m[k]});return o};
-const libPut=m=>libDB.putMeta(libLocal(m)).catch(dbg);
+/* مؤشر «تابع القراءة» للشاشة الرئيسية: آخر ملف فُتح وصفحته، في localStorage حتى لا نحتاج تحميل المكتبة عند الإقلاع */
+function libLastSet(m){try{if(!m||m.trashAt||!m.lo||!m.np||m.np<2)return;const c=JSON.parse(localStorage.getItem('qmLast')||'null');if(c&&c.id!=m.id&&(c.t||0)>m.lo)return;localStorage.setItem('qmLast',JSON.stringify({id:m.id,n:m.name,lp:m.lp||1,np:m.np,t:m.lo}))}catch(e){}}
+const libPut=m=>{libLastSet(m);return libDB.putMeta(libLocal(m)).catch(dbg)};
 const libNorm=s=>String(s||'').replace(/[\u064B-\u065F\u0670\u0640\u06D6-\u06ED]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').toLowerCase();
 const libSX=()=>{pf=null;const s=$('#sh');if(s)s.innerHTML=''};
 function libRefresh(){if(tab!='lb'||document.getElementById('libV'))return;clearTimeout(libRT);libRT=setTimeout(()=>{if(tab!='lb'||document.getElementById('libV'))return;const a=document.activeElement;if(a&&a.id=='libSr'){const g=$('#libGrid');if(g)g.innerHTML=libList();return}draw()},150)}
@@ -2681,7 +2691,7 @@ function libMoreHook(el){if(el._o)return;const io=new IntersectionObserver(es=>{
 function libList(){const a=libFiltered();libFA=a;libShown=0;if(!a.length)return `<div class="lbNo">${libQ.trim()?'لا توجد نتائج مطابقة':libTabF=='fav'?'لم تضف ملفات إلى المفضلة بعد':libTabF=='tr'?'السلة فارغة':'لا توجد ملفات'}</div>`;libShown=Math.min(LIB_CH,a.length);return a.slice(0,libShown).map(libCard).join('')+(libShown<a.length?`<img class="lbMore" alt="" src="${LIB_PX}" onload="libMoreHook(this)" onerror="libMoreHook(this)">`:'')}
 function libSortMenu(){const c=libCfg().sort;$('#sh').innerHTML=`<div class="sh" onclick="if(event.target===this)libSX()"><div class="lbS"><div class="lbSh"><b>ترتيب الملفات</b></div>${[['rec','الأحدث فتحاً'],['add','الأحدث إضافة'],['name','الاسم (أ - ي)'],['size','الحجم (الأكبر أولاً)']].map(([k,t])=>`<button type="button" class="lbSb ${c==k?'cur':''}" onclick="libCfgSet({sort:'${k}'});libSX();draw()">${svg('check')} ${t}</button>`).join('')}</div></div>`}
 function libPage(){
- if(!libLoaded){libLoad().then(()=>{if(tab=='lb')draw()}).catch(dbg);return `<div class="lbTop"><div><h2>المكتبة</h2><p>جارٍ التحميل…</p></div></div>`}
+ if(!libLoaded){libLoad().then(()=>{if(tab=='lb')draw()}).catch(dbg);return `<div class="lbTop"><div><h2>المكتبة</h2><p>جارٍ التحميل…</p></div></div>${skelCards(4)}`}
  libWarm();libFill();
  const cfg=libCfg(),live=libM.filter(m=>!m.trashAt),tr=libM.filter(m=>m.trashAt),fav=live.filter(m=>m.fav).length,used=live.reduce((s,m)=>s+(m.size||0),0);
  if(tr.some(m=>Date.now()-m.trashAt>=cfg.days*864e5))setTimeout(libPurge,0);
