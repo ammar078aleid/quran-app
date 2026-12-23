@@ -24,7 +24,7 @@ const hij=d=>d.toLocaleDateString(S.lang=='en'?'en-u-ca-islamic-umalqura':'ar-SA
 const esc=s=>String(s).replace(/[&<>"'`]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]));
 let tab='home',qz=null,rev=false,qn=0,qok=0,addDays=[0,1,2,3,4,6];
 const tabs=(I=>[['home',I('<path d="M12 6.5C10.3 5.2 7.8 4.6 4 4.8v13c3.8-.2 6.3.4 8 1.7 1.7-1.3 4.2-1.9 8-1.7v-13c-3.8-.2-6.3.4-8 1.7zM12 6.5v13"/>'),'اليوم'],['pr',I('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),'الصلاة'],['td',I('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8.5 12.3 2.5 2.5 4.5-5"/>'),'المهمات'],['tc',I('<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.4-3.2 2.7-5 5.5-5s5.1 1.8 5.5 5"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16.5 14.2c2.4-.2 4 1.3 4.3 3.8"/>'),'طالب ومعلم'],['lb',I('<rect x="3" y="4.5" width="4" height="15" rx="1"/><rect x="9" y="4.5" width="4" height="15" rx="1"/><path d="m15.3 6.4 3.6-.9 2.8 12.9-3.6.9z"/>'),'المكتبة'],['ar',I('<rect x="3.5" y="4.5" width="17" height="4.5" rx="1.5"/><path d="M5 9v9a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18V9M10 13h4"/>'),'الأرشيف']])(p=>'<span class="ic"><svg viewBox="0 0 24 24">'+p+'</svg></span>');
-function go(t){if(t!='home')remOpen=0;if(remPopO)remPopClose();if(t!='tc'&&typeof tcChClose=='function')tcChClose();if(typeof exStop=='function'&&t!='ex')exStop();if(t=='se'&&fbOK&&!fu){tab='home';draw();awMode='in';awShow();return}if(tab=='pv'&&t!='pv')pvOk=false;if(tab=='ar'&&t!='ar'){pvOk=false;arPvOpen=false}if(t=='gl'&&tab!='gl'){glOpen=0;glDr=null;glOrd=false}tab=t;draw()}
+function go(t){if(t!='lb'&&typeof libQv!='undefined')libQv=0;if(t!='home')remOpen=0;if(remPopO)remPopClose();if(t!='tc'&&typeof tcChClose=='function')tcChClose();if(typeof exStop=='function'&&t!='ex')exStop();if(t=='se'&&fbOK&&!fu){tab='home';draw();awMode='in';awShow();return}if(tab=='pv'&&t!='pv')pvOk=false;if(tab=='ar'&&t!='ar'){pvOk=false;arPvOpen=false}if(t=='gl'&&tab!='gl'){glOpen=0;glDr=null;glOrd=false}tab=t;draw()}
 let drawnTab=null;
 function draw(){
  if(tab!='nb')document.body.classList.remove('nbfs');
@@ -1799,7 +1799,7 @@ function settings(){const P=prof(),E=pe.on,u=fu;
  ${row('globe','بلد الإقامة',E?`<button type="button" class="g" onclick="ctrySheet()" style="padding:6px 10px">${cName(P.country)} ▾</button>`:cName(P.country))}
  ${row('calendar','عضو منذ',esc(S.since||'—'))}</div>
  ${accCard()}<div class="ph">إعدادات الحساب</div><div class="pcard">
- ${u?act('lock',((u&&u.providerData||[]).some(x=>x.providerId==='password'))?'تغيير كلمة المرور':'إنشاء كلمة مرور','chPass()')+act('cloud','المزامنة واسترجاع البيانات','syncSheet()')+act('logout','تسجيل الخروج',"ask('تسجيل الخروج يمسح البيانات من هذا الهاتف وتبقى محفوظة في حسابك. متابعة؟',out,'نعم، اخرج')"):''}
+ ${act('lock',lkRowL(),'lkSheet()')}${u?act('lock',((u&&u.providerData||[]).some(x=>x.providerId==='password'))?'تغيير كلمة المرور':'إنشاء كلمة مرور','chPass()')+act('cloud','المزامنة واسترجاع البيانات','syncSheet()')+act('logout','تسجيل الخروج',"ask('تسجيل الخروج يمسح البيانات من هذا الهاتف وتبقى محفوظة في حسابك. متابعة؟',out,'نعم، اخرج')"):''}
  ${u?act('userx','حذف الحساب نهائياً',"typedAsk('حذف الحساب نهائياً','سيُحذف حسابك واسم المستخدم وكل بياناتك السحابية نهائياً ولا يمكن التراجع.','delAcc')",1):act('trash','حذف بياناتي من الجهاز',"typedAsk('حذف بيانات الجهاز','ستُحذف كل بياناتك المحفوظة في هذا الجهاز ولا يمكن التراجع.','wipe')",1)}</div>
  <div id="sm" aria-live="polite" style="padding:10px 24px;min-height:24px;font-size:14px">${esc(sm)}</div>
  <div style="text-align:center;font-size:12px;color:var(--mut);padding:26px 12px 8px;opacity:.85">صُمّم وطُوّر بواسطة عمار العيد<div style="margin-top:6px"><a href="privacy.html" style="color:inherit">الخصوصية</a> · <a href="terms.html" style="color:inherit">الشروط</a> · © 2026 عمار العيد</div></div></div>`}
@@ -2311,6 +2311,140 @@ async function aGoogle(){if(busy)return;busy=1;got=0;sync('⏳ جارٍ فتح �
 
 Object.assign(EN,{'قيام الليل':'Night prayer (Qiyam)','ما يستطيع المعلّم رؤيته':'What the teacher can see','مسموح ✓':'Allowed ✓','ممنوع ✗':'Blocked ✗','أخفى الطالب هذا القسم':'The student hid this section'});
 
+/* كرت الإنجاز كصورة PNG (1080×1350) للمشاركة: بألوان ثيم التطبيق، يُرسم على canvas بلا مكتبات.
+   نوعان: كرت طالب (من ملف الطالب، حسب الفترة المعروضة) وكرت قراءة (من نافذة إحصاءات القراءة).
+   المواصفة sp = {kicker,title,lines:[..],stats:[{v,l}],foot,icon:'star|trophy|flame|book'} */
+const AC_W=1080,AC_H=1350;
+let acB=null,acU='',acNm='';
+function acMix(h,k){const m=/^#([0-9a-f]{6})$/i.exec(String(h||'').trim());if(!m)return h;const n=parseInt(m[1],16),c=v=>Math.max(0,Math.min(255,Math.round(v*k)));return'#'+[n>>16&255,n>>8&255,n&255].map(v=>c(v).toString(16).padStart(2,'0')).join('')}
+function acCol(){const R=getComputedStyle(document.documentElement),g=n=>R.getPropertyValue(n).trim();const a=g('--sp1')||g('--h2')||'#27918a',b=g('--sp2')||g('--h1')||'#156653';return{a,b,c:g('--sp3')||acMix(b,.55),gold:g('--spg')||'#f0b44c'}}
+const acIcon=(name,col)=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${IC[name]||IC.star}</svg>`)});
+function acStar(x,cx,cy,r){for(let k=0;k<2;k++){x.beginPath();for(let i=0;i<4;i++){const a=Math.PI/2*i+Math.PI/4*k+Math.PI/4,px=cx+r*Math.cos(a),py=cy+r*Math.sin(a);i?x.lineTo(px,py):x.moveTo(px,py)}x.closePath();x.stroke()}}
+function acRR(x,l,t,w,h,r){x.beginPath();x.moveTo(l+r,t);x.arcTo(l+w,t,l+w,t+h,r);x.arcTo(l+w,t+h,l,t+h,r);x.arcTo(l,t+h,l,t,r);x.arcTo(l,t,l+w,t,r);x.closePath()}
+function acWrap(x,t,w,max){const ws=String(t).split(/\s+/).filter(Boolean),L=[];let cur='';for(const wd of ws){const tt=cur?cur+' '+wd:wd;if(x.measureText(tt).width>w&&cur){L.push(cur);cur=wd}else cur=tt}if(cur)L.push(cur);if(L.length>max){L.length=max;L[max-1]=L[max-1].replace(/\s*\S*$/,'')+'…'}return L}
+async function acRender(sp){const cv=document.createElement('canvas');cv.width=AC_W;cv.height=AC_H;const x=cv.getContext('2d'),C=acCol(),ff=getComputedStyle(document.body).fontFamily||'sans-serif',en=S.lang=='en';
+ try{await Promise.race([Promise.all([document.fonts.load('700 48px '+ff),document.fonts.load('400 32px '+ff)]),new Promise(r=>setTimeout(r,1500))])}catch(e){}
+ const F=(w,px)=>`${w} ${px}px ${ff}`;x.direction=en?'ltr':'rtl';x.textAlign='center';x.textBaseline='alphabetic';
+ const g=x.createLinearGradient(0,0,AC_W*.35,AC_H);g.addColorStop(0,C.a);g.addColorStop(.55,C.b);g.addColorStop(1,C.c);x.fillStyle=g;x.fillRect(0,0,AC_W,AC_H);
+ x.save();x.strokeStyle='rgba(255,255,255,.07)';x.lineWidth=2;const s=96;for(let r=0,yy=0;yy<AC_H+s;yy+=s,r++)for(let xx=r%2?s/2:0;xx<AC_W+s;xx+=s)acStar(x,xx,yy,s*.36);x.restore();
+ const v=x.createRadialGradient(AC_W/2,AC_H*.42,AC_H*.18,AC_W/2,AC_H*.42,AC_H*.85);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.38)');x.fillStyle=v;x.fillRect(0,0,AC_W,AC_H);
+ /* الشارة */
+ const bn=hqT('مُثبِّت القرآن','Quran Keeper');x.font=F(700,40);const bw=x.measureText(bn).width,bl=(AC_W-(bw+54))/2;x.save();x.strokeStyle=C.gold;x.lineWidth=3;acStar(x,bl+18,104,18);x.restore();
+ x.fillStyle='rgba(255,255,255,.92)';x.textAlign='left';x.fillText(bn,bl+54,118);x.textAlign='center';
+ const cy=345;x.beginPath();x.arc(AC_W/2,cy,150,0,Math.PI*2);x.fillStyle='rgba(255,255,255,.10)';x.fill();x.lineWidth=6;x.strokeStyle=C.gold;x.stroke();x.beginPath();x.arc(AC_W/2,cy,128,0,Math.PI*2);x.lineWidth=2;x.strokeStyle='rgba(240,180,76,.4)';x.stroke();
+ const ic=await acIcon(sp.icon||'star',C.gold);if(ic)x.drawImage(ic,AC_W/2-80,cy-80,160,160);
+ let y=cy+235;x.fillStyle=C.gold;x.font=F(700,46);if(sp.kicker){x.fillText(sp.kicker,AC_W/2,y);y+=34}
+ x.fillStyle='#fff';let fs=82,L;do{x.font=F(700,fs);L=acWrap(x,sp.title||'',900,2);fs-=4}while(fs>46&&(L.length>2||L.some(t=>x.measureText(t).width>900)));
+ y+=fs+30;L.forEach(t=>{x.fillText(t,AC_W/2,y);y+=fs*1.3});y-=fs*.3;
+ x.font=F(400,40);x.fillStyle='rgba(255,255,255,.88)';for(const t of (sp.lines||[]).slice(0,4)){const w=acWrap(x,t,900,2);if(y+54*w.length>950)break;w.forEach(u=>{y+=54;x.fillText(u,AC_W/2,y)})}
+ const st=(sp.stats||[]).slice(0,3);if(st.length){const gp=22,w=(900-gp*(st.length-1))/st.length,top=1000,h=170;st.forEach((c,i)=>{const l=(AC_W-900)/2+(en?i:st.length-1-i)*(w+gp);acRR(x,l,top,w,h,28);x.fillStyle='rgba(255,255,255,.12)';x.fill();x.lineWidth=2;x.strokeStyle='rgba(255,255,255,.22)';x.stroke();
+  x.fillStyle='#fff';x.font=F(700,62);x.fillText(String(c.v),l+w/2,top+82);let lf=30;x.font=F(400,lf);while(lf>20&&x.measureText(c.l).width>w-24){lf-=2;x.font=F(400,lf)}x.fillStyle='rgba(255,255,255,.8)';x.fillText(c.l,l+w/2,top+132)})}
+ x.strokeStyle='rgba(240,180,76,.45)';x.lineWidth=2;x.beginPath();x.moveTo(240,1232);x.lineTo(AC_W-240,1232);x.stroke();
+ x.fillStyle='rgba(255,255,255,.72)';x.font=F(400,30);x.fillText(sp.foot||ymd(new Date()),AC_W/2,1282);
+ return new Promise(r=>cv.toBlob(b=>r(b),'image/png'))}
+async function acShare(blob,name){const N=typeof libNat=='function'?libNat():null;
+ if(N&&N.cacheBegin&&N.cacheAppend&&N.shareFile&&natIs()){try{const u=new Uint8Array(await blob.arrayBuffer()),r=await N.cacheBegin({id:'ach_'+Date.now(),size:u.length});if(!r.ready)for(let o=0;o<u.length;o+=393216)await N.cacheAppend({path:r.path,data:libU2B(u.subarray(o,o+393216))});await N.shareFile({path:r.path,name,mime:'image/png'});return true}catch(e){dbg(e,'acshare')}}
+ try{const f=new File([blob],name,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return true}}catch(e){if(e&&e.name=='AbortError')return true}
+ try{dlBlob(new Uint8Array(await blob.arrayBuffer()),name,'image/png');return true}catch(e){dbg(e);return false}}
+async function acOpen(sp){toast(hqT('جارٍ تجهيز الكرت…','Preparing the card…'));let b=null;try{b=await acRender(sp)}catch(e){dbg(e,'ac')}
+ if(!b){toast(hqT('تعذّر إنشاء الكرت','Could not create the card'));return}
+ if(acU)try{URL.revokeObjectURL(acU)}catch(e){}acB=b;acU=URL.createObjectURL(b);acNm='quran-keeper-'+ymd(new Date())+'.png';
+ $('#sh').innerHTML=`<div class="sh" onclick="if(event.target===this)acClose()"><div class="lbS"><div class="lbSh"><b>${hqT('كرت الإنجاز','Achievement card')}</b></div><img class="acImg" src="${acU}" alt="${hqT('كرت الإنجاز','Achievement card')}"><button type="button" onclick="acGo()">${svg('share')} ${hqT('مشاركة الصورة','Share image')}</button></div></div>`}
+function acClose(){$('#sh').innerHTML='';if(acU){try{URL.revokeObjectURL(acU)}catch(e){}acU=''}acB=null}
+async function acGo(){if(!acB)return;if(!await acShare(acB,acNm))toast(hqT('تعذّرت المشاركة','Sharing failed'))}
+/* كرت الطالب: الفترة المعروضة حالياً في ملفه (hqV.per) */
+function acStudent(gid,sid){const g=hqGrp(gid),s=g&&hqStu(g,sid);if(!s)return;const per=hqV.per,x=hqSum(s,per),d=hqPer(s,per),wk=(g.st||[]).map(t=>hqSum(t,'7').pg),mx=Math.max(0,...wk),me=hqSum(s,'7').pg,star=me>0&&me==mx&&!hqV.rv;
+ const pl={'1':hqT('اليوم','today'),'7':hqT('هذا الأسبوع','this week'),'30':hqT('هذا الشهر','this month'),all:hqT('في المجمل','in total')}[per]||hqT('خلال الفترة','in this period');
+ const lines=[];if(d.S.length)lines.push(d.S.length==1?hqT('أتمّ سورة ','Completed Surah ')+hqSn(d.S[0]):hqT('أتمّ '+d.S.length+' '+hqLb(d.S.length,'s'),'Completed '+d.S.length+' '+hqLb(d.S.length,'s')));
+ if(d.J.length)lines.push(d.J.length==1?hqT('أتمّ الجزء ','Completed Juz ')+d.J[0]:hqT('أتمّ '+d.J.length+' '+hqLb(d.J.length,'j'),'Completed '+d.J.length+' '+hqLb(d.J.length,'j')));
+ lines.push((hqV.rv?hqT('راجع ','Reviewed '):hqT('أنجز ','Achieved '))+hqN(x.pg,x.ap)+' '+hqLb(x.pg,'p')+' '+pl);if(g.n)lines.push(hqT('المجموعة: ','Group: ')+g.n);
+ acOpen({icon:star?'star':(d.S.length||d.J.length)?'trophy':'book',kicker:star?hqT('نجم الأسبوع','Star of the week'):hqT('ما شاء الله','MashaAllah'),title:s.n,lines,
+  stats:[{v:Math.round(x.pg*10)/10,l:hqLb(x.pg,'p')},{v:x.sr,l:hqLb(x.sr,'s')},{v:x.nd||x.n,l:hqT('أيام','Days')}],foot:ymd(new Date())})}
+/* كرت القراءة الشخصي (من نافذة إحصاءات القراءة) */
+function acReading(){const o=rdLoad(),st=rdStreak(o),wk=rdWeek(o),t=rdSecs(o,0);
+ acOpen({icon:st>0?'flame':'book',kicker:hqT('ما شاء الله','MashaAllah'),title:st>0?hqT(st+(st==1?' يوم':' أيام')+' متتالية من القراءة',st+'-day reading streak'):hqT('قراءة اليوم','Reading today'),
+  lines:[hqT('قرأتُ '+rdDur(wk)+' خلال آخر 7 أيام','I read '+rdDur(wk)+' in the last 7 days')],stats:[{v:rdDur(t),l:hqT('اليوم','Today')},{v:rdDur(wk),l:hqT('آخر 7 أيام','Last 7 days')},{v:rdBest(o),l:hqT('أطول سلسلة','Best streak')}],foot:ymd(new Date())})}
+
+/* قفل التطبيق برمز (4 أو 6 أرقام) + رمز استعادة يُعرض مرة واحدة.
+   - قفل للواجهة لمنع من يمسك الجهاز من فتح التطبيق، وليس تشفيراً للبيانات (يُذكر هذا للمستخدم).
+   - الرمز لا يُخزَّن أبداً: يُخزَّن فقط PBKDF2-SHA256 (100 ألف دورة) مع ملح عشوائي في localStorage.qmLk
+     {on,n:طول الرمز,s:ملح,h:تجزئة,rs,rh:ملح وتجزئة رمز الاستعادة,t:ثوانٍ قبل القفل بعد الخروج,f:محاولات فاشلة,u:وقت انتهاء الحظر}
+   - يُقفل عند كل تشغيل بارد، وبعد الخروج من التطبيق لمدة t، وبعد 5 محاولات فاشلة يبدأ حظر متزايد (30 ثانية حتى 15 دقيقة)
+   - هذا الملف يُحمَّل قبل ملفات 12-students/12-lib: لذلك تُستعمل remL (من 06) فقط ولا تُستعمل hqT عند الإقلاع */
+Object.assign(IC,{lkDel:'<path d="M20 5H9l-7 7 7 7h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Z"/><path d="m18 9-6 6M12 9l6 6"/>'});
+const LK_K='qmLk',LK_IT=100000;
+let lkMode='',lkBuf='',lkTmp='',lkCb=null,lkSetN=4,lkBusy=0,lkPend=null,lkHideT=0,lkTm=0,lkInert=[];
+const lkCrypto=()=>!!(window.crypto&&crypto.subtle&&crypto.getRandomValues);
+function lkCfg(){try{const o=JSON.parse(localStorage.getItem(LK_K)||'null');return o&&o.on&&o.h&&o.s?o:null}catch(e){return null}}
+function lkWrite(o){try{if(o)localStorage.setItem(LK_K,JSON.stringify(o));else localStorage.removeItem(LK_K)}catch(e){dbg(e)}}
+const lkHex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+const lkRand=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return a};
+async function lkHash(p,saltHex){const salt=new Uint8Array(saltHex.match(/../g).map(h=>parseInt(h,16))),k=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveBits']);return lkHex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:LK_IT},k,256))}
+function lkNewRc(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=lkRand(8);let s='';for(const x of r)s+=A[x%32];return s}
+const lkRcFmt=s=>s.slice(0,4)+'-'+s.slice(4),lkRcNorm=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const lkN=()=>lkMode=='new1'||lkMode=='new2'?lkSetN:((lkCfg()||{}).n||4);
+const lkWait=()=>{const c=lkCfg();return c&&c.u?Math.ceil((c.u-Date.now())/1000):0};
+function lkTitle(){return({unlock:remL('التطبيق مقفل','App locked'),verify:remL('تأكيد الهوية','Confirm it\'s you'),new1:remL('رمز جديد','New code'),new2:remL('تأكيد الرمز','Confirm code'),rc:remL('رمز الاستعادة','Recovery code'),fg:remL('استعادة الدخول','Recover access')})[lkMode]||''}
+function lkSub(){return({unlock:remL('أدخل الرمز للمتابعة','Enter your code to continue'),verify:remL('أدخل الرمز الحالي للمتابعة','Enter your current code to continue'),new1:remL('اختر رمزاً من '+lkSetN+' أرقام','Choose a '+lkSetN+'-digit code'),new2:remL('أعد إدخال الرمز نفسه للتأكيد','Enter the same code again to confirm')})[lkMode]||''}
+function lkRender(msg){const o=document.getElementById('lk');if(!o)return;const m=lkMode,n=lkN();
+ let h=`<div class="lkW"><div class="lkI">${svg('lock')}</div><h2>${lkTitle()}</h2>`;
+ if(m=='rc'){const rc=lkPend?lkRcFmt(lkPend.rc):'';
+  h+=`<p class="lkS">${remL('احتفظ بهذا الرمز في مكان آمن. هو الطريقة الوحيدة لاستعادة الدخول إن نسيت رمز القفل، ولن يظهر مرة أخرى.','Keep this code somewhere safe. It is the only way to get back in if you forget your lock code, and it will not be shown again.')}</p><div class="lkRc" dir="ltr">${rc}</div><button type="button" class="lkL" onclick="lkCopyRc()">${remL('نسخ الرمز','Copy code')}</button><label class="lkCk"><input type="checkbox" id="lkCk" onchange="document.getElementById('lkOk').disabled=!this.checked"><span>${remL('حفظت رمز الاستعادة','I saved the recovery code')}</span></label><button type="button" class="lkB" id="lkOk" disabled onclick="lkSave()">${remL('تفعيل القفل','Turn on lock')}</button><button type="button" class="lkL" onclick="lkCancel()">${remL('إلغاء','Cancel')}</button>`}
+ else if(m=='fg'){h+=`<p class="lkS" id="lkMsg">${msg||remL('أدخل رمز الاستعادة الذي حفظته عند تفعيل القفل. سيُلغى القفل بعدها ويمكنك تفعيله من جديد.','Enter the recovery code you saved when you turned on the lock. The lock will then be removed and you can turn it on again.')}</p><input id="lkRc" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="XXXX-XXXX" onkeydown="if(event.key=='Enter')lkFg()"><button type="button" class="lkB" onclick="lkFg()">${remL('استعادة الدخول','Recover access')}</button><button type="button" class="lkL" onclick="lkBack()">${remL('رجوع','Back')}</button>`}
+ else{const keys=[1,2,3,4,5,6,7,8,9].map(d=>`<button type="button" class="lkK" aria-label="${d}" onclick="lkDigit('${d}')">${d}</button>`).join('');
+  h+=`<p class="lkS${msg?' er':''}" id="lkMsg" role="status">${msg||lkSub()}</p><div class="lkD" id="lkD" aria-hidden="true">${lkDotsH(n)}</div><div class="lkG" dir="ltr">${keys}<span class="lkK e"></span><button type="button" class="lkK" aria-label="0" onclick="lkDigit('0')">0</button><button type="button" class="lkK" aria-label="${remL('حذف','Delete')}" onclick="lkDel()">${svg('lkDel')}</button></div>`;
+  h+=m=='unlock'?(lkCfg()&&lkCfg().rh?`<button type="button" class="lkL" onclick="lkForgot()">${remL('نسيت الرمز؟','Forgot code?')}</button>`:''):`<button type="button" class="lkL" onclick="lkCancel()">${remL('إلغاء','Cancel')}</button>`}
+ o.innerHTML=h+'</div>';if(m=='fg'){const i=document.getElementById('lkRc');if(i)setTimeout(()=>i.focus(),50)}
+ if(m=='unlock'||m=='verify')lkLoCheck()}
+const lkDotsH=n=>Array.from({length:n},(_,i)=>`<i class="${i<lkBuf.length?'on':''}"></i>`).join('');
+function lkDots(){const e=document.getElementById('lkD');if(e)e.innerHTML=lkDotsH(lkN())}
+function lkMsg(t,er){const e=document.getElementById('lkMsg');if(e){e.textContent=t;e.classList.toggle('er',!!er)}}
+function lkLoCheck(){clearInterval(lkTm);lkTm=0;const w=lkWait();if(w<=0)return;const f=()=>{const r=lkWait();if(r<=0){clearInterval(lkTm);lkTm=0;lkMsg(lkSub());return}lkMsg(remL('محاولات كثيرة. حاول بعد '+r+' ثانية','Too many attempts. Try again in '+r+' s'),1)};f();lkTm=setInterval(f,1000)}
+function lkShow(mode,cb){if(!lkCrypto())return;lkMode=mode;lkCb=cb||null;lkBuf='';lkTmp='';lkBusy=0;
+ let o=document.getElementById('lk');if(!o){o=document.createElement('div');o.id='lk';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label',remL('قفل التطبيق','App lock'));document.body.appendChild(o);
+  [...document.body.children].forEach(e=>{if(e!==o&&e.tagName!='SCRIPT'&&e.id!='splash'&&!e.inert){e.inert=true;lkInert.push(e)}});document.addEventListener('keydown',lkKeyEv,true)}
+ lkRender()}
+function lkHide(){const o=document.getElementById('lk');if(o)o.remove();lkInert.forEach(e=>{e.inert=false});lkInert=[];document.removeEventListener('keydown',lkKeyEv,true);lkMode='';lkCb=null;lkBuf='';lkTmp='';lkBusy=0;clearInterval(lkTm);lkTm=0}
+function lkKeyEv(e){if(!lkMode)return;const t=e.target;if(t&&(t.tagName=='INPUT'||t.tagName=='BUTTON'&&(e.key=='Enter'||e.key==' ')))return;e.stopImmediatePropagation();
+ if(lkMode=='rc'||lkMode=='fg')return;if(/^[0-9]$/.test(e.key)){lkDigit(e.key);e.preventDefault()}else if(e.key=='Backspace'){lkDel();e.preventDefault()}else if(e.key=='Escape'&&lkMode!='unlock')lkCancel()}
+function lkDigit(d){if(lkBusy||!(lkMode=='unlock'||lkMode=='verify'||lkMode=='new1'||lkMode=='new2'))return;if((lkMode=='unlock'||lkMode=='verify')&&lkWait()>0)return;const n=lkN();if(lkBuf.length>=n)return;lkBuf+=d;lkDots();if(lkBuf.length==n)setTimeout(lkDone,90)}
+function lkDel(){if(lkBusy||!lkBuf)return;lkBuf=lkBuf.slice(0,-1);lkDots()}
+async function lkDone(){if(lkBusy||!lkMode)return;lkBusy=1;const m=lkMode,b=lkBuf;
+ try{
+  if(m=='new1'){lkTmp=b;lkBuf='';lkMode='new2';lkBusy=0;lkRender();return}
+  if(m=='new2'){if(b!==lkTmp){lkTmp='';lkBuf='';lkMode='new1';lkBusy=0;lkRender(remL('الرمزان غير متطابقين، حاول من جديد','The codes do not match, try again'));return}
+   const s=lkHex(lkRand(16)),rc=lkNewRc(),rs=lkHex(lkRand(16));lkPend={n:b.length,s,h:await lkHash(b,s),rs,rh:await lkHash(rc,rs),rc};lkBuf='';lkTmp='';lkMode='rc';lkBusy=0;lkRender();return}
+  const c=lkCfg();if(!c){lkHide();return}
+  if((await lkHash(b,c.s))===c.h){c.f=0;c.u=0;lkWrite(c);const cb=lkCb,m0=lkMode;lkHide();if(m0=='unlock'){try{sessionStorage.setItem('qmLkOK','1')}catch(e){}}if(cb)cb();return}
+  c.f=(c.f||0)+1;if(c.f>=5)c.u=Date.now()+Math.min(900,30*Math.pow(2,c.f-5))*1000;lkWrite(c);lkBuf='';lkBusy=0;lkRender(remL('الرمز غير صحيح','Incorrect code'));lkLoCheck()
+ }catch(e){dbg(e,'lk');lkBusy=0;lkBuf='';if(lkMode)lkRender()}}
+function lkForgot(){lkMode='fg';lkBuf='';lkRender()}
+function lkBack(){if(lkMode=='fg'){lkMode='unlock';lkRender()}}
+function lkCancel(){if(lkMode=='unlock'||!lkMode)return;lkPend=null;lkHide()}
+async function lkCopyRc(){if(!lkPend)return;toast(await hqCopyTxt(lkRcFmt(lkPend.rc))?remL('تم نسخ الرمز','Code copied'):remL('تعذّر النسخ','Copy failed'))}
+function lkSave(){if(!lkPend||lkMode!='rc')return;const p=lkPend,c=lkCfg();lkPend=null;lkWrite({on:1,n:p.n,s:p.s,h:p.h,rs:p.rs,rh:p.rh,t:c?c.t:60,f:0,u:0});try{sessionStorage.setItem('qmLkOK','1')}catch(e){}lkHide();toast(remL('تم تفعيل القفل','Lock is on'));if(typeof tab!='undefined'&&tab=='se')draw()}
+async function lkFg(){const i=document.getElementById('lkRc'),c=lkCfg();if(!i||!c||!c.rh||lkBusy)return;lkBusy=1;const v=lkRcNorm(i.value);let ok=false;try{ok=v.length==8&&(await lkHash(v,c.rs))===c.rh}catch(e){dbg(e,'lk')}lkBusy=0;
+ if(ok){lkWrite(null);try{sessionStorage.setItem('qmLkOK','1')}catch(e){}lkHide();toast(remL('أُلغي القفل. يمكنك تفعيله من جديد من الإعدادات','Lock removed. You can turn it on again in Settings'));if(typeof tab!='undefined'&&tab=='se')draw();return}
+ lkMsg(remL('رمز الاستعادة غير صحيح','Incorrect recovery code'),1)}
+/* دورة الحياة */
+function lkResume(){const c=lkCfg();if(!c||lkMode||!lkHideT)return;if(Date.now()-lkHideT>=(c.t||0)*1000)lkShow('unlock')}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){lkHideT=Date.now();try{sessionStorage.setItem('qmLkT',String(lkHideT))}catch(e){}}else lkResume()});
+window.addEventListener('pagehide',()=>{try{sessionStorage.setItem('qmLkT',String(Date.now()))}catch(e){}});
+function lkBoot(){const c=lkCfg();if(!c||!lkCrypto())return;let ok=false;try{const t=+sessionStorage.getItem('qmLkT')||0;ok=!!sessionStorage.getItem('qmLkOK')&&t>0&&Date.now()-t<Math.max(c.t||0,15)*1000}catch(e){}if(!ok)lkShow('unlock')}
+/* الإعدادات */
+function lkRowL(){const c=lkCfg();return remL('قفل التطبيق','App lock')+(c?` <small class="m">• ${remL('مفعّل','On')}</small>`:'')}
+function lkSheet(){if(!lkCrypto()){toast(remL('القفل غير متاح في هذا المتصفح','Lock is not available in this browser'));return}
+ const c=lkCfg(),to=[[0,remL('فوراً عند مغادرة التطبيق','As soon as I leave the app')],[60,remL('بعد دقيقة','After 1 minute')],[300,remL('بعد 5 دقائق','After 5 minutes')],[900,remL('بعد 15 دقيقة','After 15 minutes')]];let b;
+ if(!c)b=`<div class="m lkNt">${remL('يمنع أي شخص يمسك جهازك من فتح التطبيق دون رمز. هذا قفل للواجهة وليس تشفيراً لبياناتك. ستحصل على رمز استعادة تحفظه في مكان آمن.','Stops anyone holding your device from opening the app without a code. This locks the interface; it does not encrypt your data. You will get a recovery code to keep somewhere safe.')}</div><div class="lkH">${remL('عدد أرقام الرمز','Code length')}</div>${[4,6].map(n=>`<button type="button" class="lbSb ${lkSetN==n?'cur':''}" onclick="lkSetN=${n};lkSheet()">${svg('check')} ${n} ${remL('أرقام','digits')}</button>`).join('')}<button type="button" style="margin-top:14px" onclick="lkStart()">${svg('lock')} ${remL('تفعيل القفل','Turn on lock')}</button>`;
+ else b=`<div class="lkH">${remL('القفل تلقائياً','Lock automatically')}</div>${to.map(([s,t])=>`<button type="button" class="lbSb ${(c.t||0)==s?'cur':''}" onclick="lkTO(${s})">${svg('check')} ${t}</button>`).join('')}<div class="lkH"></div><button type="button" class="lbSb" onclick="lkNow()">${svg('lock')} ${remL('قفل الآن','Lock now')}</button><button type="button" class="lbSb" onclick="lkChange()">${svg('edit')} ${remL('تغيير الرمز','Change code')}</button><button type="button" class="lbSb bad" onclick="lkOff()">${svg('unlock')} ${remL('إيقاف القفل','Turn off lock')}</button>`;
+ $('#sh').innerHTML=`<div class="sh" onclick="if(event.target===this)libSX()"><div class="lbS"><div class="lbSh"><b>${remL('قفل التطبيق','App lock')}</b></div>${b}</div></div>`}
+function lkStart(){$('#sh').innerHTML='';lkShow('new1')}
+function lkTO(s){const c=lkCfg();if(!c)return;c.t=s;lkWrite(c);lkSheet()}
+function lkNow(){$('#sh').innerHTML='';lkShow('unlock')}
+function lkChange(){const c=lkCfg();if(!c)return;$('#sh').innerHTML='';lkShow('verify',()=>{lkSetN=c.n||4;lkShow('new1')})}
+function lkOff(){if(!lkCfg())return;$('#sh').innerHTML='';lkShow('verify',()=>{lkWrite(null);try{sessionStorage.removeItem('qmLkOK')}catch(e){}toast(remL('أُوقف القفل','Lock turned off'));if(typeof tab!='undefined'&&tab=='se')draw()})}
+try{lkBoot()}catch(e){dbg(e,'lkboot')}
+
 /* ===== عارض Word/DOCX ===== */
 
 
@@ -2485,6 +2619,90 @@ setInterval(()=>{if(!document.hidden&&natOn())natSync(true)},18e5);
 async function natSync(force){const N=libNat();if(!N||!N.setSchedule)return;
  const out=natBuild(),sig=JSON.stringify(out.map(({id,...r})=>r));if(!force&&sig==natSig)return;natSig=sig;
  try{await N.setSchedule({items:out})}catch(e){natSig='';dbg(e)}}
+
+/* مفكرة الاقتباسات: كل التظليلات والتعليقات من كل ملفات PDF في المكتبة في صفحة واحدة
+   (بحث، تصفية حسب النوع والكتاب، نسخ ومشاركة، والضغط يفتح الكتاب عند صفحة الاقتباس).
+   المصدر: m.an = {رقم الصفحة: [عناصر]} حيث r = تظليل نص (s = النص، n = ملاحظة)، c = نقطة تعليق (n)، x = مربع نص (n). */
+Object.assign(IC,{quote:'<path d="M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"/><path d="M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"/>'});
+let libQv=0,qnQ='',qnF='all',qnB='',qnLim=120,qnA=[];
+function qnAll(){const out=[];libM.forEach(m=>{if(m.trashAt||!m.an)return;Object.keys(m.an).forEach(p=>{const a=m.an[p];if(!Array.isArray(a))return;a.forEach(it=>{if(!it||!(it.t=='r'||it.t=='c'||(it.t=='x'&&it.n)))return;if(!String(it.s||'').trim()&&!String(it.n||'').trim())return;out.push({m,p:+p,it})})})});return out}
+const qnHasNote=it=>!!String(it.n||'').trim();
+function qnFiltered(){const q=libNorm(qnQ.trim());let a=qnAll();if(qnB)a=a.filter(o=>o.m.id==qnB);
+ if(qnF=='h')a=a.filter(o=>!qnHasNote(o.it));else if(qnF=='n')a=a.filter(o=>qnHasNote(o.it));
+ if(q)a=a.filter(o=>libNorm((o.it.s||'')+' '+(o.it.n||'')+' '+libTitle(o.m)).includes(q));
+ const ord={};libM.forEach(m=>{ord[m.id]=m.lo||m.at||0});
+ a.sort((x,y)=>x.m.id==y.m.id?x.p-y.p:(ord[y.m.id]-ord[x.m.id])||(x.m.id<y.m.id?-1:1));return a}
+const qnLine=o=>`«${String(o.it.s||'').trim()}»`;
+function qnText(a){const L=[hqT('مفكرة الاقتباسات — مُثبِّت القرآن','Quotes notebook — Quran Keeper'),ymd(new Date()),''];let last=null;
+ a.forEach(o=>{if(o.m.id!==last){last=o.m.id;L.push('■ '+libTitle(o.m))}
+  const s=String(o.it.s||'').trim(),n=String(o.it.n||'').trim();
+  if(s){L.push('• «'+s+'» ('+hqT('ص ','p. ')+o.p+')');if(n)L.push('   '+hqT('تعليق: ','Note: ')+n)}else L.push('• '+hqT('تعليق','Note')+' ('+hqT('ص ','p. ')+o.p+'): '+n)});return L.join('\n')}
+function qnItem(o,k){const s=String(o.it.s||'').trim(),n=String(o.it.n||'').trim();
+ return `<div class="qnI"><button type="button" class="qnT" onclick="qnOpen(${k})" style="border-inline-start:4px solid ${esc(o.it.c||'#ffd600')}">${s?`<p>${esc(s.slice(0,300))}</p>`:''}${n?`<em${s?'':' class="only"'}>${esc(n)}</em>`:''}<span>${hqT('صفحة ','Page ')}${o.p}</span></button><button type="button" class="qnC" aria-label="${hqT('نسخ','Copy')}" onclick="qnCopy(${k})">${svg('copy')}</button></div>`}
+function qnList(){const a=qnFiltered();qnA=a;if(!a.length)return `<div class="lbNo">${qnQ.trim()||qnB||qnF!='all'?hqT('لا توجد نتائج مطابقة','No matching results'):hqT('لا توجد اقتباسات بعد','No quotes yet')}</div>`;
+ const cnt={};a.forEach(o=>{cnt[o.m.id]=(cnt[o.m.id]||0)+1});let h='',last=null;const sh=a.slice(0,qnLim);
+ sh.forEach((o,k)=>{if(o.m.id!==last){last=o.m.id;h+=`<div class="qnH"><b>${esc(libTitle(o.m))}</b><span>${cnt[o.m.id]}</span></div>`}h+=qnItem(o,k)});
+ if(a.length>sh.length)h+=`<button type="button" class="g qnMore" onclick="qnLim+=120;$('#qnList').innerHTML=qnList()">${hqT('عرض المزيد','Show more')} (${a.length-sh.length})</button>`;return h}
+function qnPage(){const all=qnAll(),bk=[],seen={};all.forEach(o=>{if(!seen[o.m.id]){seen[o.m.id]=1;bk.push(o.m)}});bk.sort((x,y)=>libTitle(x).localeCompare(libTitle(y)));
+ if(qnB&&!seen[qnB])qnB='';
+ const chips=[['all',hqT('الكل','All')],['h',hqT('تظليلات','Highlights')],['n',hqT('تعليقات','Notes')]].map(([k,t])=>`<button type="button" class="${qnF==k?'on':''}" onclick="qnF='${k}';qnLim=120;draw()">${t}</button>`).join('');
+ const sel=bk.length>1?`<select class="qnSel" aria-label="${hqT('الكتاب','Book')}" onchange="qnB=this.value;qnLim=120;draw()"><option value="">${hqT('كل الكتب','All books')}</option>${bk.map(m=>`<option value="${esc(m.id)}" ${qnB==m.id?'selected':''}>${esc(libTitle(m))}</option>`).join('')}</select>`:'';
+ return `<div class="lbTop"><div><h2>${hqT('الاقتباسات','Quotes')}</h2><p>${all.length} ${hqT('اقتباس وتعليق من','quotes and notes from')} ${bk.length} ${hqT('كتاب','book(s)')}</p></div><div class="lbVw"><button type="button" class="on" aria-label="${hqT('رجوع','Back')}" onclick="qnClose()">${svg('x')}</button></div></div>
+ <div class="lbSr">${svg('lbSearch')}<input id="qnSr" type="search" placeholder="${hqT('ابحث في اقتباساتك وتعليقاتك…','Search your quotes and notes…')}" value="${esc(qnQ)}" autocomplete="off" oninput="qnQ=this.value;qnLim=120;$('#qnList').innerHTML=qnList()"></div>
+ <div class="qnF"><div class="lbSeg">${chips}</div>${sel}</div>
+ <div class="lbAct"><button type="button" class="lbSec" onclick="qnExp('copy')">${svg('copy')} ${hqT('نسخ القائمة','Copy list')}</button><button type="button" class="lbPri" onclick="qnExp('share')">${svg('lbUp')} ${hqT('مشاركة','Share')}</button></div>
+ <div id="qnList">${qnList()}</div>`}
+function qnOpenPage(){libQv=1;qnQ='';qnF='all';qnB='';qnLim=120;draw();try{window.scrollTo(0,0)}catch(e){}}
+function qnClose(){libQv=0;draw()}
+function qnOpen(k){const o=qnA[k];if(!o||LV||LD)return;o.m.lo=Date.now();libPut(o.m);libView(o.m.id,o.p)}
+async function qnCopy(k){const o=qnA[k];if(!o)return;const s=String(o.it.s||'').trim(),n=String(o.it.n||'').trim(),t=(s?qnLine(o):'')+(n?(s?'\n':'')+n:'')+'\n— '+libTitle(o.m)+'، '+hqT('ص ','p. ')+o.p;toast(await hqCopyTxt(t)?hqT('تم النسخ','Copied'):hqT('تعذّر النسخ','Copy failed'))}
+async function qnExp(kind){const a=qnFiltered();if(!a.length){toast(hqT('لا توجد اقتباسات للتصدير','Nothing to export'));return}const t=qnText(a);
+ if(kind=='copy'){toast(await hqCopyTxt(t)?hqT('تم نسخ القائمة','List copied'):hqT('تعذّر النسخ','Copy failed'));return}
+ if(!await hqShareTxt(t,'quotes-'+ymd(new Date())+'.txt'))toast(hqT('تعذّرت المشاركة','Sharing failed'))}
+
+/* إحصاءات القراءة: دقائق القراءة اليومية، سلسلة الأيام، الهدف اليومي، ووقت كل كتاب.
+   - تُحفظ محلياً فقط في localStorage.qmRd = {d:{'YYYY-MM-DD':ثوانٍ}, b:{معرّف الملف:ثوانٍ}, g:هدف الدقائق}
+   - تُحتسب الثواني كل 5 ثوانٍ فقط إذا كان قارئ PDF أو Word مفتوحاً والتطبيق ظاهراً وكان هناك لمس/تمرير خلال آخر 3 دقائق
+   - لا ربط بدوال القارئ: مؤقّت واحد خفيف يقرأ LV/LD وقت التشغيل (لذلك لا يعتمد على ترتيب تحميل الملفات) */
+const RD_K='qmRd',RD_STEP=5,RD_IDLE=180000,RD_DAY=120,RD_KEEP=400;
+let RD_C=null,RD_ACT=0,RD_DIRTY=0,RD_N=0;
+function rdLoad(){if(RD_C)return RD_C;let o=null;try{o=JSON.parse(localStorage.getItem(RD_K)||'null')}catch(e){}if(!o||typeof o!='object')o={};if(!o.d||typeof o.d!='object')o.d={};if(!o.b||typeof o.b!='object')o.b={};o.g=+o.g>0?Math.min(600,Math.round(+o.g)):15;return RD_C=o}
+function rdFlush(){if(!RD_DIRTY||!RD_C)return;RD_DIRTY=0;const o=RD_C,ks=Object.keys(o.d).sort();if(ks.length>RD_KEEP)ks.slice(0,ks.length-RD_KEEP).forEach(k=>{delete o.d[k]});const bs=Object.keys(o.b);if(bs.length>200)bs.sort((a,b)=>o.b[a]-o.b[b]).slice(0,bs.length-200).forEach(k=>{delete o.b[k]});try{localStorage.setItem(RD_K,JSON.stringify(o))}catch(e){dbg(e)}}
+function rdAdd(id,s){const o=rdLoad(),k=ymd(new Date());o.d[k]=(o.d[k]||0)+s;if(id)o.b[id]=(o.b[id]||0)+s;RD_DIRTY=1}
+function rdSeen(){RD_ACT=Date.now()}
+function rdOpenFile(){return LV&&LV.m?LV.m:LD&&LD.m?LD.m:null}
+function rdTick(){if(document.hidden)return;const v=rdOpenFile();if(!v){if(RD_DIRTY)rdFlush();return}
+ if(Date.now()-RD_ACT>RD_IDLE)return;rdAdd(v.id,RD_STEP);if(++RD_N%4==0)rdFlush()}
+['touchstart','pointerdown','keydown','wheel','scroll'].forEach(e=>document.addEventListener(e,rdSeen,{passive:true,capture:true}));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)rdFlush()});
+window.addEventListener('pagehide',rdFlush);
+setInterval(rdTick,RD_STEP*1000);
+/* حسابات (نقية) */
+const rdDay=off=>{const d=new Date();d.setDate(d.getDate()-off);return ymd(d)};
+const rdSecs=(o,off)=>o.d[rdDay(off)]||0;
+function rdStreak(o){let n=0,i=rdSecs(o,0)>=RD_DAY?0:1;while(i<RD_KEEP&&rdSecs(o,i)>=RD_DAY){n++;i++}return n}
+function rdBest(o){const ks=Object.keys(o.d).filter(k=>o.d[k]>=RD_DAY).sort();let b=0,c=0,p=null;ks.forEach(k=>{const t=Date.parse(k+'T12:00:00');c=p!==null&&Math.round((t-p)/864e5)==1?c+1:1;p=t;if(c>b)b=c});return b}
+function rdWeek(o){let s=0;for(let i=0;i<7;i++)s+=rdSecs(o,i);return s}
+function rdDur(s){const m=Math.floor(s/60);if(m<1)return s>=5?hqT('أقل من دقيقة','under 1 min'):hqT('0 د','0 min');if(m<60)return m+hqT(' د',' min');const h=Math.floor(m/60),r=m%60;return h+hqT(' س',' h')+(r?' '+r+hqT(' د',' min'):'')}
+/* بطاقة المكتبة */
+function rdCard(){const o=rdLoad(),t=rdSecs(o,0),g=o.g*60,st=rdStreak(o),pc=Math.min(100,Math.round(t/g*100)),done=t>=g;
+ return `<div class="rdC${done?' ok':''}" role="button" tabindex="0" onclick="rdSheet()" onkeydown="if(event.key=='Enter')rdSheet()"><div class="rdI">${svg(st>0?'flame':'timer')}</div><div class="rdM"><b>${done?hqT('أنجزت هدف اليوم','Today\'s goal reached'):hqT('قراءة اليوم','Reading today')}</b><span>${rdDur(t)} ${hqT('من','of')} ${o.g}${hqT(' د',' min')}</span><i class="rdB"><u style="width:${pc}%"></u></i></div><div class="rdS"><b>${st}</b><span>${st==1?hqT('يوم متتالٍ','day streak'):hqT('أيام متتالية','day streak')}</span></div></div>`}
+/* نافذة التفاصيل */
+function rdSheet(){const o=rdLoad(),g=o.g*60,t=rdSecs(o,0),n=14,days=[];let mx=g;for(let i=n-1;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const s=o.d[ymd(d)]||0;if(s>mx)mx=s;days.push({s,d,i})}
+ const wd=hqT('ح ن ث ر خ ج س','S M T W T F S').split(' '),gp=Math.round(g/mx*100);
+ const bars=days.map(x=>`<div class="rdD${x.i==0?' td':''}${x.s>=g?' ok':''}"><i style="height:${x.s>0?Math.max(4,Math.round(x.s/mx*100)):0}%"></i><span>${wd[x.d.getDay()]}</span></div>`).join('');
+ const bk=Object.keys(o.b).map(id=>({m:libM_(id),s:o.b[id]})).filter(x=>x.m&&!x.m.trashAt&&x.s>=30).sort((a,b)=>b.s-a.s).slice(0,5),bm=bk.length?bk[0].s:1;
+ const bl=bk.length?bk.map(x=>`<div class="rdK"><div><b>${esc(libTitle(x.m))}</b><i class="rdB"><u style="width:${Math.max(4,Math.round(x.s/bm*100))}%"></u></i></div><span>${rdDur(x.s)}</span></div>`).join(''):`<div class="m" style="padding:8px 2px">${hqT('سيظهر هنا وقت قراءتك لكل كتاب.','Your time per book will show here.')}</div>`;
+ $('#sh').innerHTML=`<div class="sh" onclick="if(event.target===this)libSX()"><div class="lbS"><div class="lbSh"><b>${hqT('إحصاءات القراءة','Reading stats')}</b></div>
+ <div class="rdT"><div><b>${rdDur(t)}</b><span>${hqT('اليوم','Today')}</span></div><div><b>${rdDur(rdWeek(o))}</b><span>${hqT('آخر 7 أيام','Last 7 days')}</span></div><div><b>${rdStreak(o)}</b><span>${hqT('السلسلة الحالية','Current streak')}</span></div><div><b>${rdBest(o)}</b><span>${hqT('أطول سلسلة','Longest streak')}</span></div></div>
+ <div class="rdH">${hqT('آخر 14 يوماً','Last 14 days')}</div><div class="rdG"><div class="rdP"><div class="rdGl" style="bottom:${gp}%"></div>${bars}</div></div>
+ <div class="rdH">${hqT('الأكثر قراءة','Most read')}</div>${bl}
+ <div class="rdH">${hqT('الهدف اليومي','Daily goal')}</div><div class="rdGo"><button type="button" class="g" aria-label="${hqT('أنقص','Less')}" onclick="rdGoal(-5)">−</button><b>${o.g} ${hqT('دقيقة','min')}</b><button type="button" class="g" aria-label="${hqT('أضف','More')}" onclick="rdGoal(5)">+</button></div>
+ <div class="m rdN">${hqT('يُحتسب يوم القراءة من دقيقتين فأكثر. تُسجَّل المدة فقط أثناء فتح ملف وتفاعلك معه، وتبقى على جهازك.','A reading day counts from 2 minutes. Time is recorded only while a file is open and you are interacting; it stays on your device.')}</div>
+ <button type="button" class="g" style="width:100%" onclick="acReading()">${svg('share')} ${hqT('مشاركة كرت إنجاز','Share achievement card')}</button>
+ <button type="button" class="g bad" style="width:100%" onclick="rdReset()">${hqT('تصفير الإحصاءات','Reset stats')}</button></div></div>`}
+function rdGoal(d){const o=rdLoad();o.g=Math.max(5,Math.min(180,o.g+d));RD_DIRTY=1;rdFlush();rdSheet()}
+function rdReset(){ask(hqT('تصفير كل إحصاءات القراءة؟ لا يمكن التراجع.','Reset all reading stats? This cannot be undone.'),()=>{const g=rdLoad().g;RD_C={d:{},b:{},g};RD_DIRTY=1;rdFlush();toast(hqT('صُفّرت الإحصاءات','Stats reset'));libSX();if(tab=='lb')draw()},hqT('نعم، صفّر','Yes, reset'),hqT('إلغاء','Cancel'))}
 
 /* ===== المكتبة: التخزين (IndexedDB)، السلة، البحث والفرز، الصور المصغّرة، المشاركة/الحفظ، قائمة الكتب والتحديد ===== */
 /* ===== المكتبة: ملفات وكتب على جهازك فقط (IndexedDB) — بلا سحابة — + قارئ PDF احترافي داخل التطبيق ===== */
@@ -2692,6 +2910,7 @@ function libList(){const a=libFiltered();libFA=a;libShown=0;if(!a.length)return 
 function libSortMenu(){const c=libCfg().sort;$('#sh').innerHTML=`<div class="sh" onclick="if(event.target===this)libSX()"><div class="lbS"><div class="lbSh"><b>ترتيب الملفات</b></div>${[['rec','الأحدث فتحاً'],['add','الأحدث إضافة'],['name','الاسم (أ - ي)'],['size','الحجم (الأكبر أولاً)']].map(([k,t])=>`<button type="button" class="lbSb ${c==k?'cur':''}" onclick="libCfgSet({sort:'${k}'});libSX();draw()">${svg('check')} ${t}</button>`).join('')}</div></div>`}
 function libPage(){
  if(!libLoaded){libLoad().then(()=>{if(tab=='lb')draw()}).catch(dbg);return `<div class="lbTop"><div><h2>المكتبة</h2><p>جارٍ التحميل…</p></div></div>${skelCards(4)}`}
+ if(libQv)return qnPage();
  libWarm();libFill();
  const cfg=libCfg(),live=libM.filter(m=>!m.trashAt),tr=libM.filter(m=>m.trashAt),fav=live.filter(m=>m.fav).length,used=live.reduce((s,m)=>s+(m.size||0),0);
  if(tr.some(m=>Date.now()-m.trashAt>=cfg.days*864e5))setTimeout(libPurge,0);
@@ -2704,10 +2923,12 @@ function libPage(){
  if(!libM.length)return `${top}<div class="lbEm"><div class="lbEi"><svg viewBox="0 0 120 120" aria-hidden="true"><rect x="22" y="20" width="26" height="82" rx="5" fill="none" stroke="var(--gold)" stroke-width="3.5"/><rect x="54" y="20" width="26" height="82" rx="5" fill="var(--pri)" opacity=".92"/><path d="m88 28 20-5 14 70-20 5z" transform="translate(-10 0)" fill="none" stroke="var(--pri)" stroke-width="3.5" stroke-linejoin="round"/></svg></div><b>مكتبتك فارغة</b><span>ارفع ملف PDF أو Word أو استورد مجلداً كاملاً، وسيظهر هنا بغلاف وتقدّم قراءة ويُفتح بسرعة. كل شيء يبقى على جهازك.</span></div>`;
  const seg=[['all','الكل',live.length],['fav','المفضلة',fav],['tr','السلة',tr.length]].map(([k,t,n])=>`<button type="button" class="${libTabF==k?'on':''}" onclick="libTabF='${k}';libSel=null;draw()">${t}<b>${n}</b></button>`).join('');
  const sort=libTabF=='tr'?'':`<button type="button" class="lbSo" aria-label="ترتيب" onclick="libSortMenu()">${svg('sliders')}</button>`;
+ const qb=libTabF!='tr'&&qnAll().length?`<button type="button" class="lbSo" aria-label="${hqT('الاقتباسات','Quotes')}" onclick="qnOpenPage()">${svg('quote')}</button>`:'';
  const trT=libTabF=='tr'?`<div class="lbT"><div class="m" style="line-height:1.7">الملفات المحذوفة تبقى هنا للاسترجاع ثم تُحذف نهائياً بعد المدة التي تحدّدها.</div><div class="row" style="flex-wrap:nowrap;margin-top:8px"><span style="flex:1">مدة الاحتفاظ</span><select onchange="libDays(this.value)" style="width:auto;margin:0">${[...new Set([1,3,7,14,30,60,90,cfg.days])].sort((a,b)=>a-b).map(d=>`<option value="${d}" ${d==cfg.days?'selected':''}>${libDw(d)}</option>`).join('')}</select></div>${tr.length?`<button type="button" class="g bad" style="width:100%;margin-top:10px" onclick="libEmpty()">${svg('trash')} إفراغ السلة الآن</button>`:''}</div>`:'';
  const pc=hero?libPct(hero):0;
  const hr=hero?`<div class="lbR" role="button" tabindex="0" onclick="libOpen('${esc(hero.id)}')"><div class="lbc-w">${libCover(hero)}</div><div class="lbRi"><span class="lbRk">تابع القراءة</span><b>${esc(libTitle(hero))}</b><span class="m">${libIsDoc(hero)?'وثيقة Word':'صفحة '+hero.lp+' من '+hero.np}</span><div class="lbRp"><i class="lbRb"><b style="width:${pc}%"></b></i><em>${pc}%</em></div><span class="lbRg">متابعة ${svg('lbL')}</span></div></div>`:'';
- return `${libSelBars()}${top}${hr}<div class="lbFt"><div class="lbSeg">${seg}</div>${sort}</div>${trT}<div id="libGrid" class="${cfg.view=='l'||libTabF=='tr'?'lbG lbL':'lbG'}${libSel?' lbS1':''}">${libList()}</div>`}
+ const rdb=libTabF=='all'&&!libQ.trim()&&live.length?rdCard():'';
+ return `${libSelBars()}${top}${hr}${rdb}<div class="lbFt"><div class="lbSeg">${seg}</div>${qb}${sort}</div>${trT}<div id="libGrid" class="${cfg.view=='l'||libTabF=='tr'?'lbG lbL':'lbG'}${libSel?' lbS1':''}">${libList()}</div>`}
 /* بناء ملف PDF من صفحات مصوّرة (جودة عالية) مع رسم التظليل والتعليقات والنصوص فوق كل صفحة.
    prog(i,np) تُستدعى قبل كل صفحة وإن أعادت false أُلغي البناء (يرجع null) */
 const libQual=np=>np<=40?{s:3,w:2400}:np<=120?{s:2.4,w:2000}:{s:2,w:1800};
@@ -4513,6 +4734,7 @@ function hqStudent(g,s){const x=hqSum(s,hqV.per),xa=hqSum(s,'all'),L=(s.log||[])
  +hqStDay(g,s)+hqPerBar()
  +hqStrip([[hqN(x.pg,x.ap),hqLb(x.pg,'p'),`hqLists('p',${g.id},${s.id})`],[hqN(x.jz),hqLb(x.jz,'j'),`hqLists('j',${g.id},${s.id})`],[hqN(x.sr),hqLb(x.sr,'s'),`hqLists('s',${g.id},${s.id})`],[x.n,hqLb(x.n,'n')]])
  +(x.n?`<div class="m hzavg">${hqT(x.nd+' يوم • المتوسط '+hqN(Math.round(x.pg/x.n*10)/10)+' صفحة للجلسة',x.nd+' days • average '+hqN(Math.round(x.pg/x.n*10)/10)+' pages per session')}</div>`:'')
+ +(x.n?`<div class="hzac"><button type="button" class="g hvgo" onclick="acStudent(${g.id},${s.id})">${svg('trophy')} ${hqT('كرت إنجاز للمشاركة','Share achievement card')}</button></div>`:'')
  +hqAcc('at',hqT('الحضور والدوام','Attendance'),atSum,atBody,abAny)
  +hqAcc('jz',hqV.rv?hqT('مراجعة الأجزاء','Juz review'):hqT('تقدّم الأجزاء','Juz progress'),hqT(full+' من 30 مكتمل',full+' of 30 complete'),hqJzGridIn(g,s,jz,cur))
  +`<div class="hzsec"><b>${hqT(hqV.rv?'سجل المراجعات':'سجل الإنجازات',hqV.rv?'Review log':'Progress log')}</b><span class="m">${L.length}</span></div>`+hqLog(g,s,L)+'<div style="height:24px"></div>'}
@@ -4698,6 +4920,7 @@ let bbArmed=false,bbExit=false,bbTm=0;
 function bbArm(){if(bbArmed||bbExit)return;try{history.pushState({qmrm:1},'');bbArmed=true}catch(e){dbg(e)}}
 function bbQuit(){try{const N=typeof libNat=='function'&&libNat();if(N&&N.exitApp){N.exitApp().catch(dbg);return}}catch(e){dbg(e)}bbExit=true;try{history.back()}catch(e){dbg(e)}setTimeout(()=>{try{window.close()}catch(e){dbg(e)}},120);setTimeout(()=>{try{toast('اضغط زر الرجوع مرة أخرى للخروج')}catch(e){dbg(e)}},700);clearTimeout(bbTm);bbTm=setTimeout(()=>{bbExit=false;bbArmed=false;bbArm()},5000)}
 function bbStep(){
+ if(typeof lkMode!='undefined'&&lkMode){if(lkMode=='fg')lkBack();else if(lkMode!='unlock')lkCancel();return true}
  if((typeof LV!='undefined'&&LV)||(typeof LD!='undefined'&&LD)){lvBack();return true}
  const dg=document.querySelector('.exdg');if(dg){const c=dg.querySelector('button[data-k="0"]');c?c.click():dg.remove();return true}
  if(document.getElementById('exPp')){exPaperX();return true}
@@ -4705,6 +4928,7 @@ function bbStep(){
  const sh=document.getElementById('sh');
  if(sh&&sh.innerHTML.trim()){if(document.getElementById('crh')&&typeof colCancel=='function')colCancel();else{pf=null;sh.innerHTML=''}return true}
  if(tab=='lb'&&typeof libSel!='undefined'&&libSel){libSel=null;draw();return true}
+ if(tab=='lb'&&typeof libQv!='undefined'&&libQv){libQv=0;draw();return true}
  if(document.getElementById('lkbar')){nbLkHide();nbLk=null;return true}
  const aw=document.getElementById('aw');
  if(aw&&aw.style.display==='block'&&aw.innerHTML.trim()){if(awMode==='up'){awSet('in');return true}if(!aw.querySelector('.awspin')&&confirm(trL('هل تريد الخروج من التطبيق؟')))bbQuit();return true}
