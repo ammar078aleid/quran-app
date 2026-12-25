@@ -2445,6 +2445,52 @@ function lkChange(){const c=lkCfg();if(!c)return;$('#sh').innerHTML='';lkShow('v
 function lkOff(){if(!lkCfg())return;$('#sh').innerHTML='';lkShow('verify',()=>{lkWrite(null);try{sessionStorage.removeItem('qmLkOK')}catch(e){}toast(remL('أُوقف القفل','Lock turned off'));if(typeof tab!='undefined'&&tab=='se')draw()})}
 try{lkBoot()}catch(e){dbg(e,'lkboot')}
 
+/* سجل الحضور السنوي للطالب (صفحة كاملة تُفتح من قسم الحضور في ملف الطالب):
+   - 12 شهراً، كل شهر شبكة أيام (السبت أولاً مثل بقية التطبيق) ملوّنة: حاضر أخضر • متأخر برتقالي • بعذر أزرق • غائب أحمر
+   - يوم دوام بلا تسجيل (بعد أول تسجيل للطالب) = إطار منقّط • يوم خارج الدوام بلا تسجيل = باهت • المستقبل = باهت وغير قابل للضغط
+   - الضغط على يوم يفتح نافذة لتغيير حالته (نفس hqAtSet: الضغط على الحالة الحالية مرة ثانية يزيلها)
+   - الحساب يعتمد hqAtOf/hqIsWork نفسها (الطالب الذي سمّع في اليوم يُعدّ حاضراً تلقائياً) والنسبة = (حاضر+متأخر) ÷ (حاضر+متأخر+غائب) */
+const AY_WA=['أحد','إثن','ثلا','أرب','خمي','جمع','سبت'];
+let ayS=null;
+const ayP2=n=>(n<10?'0':'')+n;
+const ayMName=(y,m)=>new Date(y,m,15,12).toLocaleDateString(S.lang=='en'?'en-US':'ar-JO-u-nu-latn',{month:'long'});
+/* أول تاريخ فيه بيانات للطالب (تسميع أو حضور مسجّل) أو '' */
+function ayStart(g,s){let m='';(s.log||[]).forEach(e=>{if(e&&e.d&&(!m||e.d<m))m=e.d});Object.keys(g.att||{}).forEach(d=>{if(g.att[d]&&g.att[d][s.id]&&(!m||d<m))m=d});return m}
+/* بيانات سنة كاملة (دالة نقية): أشهر → أيام، مع العدّادات */
+function ayData(g,s,y,td){td=td||ymd(new Date());const ds=new Set((s.log||[]).map(e=>e.d)),C={g,ds:{[s.id]:ds}},st0=ayStart(g,s),M=[],T={p:0,l:0,e:0,a:0,u:0};
+ for(let m=0;m<12;m++){const n=new Date(y,m+1,0).getDate(),c={p:0,l:0,e:0,a:0,u:0},D=[];
+  for(let k=1;k<=n;k++){const d=y+'-'+ayP2(m+1)+'-'+ayP2(k),f=d>td,o=f?{s:'',auto:0}:hqAtOf(C,s,d),w=hqIsWork(g,d);let cls;
+   if(f)cls='f';else if(o.s){cls='s'+o.s;c[o.s]++}else if(w&&st0&&d>=st0){cls='w';if(d<td){c.u++}}else cls='o';
+   D.push({d,k,s:o.s,auto:o.auto,w,f,cls:cls+(d==td?' t':'')})}
+  M.push({m,n,first:HQ_DO.indexOf(new Date(y,m,1,12).getDay()),c,D});Object.keys(T).forEach(q=>{T[q]+=c[q]})}
+ const den=T.p+T.l+T.a;return{y,M,T,rate:den?Math.round((T.p+T.l)/den*100):null}}
+function ayMinY(g,s){const m=ayStart(g,s);return m?+m.slice(0,4):new Date().getFullYear()}
+/* ===== الشاشة ===== */
+function ayOpen(gid,sid,y){const g=hqGrp(gid),s=g&&hqStu(g,sid);if(!s)return;ayS={gid,sid,y:Math.max(ayMinY(g,s),Math.min(new Date().getFullYear(),+y||new Date().getFullYear()))};ayMount()}
+function ayMount(){let o=document.getElementById('ay');if(!o){o=document.createElement('div');o.id='ay';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');document.body.appendChild(o);document.body.classList.add('ayOn')}ayRender(1)}
+function ayClose(){const o=document.getElementById('ay');if(o)o.remove();document.body.classList.remove('ayOn');ayS=null}
+function ayYr(n){if(!ayS)return;const g=hqGrp(ayS.gid),s=g&&hqStu(g,ayS.sid);if(!s)return;const y=ayS.y+n;if(y<ayMinY(g,s)||y>new Date().getFullYear())return;ayS.y=y;ayRender(1)}
+function ayCell(x){const lbl=x.d+' — '+(x.f?'':x.s?hqT(HQ_AS.find(a=>a[0]==x.s)[1],HQ_AS.find(a=>a[0]==x.s)[2]):hqT('بلا تسجيل','Not marked'));
+ return x.f?`<span class="ayD ${x.cls}">${x.k}</span>`:`<button type="button" class="ayD ${x.cls}" onclick="ayDay('${x.d}')" aria-label="${lbl}">${x.k}</button>`}
+function ayRender(sc){const o=document.getElementById('ay');if(!o||!ayS)return;const g=hqGrp(ayS.gid),s=g&&hqStu(g,ayS.sid);if(!s){ayClose();return}
+ const old=o.querySelector('.ayB'),top=old?old.scrollTop:0,en=S.lang=='en',cy=new Date().getFullYear(),D=ayData(g,s,ayS.y),T=D.T,miny=ayMinY(g,s),cm=new Date().getMonth();
+ const lg=[['sp','حاضر','Present'],['sl','متأخر','Late'],['se','بعذر','Excused'],['sa','غائب','Absent'],['w','بلا تسجيل','Not marked']].map(a=>`<span><i class="ayD ${a[0]}"></i>${hqT(a[1],a[2])}</span>`).join('');
+ const months=D.M.map(M=>{const cc=['p','l','e','a'].filter(k=>M.c[k]).map(k=>`<em class="s${k}">${M.c[k]}</em>`).join('');
+  return `<section class="ayM" id="aym${M.m}"><div class="ayMh"><b>${esc(ayMName(D.y,M.m))}</b><span class="ayMc">${cc}</span></div><div class="ayW">${HQ_DO.map(w=>`<span>${en?HQ_DNE[w].slice(0,3):AY_WA[w]}</span>`).join('')}</div><div class="ayG">${'<i></i>'.repeat(M.first)}${M.D.map(ayCell).join('')}</div></section>`}).join('');
+ o.innerHTML=`<div class="ayH"><button type="button" class="g ayX" aria-label="${hqT('إغلاق','Close')}" onclick="ayClose()">${svg('x')}</button><div class="ayHt"><b>${esc(s.n)}</b><span>${hqT('سجل الحضور السنوي','Yearly attendance')} • ${esc(g.n)}</span></div></div>
+ <div class="ayN"><button type="button" class="g ayP pv" aria-label="${hqT('السنة السابقة','Previous year')}"${ayS.y<=miny?' disabled':''} onclick="ayYr(-1)">${svg('chev')}</button><b>${D.y}</b><button type="button" class="g ayP nx" aria-label="${hqT('السنة التالية','Next year')}"${ayS.y>=cy?' disabled':''} onclick="ayYr(1)">${svg('chev')}</button></div>
+ <div class="ayB"><div class="ayS"><span class="hvring" style="--p:${D.rate==null?0:D.rate}"><b>${D.rate==null?'—':D.rate+'%'}</b></span><span class="hvstt"><span class="sp2"><b>${T.p}</b>${hqT('حاضر','Present')}</span><span class="sl"><b>${T.l}</b>${hqT('متأخر','Late')}</span><span class="se"><b>${T.e}</b>${hqT('بعذر','Excused')}</span><span class="sa"><b>${T.a}</b>${hqT('غائب','Absent')}</span></span></div>
+ ${T.u?`<div class="ayU">${T.u} ${hqT('يوم دوام بلا تسجيل حضور','class day(s) with no attendance mark')}</div>`:''}<div class="ayLg">${lg}</div>${months}</div>`;
+ const b=o.querySelector('.ayB');if(!b)return;if(sc){const t=D.y==cy?document.getElementById('aym'+cm):null;b.scrollTop=t?Math.max(0,t.offsetTop-b.offsetTop-6):0}else b.scrollTop=top}
+/* ===== نافذة اليوم ===== */
+function ayDay(d){const g=ayS&&hqGrp(ayS.gid),s=g&&hqStu(g,ayS.sid);if(!s||d>ymd(new Date()))return;const en=S.lang=='en',C={g,ds:{[s.id]:new Set((s.log||[]).map(e=>e.d))}},o=hqAtOf(C,s,d),
+  ttl=new Date(d+'T12:00:00').toLocaleDateString(en?'en-US':'ar-JO-u-nu-latn',{weekday:'long',day:'numeric',month:'long',year:'numeric'}),off=(g.off||[]).find(x=>x&&x.d==d);
+ $('#sh').innerHTML=shW(`<b>${esc(ttl)}</b><div class="m" style="margin-top:4px">${esc(s.n)} • ${esc(g.n)}</div><div style="margin:6px 0">${hqAtDayChip(g,d)}</div>
+ ${o.auto?`<div class="m">${hqT('محسوب حاضراً تلقائياً لأن لديه تسميعاً في هذا اليوم.','Counted present automatically because a session is logged on this day.')}</div>`:''}${off?`<div class="m">${hqT('الدوام معطّل في هذا اليوم.','Class is cancelled on this day.')}</div>`:''}
+ <div class="ayBt">${HQ_AS.map(a=>`<button type="button" class="ayK s${a[0]}${o.s==a[0]?' on':''}" onclick="ayMark('${d}','${a[0]}')">${svg(a[3])} ${hqT(a[1],a[2])}</button>`).join('')}</div>
+ <div class="m" style="margin-top:8px">${hqT('اضغط الحالة المحدّدة مرة ثانية لإزالتها.','Tap the selected status again to clear it.')}</div><button type="button" class="g" onclick="$('#sh').innerHTML=''">${hqT('إغلاق','Close')}</button>`)}
+function ayMark(d,st){if(!ayS)return;const gid=ayS.gid,sid=ayS.sid;$('#sh').innerHTML='';hqAtSet(gid,sid,d,st);if(ayS)ayRender()}
+
 /* وضع الحصة: مسار موحّد للمعلم من صفحة المجموعة (زر «بدء الحصة»):
    1) حضور بضغطة واحدة لكل طالب (يستعمل hqAtSet نفسه: حاضر/متأخر/بعذر/غائب)
    2) مؤقّت تسميع لكل طالب (واحد فقط يعمل في آن واحد)، وزر «تسميع» (تسجيل الأخطاء بالكلمة mk*) وزر «إنجاز» (hqEntOpen)
@@ -2498,14 +2544,15 @@ function cmText(g){const X=cmStats(g),T=hqT,L=[T('ملخص حصة '+g.n+' — '+
  const nm={p:T('حاضر','present'),l:T('متأخر','late'),e:T('بعذر','excused'),a:T('غائب','absent'),'':'—'};
  X.rows.forEach(r=>{const bits=[nm[r.st]];if(r.y.n)bits.push(hqN(r.y.pg)+' '+T('صفحة','pages'));if(r.e.all)bits.push(r.e.all+' '+T('أخطاء','mistakes'));if(r.t>=20)bits.push(cmDur(r.t));L.push('• '+r.s.n+': '+bits.join(' • '))});return L.join('\n')}
 function cmSumHtml(g){const X=cmStats(g),chip=(k,n)=>`<span class="cmC s${k}">${svg(HQ_AS.find(a=>a[0]==k)[3])}<b>${n}</b><i>${hqT(HQ_AS.find(a=>a[0]==k)[1],HQ_AS.find(a=>a[0]==k)[2])}</i></span>`;
- const rows=X.rows.map(r=>`<div class="cmY"><span class="cmYn">${hqAv(r.s)}<span><b>${esc(r.s.n)}</b><span>${r.st?hqT(HQ_AS.find(a=>a[0]==r.st)[1],HQ_AS.find(a=>a[0]==r.st)[2]):hqT('غير مسجّل','Not marked')}${r.y.n?' • '+hqN(r.y.pg)+' '+hqT('صفحة','pages'):''}${r.e.all?' • '+r.e.all+' '+hqT('أخطاء','mistakes'):''}${r.t>=20?' • '+cmDur(r.t):''}</span></span></span><button type="button" class="g cmWa" onclick="cmRep(${r.s.id})" aria-label="${hqT('تقرير ولي الأمر','Parent report')}">${svg('mail')}</button></div>`).join('');
+ const rows=X.rows.map(r=>`<div class="cmY"><span class="cmYn">${hqAv(r.s)}<span><b>${esc(r.s.n)}</b><span>${r.st?hqT(HQ_AS.find(a=>a[0]==r.st)[1],HQ_AS.find(a=>a[0]==r.st)[2]):hqT('غير مسجّل','Not marked')}${r.y.n?' • '+hqN(r.y.pg)+' '+hqT('صفحة','pages'):''}${r.e.all?' • '+r.e.all+' '+hqT('أخطاء','mistakes'):''}${r.t>=20?' • '+cmDur(r.t):''}</span></span></span>${r.e.all?`<button type="button" class="g cmWa" onclick="cmRepMk(${r.s.id})" aria-label="${hqT('أخطاء التسميع لولي الأمر','Recitation mistakes for the parent')}">${svg('book')}</button>`:''}<button type="button" class="g cmWa" onclick="cmRep(${r.s.id})" aria-label="${hqT('تقرير ولي الأمر','Parent report')}">${svg('mail')}</button></div>`).join('');
  return `<div class="cmH"><button type="button" class="g cmX" aria-label="${hqT('رجوع','Back')}" onclick="cmBack()">${svg('x')}</button><div class="cmHt"><b>${hqT('ملخص الحصة','Class summary')}</b><span>${esc(g.n)} • ${cmDur(X.dur)}</span></div></div>
  <div class="cmL"><div class="cmCs">${['p','l','e','a'].map(k=>chip(k,X.c[k])).join('')}</div><div class="cmTot"><div><b>${hqN(X.pg)}</b><span>${hqT('صفحة أُنجزت','pages achieved')}</span></div><div><b>${X.er}</b><span>${hqT('أخطاء مسجّلة','mistakes logged')}</span></div></div>
  <div class="cmBt"><button type="button" class="g" onclick="cmShare('copy')">${svg('copy')} ${hqT('نسخ الملخص','Copy summary')}</button><button type="button" onclick="cmShare('share')">${svg('share')} ${hqT('مشاركة','Share')}</button></div>
- <div class="cmRh">${hqT('الطلاب — اضغط الرسالة لإرسال تقرير اليوم لولي الأمر','Students — tap the envelope to send today\'s report to the parent')}</div>${rows}
+ <div class="cmRh">${hqT('الطلاب — الرسالة: تقرير اليوم لولي الأمر • الكتاب: أخطاء التسميع','Students — envelope: today\'s report to the parent • book: recitation mistakes')}</div>${rows}
  <button type="button" class="g cmFin" onclick="cmClose(1)">${hqT('إغلاق','Close')}</button></div>`}
 function cmBack(){if(!cmS)return;cmS.ph='run';cmRender()}
 function cmRep(sid){if(!cmS)return;hqPrOpen(cmS.gid,sid,'wk',{k:'d'})}
+function cmRepMk(sid){if(!cmS)return;mkROpen(cmS.gid,sid,'d')}
 async function cmShare(kind){const g=hqGrp(cmS&&cmS.gid);if(!g)return;const t=cmText(g);if(kind=='copy'){toast(await hqCopyTxt(t)?hqT('تم نسخ الملخص','Summary copied'):hqT('تعذّر النسخ','Copy failed'));return}
  if(!await hqShareTxt(t,'class-'+cmS.d+'.txt'))toast(hqT('تعذّرت المشاركة','Sharing failed'))}
 const cmBtn=gid=>`<div class="cmGo"><button type="button" class="hvgo" onclick="cmOpen(${gid})">${svg('play')} ${hqT('بدء الحصة','Start class')}</button></div>`;
@@ -3127,13 +3174,13 @@ async function mkPage(p){const c=mkCacheGet(p);if(c)return c;const vs=await exPa
 function mkStartPage(s){let b=null;(s.log||[]).forEach(e=>{if(!b||e.d>b.d||(e.d==b.d&&e.id>b.id))b=e});if(!b)return 1;if(b.pr&&b.pr.length){const r=b.pr[b.pr.length-1];return Math.max(1,Math.min(604,Math.round(+r[1]||+r[0]||1)))}if(b.ss&&b.ss.length)return hqSpan(b.ss[0])[0];return 1}
 function mkMarks(s,d,p){const m={};(s.err||[]).forEach(e=>{if(e.d==d&&e.p==p)m[mkKey(e.p,e.c,e.n,e.i)]={c:e.c,n:e.n,i:e.i,t:e.t,k:e.k}});return m}
 function mkOpen(gid,sid,p){const g=hqGrp(gid),s=g&&hqStu(g,sid);if(!s)return;const d=ymd(new Date());mkS={gid,sid,d,p:Math.max(1,Math.min(604,+p||mkStartPage(s))),type:'h',vs:null,off:0,m:{}};mkS.m[mkS.p]=mkMarks(s,d,mkS.p);mkMount();mkLoad()}
-function mkMount(){let o=document.getElementById('mk');if(!o){o=document.createElement('div');o.id='mk';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');document.body.appendChild(o)}mkRender()}
+function mkMount(){let o=document.getElementById('mk');if(!o){o=document.createElement('div');o.id='mk';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');document.body.appendChild(o)}document.body.classList.add('mkOn');mkRender()}
 function mkRender(){const o=document.getElementById('mk');if(!o||!mkS)return;const g=hqGrp(mkS.gid),s=hqStu(g,mkS.sid),M=mkS.m[mkS.p]||{};
  const chips=MK_T.map(t=>`<button type="button" class="${mkS.type==t[0]?'on':''}" style="--mc:${t[3]}" onclick="mkType('${t[0]}')"><i></i>${mkTn(t[0])}</button>`).join('');
  let body;if(mkS.off)body=`<div class="mkN">${hqT('لا يتوفر نص هذه الصفحة الآن (يلزم اتصال بالإنترنت لأول مرة). افتح صفحة زرتها سابقاً أو أعد المحاولة عند الاتصال.','This page text is not available right now (needs the internet the first time). Open a page you visited before, or try again when online.')}<button type="button" class="g" onclick="mkLoad()">${hqT('إعادة المحاولة','Retry')}</button></div>`;
  else if(!mkS.vs)body=`<div class="mkN">${hqT('جارٍ تحميل الصفحة…','Loading the page…')}</div>`;
  else body=`<div class="mkT" dir="rtl">${mkS.vs.map(v=>v.w.map((w,i)=>{if(w[1])return `<span class="mkE">﴿${esc(w[0])}﴾</span>`;const k=mkKey(mkS.p,v.c,v.n,i),t=M[k];return `<span class="mkW${t?' m'+t.k:''}" data-k="${k}" onclick="mkTap(${v.c},${v.n},${i},this)">${esc(w[0])}</span>`}).join(' ')).join(' ')}</div>`;
- o.innerHTML=`<div class="mkH"><button type="button" class="g mkX" aria-label="${hqT('إغلاق','Close')}" onclick="mkClose()">${svg('x')}</button><div class="mkHt"><b>${esc(s.n)}</b><span>${hqT('تسجيل أخطاء التسميع','Recitation mistakes')}</span></div></div>
+ o.innerHTML=`<div class="mkH"><button type="button" class="g mkX" aria-label="${hqT('إغلاق','Close')}" onclick="mkClose()">${svg('x')}</button><div class="mkHt"><b>${esc(s.n)}</b><span>${hqT('تسجيل أخطاء التسميع','Recitation mistakes')}</span></div><button type="button" class="g mkX" aria-label="${hqT('إرسال الأخطاء لولي الأمر','Send mistakes to the parent')}" onclick="mkRFromMk()">${svg('mail')}</button></div>
  <div class="mkB"><button type="button" class="g mkP" aria-label="${hqT('الصفحة السابقة','Previous page')}" onclick="mkGo(-1)">${svg('chev')}</button><label class="mkPg"><span>${hqT('صفحة','Page')}</span><input type="number" inputmode="numeric" min="1" max="604" value="${mkS.p}" onchange="mkJump(this.value)"></label><button type="button" class="g mkP r" aria-label="${hqT('الصفحة التالية','Next page')}" onclick="mkGo(1)">${svg('chev')}</button></div>
  <div class="mkC">${chips}</div><div class="mkBody">${body}</div><div class="mkF" id="mkF">${mkFoot()}</div>`}
 function mkFoot(){const M=mkS.m[mkS.p]||{},c={h:0,t:0,d:0};Object.values(M).forEach(x=>{c[x.k]++});const n=c.h+c.t+c.d;
@@ -3152,14 +3199,74 @@ function mkFlush(){clearTimeout(mkTm);mkTm=0;if(!mkS)return;const g=hqGrp(mkS.gi
  let E=(s.err||[]).filter(e=>!(e.d==mkS.d&&pgs.includes(e.p)));pgs.forEach(p=>{Object.values(mkS.m[p]).forEach(x=>E.push({d:mkS.d,p,c:x.c,n:x.n,i:x.i,t:x.t,k:x.k}))});
  if(E.length>MK_KEEP){E.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);E=E.slice(E.length-MK_KEEP)}
  const same=JSON.stringify(E)==JSON.stringify(s.err||[]);if(!same){s.err=E;save()}}
-function mkClose(){mkFlush();const o=document.getElementById('mk');if(o)o.remove();mkS=null;if(tab=='hq')draw()}
+function mkClose(){mkFlush();const o=document.getElementById('mk');if(o)o.remove();document.body.classList.remove('mkOn');mkS=null;if(tab=='hq')draw()}
 /* ===== بطاقة ملف الطالب ===== */
 function mkCard(g,s){const T=mkTotals(s,30),R=mkRep(s,60).slice(0,5),P=mkPages(s,30).slice(0,3);
  const sum=T.all?T.all+' '+hqT('خطأ / 30 يوماً','mistakes / 30 days'):hqT('لا أخطاء مسجّلة','None logged');
  const tot=T.all?`<div class="mkS">${MK_T.map(t=>`<span style="--mc:${t[3]}"><i></i>${mkTn(t[0])} <b>${T[t[0]]}</b></span>`).join('')}</div>`:'';
  const rep=R.length?`<div class="mkRh">${hqT('كلمات تتكرر أخطاؤها','Words with repeated mistakes')}</div>`+R.map(o=>`<button type="button" class="mkR" onclick="mkOpen(${g.id},${s.id},${o.p})"><b>«${esc(o.t)}»</b><span>${esc(hqSn(o.c))} ${hqT('آية','ayah')} ${o.n} • ${hqT('ص','p.')} ${o.p}</span><em style="--mc:${mkTc(o.ty)}">×${o.cnt}</em></button>`).join(''):'';
  const sug=P.length?`<div class="mkRh">${hqT('اقتراح للمراجعة','Suggested review')}</div>`+P.map(o=>`<button type="button" class="mkR" onclick="mkOpen(${g.id},${s.id},${o.p})"><b>${hqT('راجع صفحة ','Review page ')}${o.p}</b><span>${o.n} ${hqT('أخطاء في','mistakes on')} ${o.days} ${hqT('أيام','day(s)')}</span></button>`).join(''):'';
- return hqAcc('mk',hqT('أخطاء التسميع','Recitation mistakes'),sum,`<button type="button" class="hvgo" style="width:100%;margin:0 0 4px" onclick="mkOpen(${g.id},${s.id})">${svg('edit')} ${hqT('تسجيل أخطاء اليوم','Log today\'s mistakes')}</button>${tot}${rep}${sug}${T.all?'':`<div class="m" style="margin-top:8px">${hqT('افتح صفحة الطالب وسجّل ما أخطأ فيه أثناء التسميع، وسيقترح التطبيق ما يستحق المراجعة.','Open the student\'s page and mark mistakes while they recite; the app will suggest what to review.')}</div>`}`,false)}
+ return hqAcc('mk',hqT('أخطاء التسميع','Recitation mistakes'),sum,`<button type="button" class="hvgo" style="width:100%;margin:0 0 4px" onclick="mkOpen(${g.id},${s.id})">${svg('edit')} ${hqT('تسجيل أخطاء اليوم','Log today\'s mistakes')}</button>${T.all?`<button type="button" class="g hvgo" style="width:100%;margin:6px 0 4px" onclick="mkROpen(${g.id},${s.id})">${svg('mail')} ${hqT('إرسال الأخطاء لولي الأمر','Send mistakes to the parent')}</button>`:''}${tot}${rep}${sug}${T.all?'':`<div class="m" style="margin-top:8px">${hqT('افتح صفحة الطالب وسجّل ما أخطأ فيه أثناء التسميع، وسيقترح التطبيق ما يستحق المراجعة.','Open the student\'s page and mark mistakes while they recite; the app will suggest what to review.')}</div>`}`,false)}
+
+/* إرسال أخطاء التسميع لولي الأمر (يعتمد على s.err من 12-mistakes.js):
+   - نص (واتساب / نسخ) يسرد كل صفحة وكلماتها الخاطئة بنوعها (حفظ/تجويد/تردد) مع السورة والآية وتكرار الكلمة
+   - PDF: لكل صفحة نص المصحف نفسه والكلمات الخاطئة ملوّنة بلون نوعها (يُجلب نص الصفحة من الكاش/الإنترنت؛ إن تعذّر يُكتفى بقائمة الكلمات)
+   - الفترة: اليوم / أسبوع / شهر. الكلمة المكرّرة في الفترة تُحسب مرة واحدة (آخر تسجيل) */
+const MK_PER=[['d','اليوم','Today'],['7','أسبوع','Week'],['30','شهر','Month']],MK_PSTY={h:'background:#f9d3d3;border-bottom:2px solid #d64545',t:'background:#fbe6bf;border-bottom:2px solid #e8a33d',d:'background:#d3e4f6;border-bottom:2px solid #3b82c4'},MK_RMAX=40;
+let mkR=null;
+const mkRRg=per=>{const n=per=='d'?1:(+per||7),a=new Date();a.setDate(a.getDate()-(n-1));return{f:ymd(a),t:ymd(new Date()),n}};
+/* بيانات الفترة: صفحات مرتّبة، لكل صفحة كلماتها الخاطئة، + مجاميع الأنواع */
+function mkRData(s,per){const R=mkRRg(per),M={},T={h:0,t:0,d:0,all:0};
+ (s.err||[]).forEach(e=>{if(e.d<R.f||e.d>R.t||T[e.k]===undefined)return;const o=M[e.p]=M[e.p]||{},k=mkKey(e.p,e.c,e.n,e.i);if(!o[k]||e.d>=o[k].d)o[k]=e});
+ const pages=Object.keys(M).map(Number).sort((a,b)=>a-b).map(p=>{const w=Object.values(M[p]).sort((x,y)=>x.c-y.c||x.n-y.n||x.i-y.i);w.forEach(x=>{T[x.k]++;T.all++});return{p,w}});
+ return{R,pages,T}}
+const mkRDy=n=>n==2?'يومين':n<=10?n+' أيام':n+' يوماً',mkRPg=n=>n==1?'صفحة واحدة':n==2?'صفحتين':n<=10?n+' صفحات':n+' صفحة';
+function mkRWhen(per,R,h){const f=h?hqLtr(hqDm(R.f)):hqDm(R.f),t=h?hqLtr(hqDm(R.t)):hqDm(R.t);return per=='d'?hqT('اليوم','today')+' ('+t+')':hqT('من '+f+' إلى '+t,'from '+f+' to '+t)}
+/* نص الرسالة */
+function mkRText(g,s,per){const D=mkRData(s,per),rep={};mkRep(s,60).forEach(o=>{rep[o.k]=o.cnt});const w=hqGn(s),o=[];
+ o.push(hqT('السلام عليكم ورحمة الله وبركاته','Peace be upon you and the mercy and blessings of Allah'),'');
+ if(!D.T.all){o.push(hqT('لا توجد أخطاء تسميع مسجّلة '+w.tl+' '+s.n+' '+mkRWhen(per,D.R)+'.','No recitation mistakes are logged for '+s.n+' '+mkRWhen(per,D.R)+'.'));return o.concat(['',hqT('— '+g.n,'— '+g.n)]).join('\n')}
+ o.push(hqT('أخطاء التسميع '+w.tl+' '+s.n+' — '+mkRWhen(per,D.R),'Recitation mistakes for '+s.n+' — '+mkRWhen(per,D.R)));
+ o.push(hqT('عدد الأخطاء: '+D.T.all+' في '+mkRPg(D.pages.length),'Mistakes: '+D.T.all+' on '+D.pages.length+(D.pages.length==1?' page':' pages'))
+  +' ('+MK_T.filter(t=>D.T[t[0]]).map(t=>mkTn(t[0])+' '+D.T[t[0]]).join(' • ')+')');
+ D.pages.forEach(pg=>{o.push('',hqT('صفحة ','Page ')+pg.p);
+  MK_T.forEach(t=>{const L=pg.w.filter(x=>x.k==t[0]);if(!L.length)return;
+   o.push('• '+mkTn(t[0])+': '+L.map(x=>'«'+x.t+'» ('+hqSn(x.c)+hqT(' آية ',' ayah ')+x.n+')'+(rep[mkKey(pg.p,x.c,x.n,x.i)]>=2?hqT(' (تكرّر في '+mkRDy(rep[mkKey(pg.p,x.c,x.n,x.i)])+')',' (repeated on '+rep[mkKey(pg.p,x.c,x.n,x.i)]+' days)'):'')).join(hqT('، ',', ')))})});
+ o.push('',hqT('نرجو مراجعة هذه الكلمات في البيت، بارك الله فيكم ووفّق '+w.b+'.','Please review these words at home. May Allah bless you and guide your child.'));
+ return o.concat(['',hqT('— '+g.n,'— '+g.n)]).join('\n')}
+/* PDF: صفحة المصحف مع الكلمات الملوّنة */
+function mkRPageHtml(pg,vs,e){const M={};pg.w.forEach(x=>{M[mkKey(pg.p,x.c,x.n,x.i)]=x.k});
+ const cnt=MK_T.filter(t=>pg.w.some(x=>x.k==t[0])).map(t=>`<span style="margin-inline-start:10px"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${t[3]};margin-inline-end:4px"></i>${mkTn(t[0])} ${pg.w.filter(x=>x.k==t[0]).length}</span>`).join('');
+ let body;
+ if(vs&&vs.length)body=`<div dir="rtl" style="font-family:'Amiri Quran','Amiri','Noto Naskh Arabic','Droid Arabic Naskh',serif;font-size:21px;line-height:2.6;text-align:justify;text-align-last:center;margin-top:8px">${vs.map(v=>v.w.map((x,i)=>{if(x[1])return `<span style="color:#9a7b1f">﴿${e(x[0])}﴾</span>`;const k=M[mkKey(pg.p,v.c,v.n,i)];return k?`<span style="${MK_PSTY[k]};border-radius:5px;padding:0 4px;font-weight:700">${e(x[0])}</span>`:e(x[0])}).join(' ')).join(' ')}</div>`;
+ else body=`<div style="margin-top:8px;font-size:12.5px;color:#777">${hqT('تعذّر تحميل نص الصفحة؛ هذه الكلمات المسجّلة:','The page text could not be loaded; recorded words:')}</div><div dir="rtl" style="font-size:19px;line-height:2.4;margin-top:4px">${pg.w.map(x=>`<span style="${MK_PSTY[x.k]};border-radius:5px;padding:0 5px;margin-inline-end:6px">${e(x.t)}</span>`).join(' ')}</div>`;
+ return `<div style="page-break-inside:avoid;margin:0 0 16px;border:1px solid #d5d9e0;border-radius:10px;padding:10px 16px;-webkit-print-color-adjust:exact;print-color-adjust:exact"><div style="display:flex;justify-content:space-between;align-items:center;font-size:13.5px"><b>${hqT('صفحة ','Page ')}${pg.p}</b><span style="font-size:12px;color:#555">${cnt}</span></div>${body}</div>`}
+async function mkRHtml(g,s,per){const D=mkRData(s,per),e=esc,pgs=D.pages.slice(0,MK_RMAX),H=[];
+ for(const pg of pgs){let vs=null;try{vs=await mkPage(pg.p)}catch(x){dbg(x,'mkr')}H.push(mkRPageHtml(pg,vs,e))}
+ const leg=MK_T.map(t=>`<span style="${MK_PSTY[t[0]]};border-radius:5px;padding:1px 8px;margin-inline-end:8px;font-size:12px">${mkTn(t[0])}</span>`).join('');
+ return `<div dir="${hqDir()}" data-notr style="font-family:sans-serif;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact"><h1 style="font-size:22px;margin:0 0 4px">${hqT('تقرير أخطاء التسميع: ','Recitation mistakes report: ')}${e(s.n)}</h1><div style="color:#555;font-size:13px;margin-bottom:10px">${e(g.n)} • ${mkRWhen(per,D.R,1)}</div>
+ <div style="font-size:13.5px;margin-bottom:8px">${hqT('عدد الأخطاء: ','Mistakes: ')}<b>${D.T.all}</b> • ${hqT('الصفحات: ','Pages: ')}<b>${D.pages.length}</b></div><div style="margin-bottom:14px">${leg}</div>${H.join('')}${D.pages.length>MK_RMAX?`<div style="font-size:12px;color:#777">${hqT('اقتُصر التقرير على أول '+MK_RMAX+' صفحة.','The report is limited to the first '+MK_RMAX+' pages.')}</div>`:''}
+ <div style="margin-top:14px;font-size:10.5px;color:#888;border-top:1px solid #ddd;padding-top:6px">${hqT('أُنشئ بواسطة تطبيق مُثبِّت القرآن','Generated by Quran Keeper app')} • <bdi dir="ltr">${ymd(new Date())}</bdi></div></div>`}
+/* النافذة */
+function mkROpen(gid,sid,per){const g=hqGrp(gid),s=g&&hqStu(g,sid);if(!s)return;
+ if(!per)per=mkRData(s,'d').T.all?'d':mkRData(s,'7').T.all?'7':'30';
+ mkR={gid,sid,per,t:''};mkR.t=mkRText(g,s,per);mkRSheet()}
+function mkRSheet(){const R=mkR,g=R&&hqGrp(R.gid),s=g&&hqStu(g,R.sid);if(!s){$('#sh').innerHTML='';return}
+ const D=mkRData(s,R.per),none=!D.T.all,chips=MK_PER.map(([k,a,b])=>`<button type="button" class="${R.per==k?'on':'g'}" onclick="mkRPer('${k}')">${hqT(a,b)}</button>`).join('');
+ const dis=none?' disabled':'';
+ $('#sh').innerHTML=shW(`<b>${hqT('أخطاء التسميع لولي الأمر','Recitation mistakes for the parent')}</b><div class="m" style="margin-top:4px">${esc(s.n)} • ${esc(g.n)}</div><div class="m" style="margin-top:8px">${hqT('الفترة','Period')}</div><div class="hqch hqxc">${chips}</div>
+ <div class="mkRs">${none?hqT('لا أخطاء مسجّلة في هذه الفترة.','No mistakes logged in this period.'):`${D.T.all} ${hqT('خطأ في','mistakes on')} ${S.lang=='en'?D.pages.length+' page(s)':mkRPg(D.pages.length)}`+' • '+MK_T.filter(t=>D.T[t[0]]).map(t=>`<span style="--mc:${t[3]}"><i></i>${mkTn(t[0])} ${D.T[t[0]]}</span>`).join('')}</div>
+ <div class="m" style="margin-top:8px">${hqT('نص الرسالة (يمكنك تعديله قبل الإرسال)','Message text (you can edit it before sending)')}</div><textarea id="mkrt" rows="7" style="width:100%;box-sizing:border-box;line-height:1.8;font-size:14px" oninput="mkR.t=this.value">${esc(R.t)}</textarea>
+ <div class="m" style="margin-top:8px">${hqT('رقم ولي الأمر (واتساب) — يُحفظ للمرة القادمة','Parent\'s WhatsApp number — saved for next time')}</div><input id="mkrp" type="tel" inputmode="tel" dir="ltr" value="${esc(s.ph||'')}" placeholder="962791234567 / 0791234567" onchange="mkRPh(this.value)">
+ <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" style="flex:1;min-width:100px"${dis} onclick="mkRGo('wa')">${hqT('واتساب','WhatsApp')}</button><button type="button" class="g" style="flex:1;min-width:84px"${dis} onclick="mkRGo('copy')">${svg('copy')} ${hqT('نسخ','Copy')}</button><button type="button" class="g" style="flex:1;min-width:84px"${dis} onclick="mkRGo('pdf')">${svg('file')} PDF</button></div>
+ <button type="button" class="g" onclick="$('#sh').innerHTML=''">${hqT('إغلاق','Close')}</button>`)}
+function mkRPer(k){const R=mkR,g=R&&hqGrp(R.gid),s=g&&hqStu(g,R.sid);if(!s)return;R.per=k;R.t=mkRText(g,s,k);mkRSheet()}
+function mkRPh(v){const s=hqStu(hqGrp(mkR&&mkR.gid),mkR&&mkR.sid);if(!s)return;s.ph=hqPhone(v);save();const i=$('#mkrp');if(i)i.value=s.ph}
+async function mkRGo(k){const R=mkR,g=R&&hqGrp(R.gid),s=g&&hqStu(g,R.sid);if(!s)return;const ta=$('#mkrt');if(ta)R.t=ta.value;const t=R.t;
+ if(k=='copy'){toast(await hqCopyTxt(t)?hqT('تم نسخ الرسالة','Message copied'):hqT('تعذّر النسخ','Copy failed'));return}
+ if(k=='wa'){const pi=$('#mkrp'),ph=hqPhone(pi?pi.value:s.ph);if(ph!=(s.ph||'')){s.ph=ph;save()}hqWaOpen('https://wa.me/'+ph+'?text='+encodeURIComponent(t));return}
+ if(k=='pdf'){toast(hqT('جارٍ تجهيز صفحات المصحف…','Preparing the Quran pages…'));try{const html=await mkRHtml(g,s,R.per);await hqPrint(html,hqT('أخطاء-التسميع-','recitation-mistakes-')+s.n+'-'+ymd(new Date()))}catch(e){dbg(e,'mkr');toast(hqT('تعذّر التصدير','Export failed'))}}}
+function mkRFromMk(){if(!mkS)return;const gid=mkS.gid,sid=mkS.sid;mkFlush();mkROpen(gid,sid)}
 
 /* ---------- دفتر الملاحظات ---------- */
 const NB_ST=[['lined','📏 مسطّر'],['grid','▦ مربعات'],['dot','⠿ منقّط'],['plain','📄 سادة'],['school','🎓 مدرسي'],['en','ABC']];
@@ -4810,7 +4917,7 @@ function hqAbFix(){const E=hqEnt;if(!E)return;const g=hqGrp(E.gid);if(!g)return;
 function hqAtSet(gid,sid,d,st){const g=hqGrp(gid),s0=g&&hqStu(g,sid);if(!s0)return;
  if((st=='a'||st=='e')&&!(g.att&&g.att[d]&&g.att[d][sid]==st)&&(s0.log||[]).some(e=>e.d==d)){toast(hqT('لا يمكن تسجيله غائباً: لديه إنجاز مسجّل في هذا اليوم — احذف الإنجاز أولاً.','Cannot mark absent: there is a session logged on this day — delete it first.'));return}
  g.att=g.att||{};const a=g.att[d]=g.att[d]||{};if(a[sid]==st)delete a[sid];else a[sid]=st;if(!Object.keys(a).length)delete g.att[d];
- const c=new Date();c.setDate(c.getDate()-400);const lim=ymd(c);Object.keys(g.att).forEach(k=>{if(k<lim)delete g.att[k]});save();hqAtRefresh()}
+ const t=new Date(),c=new Date(t);c.setDate(c.getDate()-400);let lim=ymd(c);const py=(t.getFullYear()-1)+'-01-01';if(py<lim)lim=py;Object.keys(g.att).forEach(k=>{if(k<lim)delete g.att[k]});save();hqAtRefresh()}
 function hqAtAll(gid,d){const g=hqGrp(gid);if(!g)return;g.att=g.att||{};const a=g.att[d]=g.att[d]||{};(g.st||[]).forEach(s=>{if(!a[s.id])a[s.id]='p'});save();hqAtRefresh();toast(hqT('تم تسجيل الجميع حاضرين','Everyone marked present'))}
 function hqAtClr(gid,d){const g=hqGrp(gid);if(!g)return;ask(hqT('مسح تسجيل حضور هذا اليوم؟ (يبقى من سمّع حاضراً تلقائياً)','Clear this day\'s attendance marks? (Students who recited stay present automatically)'),()=>{if(g.att)delete g.att[d];save();hqAtRefresh()},hqT('نعم، امسح','Yes, clear'))}
 function hqAtNav(n){const td=ymd(new Date()),x=new Date(hqAtDate()+'T12:00:00');x.setDate(x.getDate()+n);const d=ymd(x);hqV.ad=d>=td?td:d;hqAtRefresh()}
@@ -4925,7 +5032,7 @@ function hqStudent(g,s){const x=hqSum(s,hqV.per),xa=hqSum(s,'all'),L=(s.log||[])
   A=hqAtSt(hqCtx(g,30),s,14),AW=hqAbWin(),AB=hqAbSec(g,s,AW),abAny=hqAbsDates(g,s.id,AW.w).some(q=>q.k=='a'),
   atSum=A.n?(A.rate==null?'—':A.rate+'%')+' • '+hqT('حاضر','Present')+' '+(A.p+A.l)+' • '+hqT('غائب','Absent')+' '+A.a:hqT('لا أيام دوام بعد','No class days yet'),
   atBody=(A.n?`<button type="button" class="hvbt hvtap" onclick="hqAROpen(${g.id},${s.id})" aria-label="${hqT('تقرير الحضور','Attendance report')}"><span class="hvac1"><span class="hvring" style="--p:${A.rate==null?0:A.rate}"><b>${A.rate==null?'—':A.rate+'%'}</b></span><span class="hvstt"><span class="sp2"><b>${A.p}</b>${hqT('حاضر','Present')}</span><span class="sl"><b>${A.l}</b>${hqT('متأخر','Late')}</span><span class="se"><b>${A.e}</b>${hqT('بعذر','Excused')}</span><span class="sa"><b>${A.a}</b>${hqT('غائب','Absent')}</span></span></span>${hqDots(A.dots)}</button>${A.streak?`<div class="hvsk">${svg('flame')}<span>${hqT(A.streak+(A.streak==1?' يوم متواصل':' أيام متواصلة'),A.streak+(A.streak==1?' day in a row':' days in a row'))}</span></div>`:''}`:`<div class="m" style="margin:4px 0 8px">${hqT('لا أيام دوام مسجّلة بعد. حدّد أيام دوام المجموعة أو سجّل حضوراً.','No class days yet. Set the group\'s class days or mark attendance.')}</div>`)
-   +AB+`<div class="row" style="gap:8px;flex-wrap:nowrap"><button type="button" class="g hvgo" style="flex:1" onclick="hqAtGo(${g.id})">${svg('calendar')} ${hqT('تسجيل الحضور','Take attendance')}</button><button type="button" class="g hvgo" style="flex:1" onclick="hqAROpen(${g.id},${s.id})">${svg('file')} ${hqT('تقرير الحضور','Attendance report')}</button></div>`;
+   +AB+`<button type="button" class="g hvgo" style="margin:0 0 8px" onclick="ayOpen(${g.id},${s.id})">${svg('calendar')} ${hqT('سجل الحضور للسنة (جدول ملوّن)','Yearly attendance (colour grid)')}</button><div class="row" style="gap:8px;flex-wrap:nowrap"><button type="button" class="g hvgo" style="flex:1" onclick="hqAtGo(${g.id})">${svg('calendar')} ${hqT('تسجيل الحضور','Take attendance')}</button><button type="button" class="g hvgo" style="flex:1" onclick="hqAROpen(${g.id},${s.id})">${svg('file')} ${hqT('تقرير الحضور','Attendance report')}</button></div>`;
  return hqBar(esc(g.n),"hqV.v='g';draw()",hqEdIc(`hqSEdit(${g.id},${s.id})`)+hqIc2(g.id,s.id))
  +`<div class="hzh hzs2"><div class="hzh1"><span class="hzr" style="--p:${q}">${hqAv(s,'big')}</span><span class="hzn"><div class="hqnm"><b class="hzt1">${esc(s.n)}</b>${hqBadge(s,dy,td)}</div><div class="m">${last}</div><div class="hzchs">${full?`<span class="hzch">${hqKindT(full)}</span>`:''}${q?`<span class="hzch">${q}% ${hqT('من المصحف','of the Quran')}</span>`:''}</div></span></div>${hqCurCard(g,s,cur,avg)}</div>`
  +hqStDay(g,s)+hqPerBar()
@@ -5126,6 +5233,8 @@ let bbArmed=false,bbExit=false,bbTm=0;
 function bbArm(){if(bbArmed||bbExit)return;try{history.pushState({qmrm:1},'');bbArmed=true}catch(e){dbg(e)}}
 function bbQuit(){try{const N=typeof libNat=='function'&&libNat();if(N&&N.exitApp){N.exitApp().catch(dbg);return}}catch(e){dbg(e)}bbExit=true;try{history.back()}catch(e){dbg(e)}setTimeout(()=>{try{window.close()}catch(e){dbg(e)}},120);setTimeout(()=>{try{toast('اضغط زر الرجوع مرة أخرى للخروج')}catch(e){dbg(e)}},700);clearTimeout(bbTm);bbTm=setTimeout(()=>{bbExit=false;bbArmed=false;bbArm()},5000)}
 function bbStep(){
+ if(document.getElementById('ay')||document.getElementById('mk')){const s0=document.getElementById('sh');if(s0&&s0.innerHTML.trim()){pf=null;s0.innerHTML='';return true}}
+ if(document.getElementById('ay')&&typeof ayClose=='function'){ayClose();return true}
  if(document.getElementById('mk')&&typeof mkClose=='function'){mkClose();return true}
  if(document.getElementById('cm')&&typeof cmS!='undefined'&&cmS){if(cmS.ph=='sum')cmBack();else cmQuit();return true}
  if(typeof lkMode!='undefined'&&lkMode){if(lkMode=='fg')lkBack();else if(lkMode!='unlock')lkCancel();return true}
