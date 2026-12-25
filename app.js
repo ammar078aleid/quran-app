@@ -57,7 +57,7 @@ function homeQA(){const A=[['qAdd=!qAdd;draw()','plus','مهمة جديدة',qAd
  return `<div class="qa">${A.map(a=>`<button type="button" class="${a[3]?'on':''}" onclick="${a[0]}">${qic(a[1])}<span>${a[2]}</span></button>`).join('')}</div>`}
 function home(){
  const d=due();
- return `${remBox()}${homeHero()}${homeResume()}${homeQA()}<div class="c${qTim?'':' hid'}" id="tbox">${tbox()}</div>
+ return `${remBox()}${homeHero()}${homeQA()}<div class="c${qTim?'':' hid'}" id="tbox">${tbox()}</div>
  ${qAdd?`<div class="c frm"><b>مهمة جديدة</b>
  <div class="row" style="flex-wrap:nowrap;gap:6px"><input id="ts" value="${esc(pkTgt?'':pkSum())}" placeholder="اكتب المهمة أو اختر: سور / أجزاء / صفحات" autocomplete="off" oninput="selClear()" style="flex:1;margin:0;min-width:0"><button type="button" onclick="pkOpen()" style="padding:10px 14px">${svg('plus')} اختيار</button></div><input id="tn" placeholder="اسم المهمة (اختياري)" autocomplete="off">
  <div class="row"><input id="ta" type="number" placeholder="من آية" style="flex:1"><input id="tb" type="number" placeholder="إلى آية" style="flex:1"></div>
@@ -547,7 +547,7 @@ function alarms(){
  ${perm!='granted'&&perm!='unsupported'?'<div class="c"><button type="button" onclick="'+(nat?'natAsk()':'Notification.requestPermission().then(draw)')+'">🔔 السماح بالإشعارات</button></div>':''}
  ${nat&&natD?natDiagHtml():(nat&&natBat===false?'<div class="c"><button type="button" onclick="natBatAsk()">🔋 السماح بالعمل في الخلفية (لضمان وصول المنبّه بعد إغلاق التطبيق)</button></div>':'')}
  ${nat&&natD&&natD.away?`<div class="c"><label style="display:flex;gap:10px;align-items:flex-start;line-height:1.6"><input type="checkbox" style="width:auto;margin-top:4px" ${awayOn()?'checked':''} onchange="awaySet(this.checked)"><span><b>تذكير الغياب</b><div class="m">إن لم تفتح التطبيق يوماً كاملاً يصلك إشعار «لقد افتقدناك، أين أنت؟» (مرة واحدة فقط).</div></span></label></div>`:''}
- ${nat&&natD&&natD.widget?`<div class="c"><b>ودجت الشاشة الرئيسية</b><div class="m" style="margin-top:4px;line-height:1.7">اضغط مطولاً على مكان فارغ في الشاشة الرئيسية ← الأدوات (Widgets) ← «مثبّت القرآن»، واختر:<br>• <b>وِرد اليوم</b>: المهام المتبقية ونسبة الإنجاز.<br>• <b>قائمة المهام</b>: ضع علامة الإنجاز على المهمة من الشاشة الرئيسية.${natD.widget2?'':' <span style="color:var(--mut)">(يلزم تحديث التطبيق)</span>'}<br>• <b>متابعة الصلاة</b>: سجّل صلاتك (جامع/بيت) بلمسة.<br>• <b>التذكيرات</b>: تذكيرات اليوم كما تظهر في الواجهة.<br>ما تسجّله من الودجت يُحفظ في تطبيقك عند فتحه، وتغيير صلاة مسجّلة يكون من التطبيق.</div></div>`:''}
+ ${nat&&natD&&natD.widget?`<div class="c"><b>ودجت الشاشة الرئيسية</b><div class="m" style="margin-top:4px;line-height:1.7">اضغط مطولاً على مكان فارغ في الشاشة الرئيسية ← الأدوات (Widgets) ← «مثبّت القرآن»، واختر:<br>• <b>وِرد اليوم</b>: المهام المتبقية ونسبة الإنجاز.<br>• <b>قائمة المهام</b>: ضع علامة الإنجاز على المهمة من الشاشة الرئيسية.${natD.widget2?'':' <span style="color:var(--mut)">(يلزم تحديث التطبيق)</span>'}<br>• <b>متابعة الصلاة</b>: سجّل صلاتك (جامع/بيت) بلمسة.<br>• <b>التذكيرات</b>: تذكيرات اليوم كما تظهر في الواجهة.<br>• <b>تابع القراءة</b>: آخر كتاب فتحته ونسبة تقدّمك وهدف اليوم، ولمسة تفتحه عند آخر صفحة.<br>ما تسجّله من الودجت يُحفظ في تطبيقك عند فتحه، وتغيير صلاة مسجّلة يكون من التطبيق.</div></div>`:''}
  <div class="c"><button type="button" onclick="ringStart();setTimeout(ringStop,3500)" style="width:100%">🔊 تجربة صوت المنبّه</button></div>
  <div class="c m">${nat?'🔔 المنبّهات تعمل حتى والتطبيق مغلق، بشرط السماح بالإشعارات.':'⚠️ المنبّهات تعمل ما دامت هذه الصفحة مفتوحة على الشاشة. للتنبيه وهي مغلقة استعمل منبّه الهاتف بجانبها.'}</div>`+
  S.alarms.map(a=>`<div class="c"><div class="row sp"><b style="font-size:22px">${a.time} • ${a.k}</b><button type="button" class="g" onclick="S.alarms=S.alarms.filter(x=>x.id!=${a.id});save();draw()">🗑</button></div>
@@ -2445,6 +2445,110 @@ function lkChange(){const c=lkCfg();if(!c)return;$('#sh').innerHTML='';lkShow('v
 function lkOff(){if(!lkCfg())return;$('#sh').innerHTML='';lkShow('verify',()=>{lkWrite(null);try{sessionStorage.removeItem('qmLkOK')}catch(e){}toast(remL('أُوقف القفل','Lock turned off'));if(typeof tab!='undefined'&&tab=='se')draw()})}
 try{lkBoot()}catch(e){dbg(e,'lkboot')}
 
+/* وضع الحصة: مسار موحّد للمعلم من صفحة المجموعة (زر «بدء الحصة»):
+   1) حضور بضغطة واحدة لكل طالب (يستعمل hqAtSet نفسه: حاضر/متأخر/بعذر/غائب)
+   2) مؤقّت تسميع لكل طالب (واحد فقط يعمل في آن واحد)، وزر «تسميع» (تسجيل الأخطاء بالكلمة mk*) وزر «إنجاز» (hqEntOpen)
+   3) «إنهاء الحصة» ⇒ ملخص: عدّادات الحضور والصفحات والأخطاء ووقت كل طالب + نسخ/مشاركة + تقرير ولي الأمر لكل طالب (hqPrOpen)
+   لا بيانات جديدة تُحفظ في S: كل شيء مشتق من الحضور والإنجازات والأخطاء المسجّلة اليوم؛ تُحفظ حالة الحصة المؤقتة فقط في localStorage.qmCm
+   كي لا تضيع إن أُغلق التطبيق خلال الحصة. تُعاد رسم القائمة تلقائياً كلما تغيّر شيء (مؤقّت كل ثانية يقارن توقيعاً خفيفاً). */
+let cmS=null,cmTm=0,cmSig='';
+const cmFmt=s=>{s=Math.max(0,Math.round(s));const m=Math.floor(s/60);return String(m).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const cmDur=s=>{const m=Math.round(s/60);return m<1?hqT('أقل من دقيقة','under 1 min'):m+hqT(' د',' min')};
+function cmSave(){try{if(cmS)localStorage.setItem('qmCm',JSON.stringify({gid:cmS.gid,d:cmS.d,t0:cmS.t0,tm:cmS.tm,u:Date.now()}));else localStorage.removeItem('qmCm')}catch(e){}}
+function cmSecs(sid){let s=cmS.tm[sid]||0;if(cmS.run&&cmS.run.sid==sid)s+=(Date.now()-cmS.run.at)/1000;return s}
+function cmStop(){if(!cmS||!cmS.run)return;cmS.tm[cmS.run.sid]=(cmS.tm[cmS.run.sid]||0)+(Date.now()-cmS.run.at)/1000;cmS.run=null;cmSave()}
+function cmDay(s,d){const L=(s.log||[]).filter(e=>e.d==d&&!e.v);let pg=0;L.forEach(e=>{pg+=hqEv(e).pg});return{n:L.length,pg:Math.round(pg*10)/10}}
+function cmErr(s,d){const c={h:0,t:0,d:0,all:0};(s.err||[]).forEach(e=>{if(e.d==d&&c[e.k]!==undefined){c[e.k]++;c.all++}});return c}
+function cmAt(g,s,d){const C=hqCtx(g,1);return hqAtOf(C,s,d).s}
+function cmSigOf(){const g=hqGrp(cmS.gid);if(!g)return'';return(g.st||[]).map(s=>{const e=cmErr(s,cmS.d),y=cmDay(s,cmS.d);return s.id+':'+cmAt(g,s,cmS.d)+':'+y.n+':'+y.pg+':'+e.all}).join('|')}
+function cmOpen(gid){const g=hqGrp(gid);if(!g||!(g.st||[]).length){toast(hqT('أضف طلاباً للمجموعة أولاً','Add students to the group first'));return}const d=ymd(new Date());let tm={},t0=Date.now();
+ try{const o=JSON.parse(localStorage.getItem('qmCm')||'null');if(o&&o.gid==gid&&o.d==d&&o.u&&Date.now()-o.u<10800000){tm=o.tm||{};t0=o.t0||t0}}catch(e){}
+ cmS={gid,d,t0,tm,run:null,ph:'run'};document.body.classList.add('cmOn');cmMount()}
+function cmMount(){let o=document.getElementById('cm');if(!o){o=document.createElement('div');o.id='cm';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');document.body.appendChild(o)}
+ cmRender();clearInterval(cmTm);cmTm=setInterval(cmTick,1000)}
+function cmTick(){if(!cmS||!document.getElementById('cm')){clearInterval(cmTm);cmTm=0;return}if(cmS.ph!='run')return;
+ document.querySelectorAll('#cm [data-cmt]').forEach(e=>{e.textContent=cmFmt(cmSecs(+e.dataset.cmt))});const el=document.getElementById('cmEl');if(el)el.textContent=cmFmt((Date.now()-cmS.t0)/1000);
+ const sg=cmSigOf();if(sg!==cmSig&&!document.querySelector('#sh .sh')&&!document.getElementById('mk')){const b=document.querySelector('#cm .cmL'),y=b?b.scrollTop:0;cmRender();const b2=document.querySelector('#cm .cmL');if(b2)b2.scrollTop=y}}
+function cmRow(g,s){const d=cmS.d,st=cmAt(g,s,d),y=cmDay(s,d),e=cmErr(s,d),run=cmS.run&&cmS.run.sid==s.id;
+ const seg=HQ_AS.map(([k,a,b,ic])=>`<button type="button" class="s${k}${st==k?' on':''}" onclick="cmAtSet(${s.id},'${k}')" aria-pressed="${st==k}">${svg(ic)}<span>${hqT(a,b)}</span></button>`).join('');
+ const ab=st=='a'||st=='e';
+ return `<div class="cmR${run?' run':''}"><div class="cmN">${hqAv(s)}<span class="cmNm"><b>${esc(s.n)}</b><span>${y.n?hqN(y.pg)+' '+hqT('صفحة اليوم','pages today'):hqT('لا إنجاز اليوم','Nothing today')}${e.all?' • '+e.all+' '+hqT('أخطاء','mistakes'):''}</span></span><button type="button" class="cmT${run?' on':''}" onclick="cmTog(${s.id})" aria-label="${hqT('مؤقّت التسميع','Recitation timer')}" ${ab?'disabled':''}>${svg(run?'pause':'timer')}<span data-cmt="${s.id}">${cmFmt(cmSecs(s.id))}</span></button></div>
+ <div class="cmS">${seg}</div>
+ <div class="cmA"><button type="button" class="g" onclick="cmRec(${s.id})" ${ab?'disabled':''}>${svg('edit')} ${hqT('تسميع','Recite')}</button><button type="button" class="g" onclick="cmEnt(${s.id})" ${ab?'disabled':''}>${svg('plus')} ${hqT('إنجاز','Entry')}</button></div></div>`}
+function cmRender(){const o=document.getElementById('cm');if(!o||!cmS)return;const g=hqGrp(cmS.gid);if(!g){cmClose();return}cmSig=cmSigOf();
+ if(cmS.ph=='sum'){o.innerHTML=cmSumHtml(g);return}
+ const C=hqCtx(g,1),ct=hqAtCnt(C,cmS.d),L=g.st||[];
+ o.innerHTML=`<div class="cmH"><button type="button" class="g cmX" aria-label="${hqT('إغلاق','Close')}" onclick="cmQuit()">${svg('x')}</button><div class="cmHt"><b>${esc(g.n)}</b><span>${hqT('وضع الحصة','Class mode')} • <i id="cmEl">${cmFmt((Date.now()-cmS.t0)/1000)}</i></span></div><button type="button" class="cmEnd" onclick="cmEnd()">${hqT('إنهاء الحصة','End class')}</button></div>
+ <div class="cmQ"><span>${svg('check')} ${ct.p+ct.l}/${L.length} ${hqT('حضور','present')}</span><button type="button" class="g" onclick="cmAll()">${hqT('الجميع حاضر','All present')}</button></div>
+ <div class="cmL">${L.map(s=>cmRow(g,s)).join('')}</div>`}
+function cmAtSet(sid,k){if(!cmS)return;if(cmS.run&&cmS.run.sid==sid&&(k=='a'||k=='e'))cmStop();hqAtSet(cmS.gid,sid,cmS.d,k);cmRender()}
+function cmAll(){if(!cmS)return;const g=hqGrp(cmS.gid);if(!g)return;g.att=g.att||{};const a=g.att[cmS.d]=g.att[cmS.d]||{};(g.st||[]).forEach(s=>{if(!a[s.id])a[s.id]='p'});save();cmRender()}
+function cmTog(sid){if(!cmS)return;const same=cmS.run&&cmS.run.sid==sid;cmStop();if(!same)cmS.run={sid,at:Date.now()};cmSave();cmRender()}
+function cmRec(sid){if(!cmS)return;if(cmAt(hqGrp(cmS.gid),hqStu(hqGrp(cmS.gid),sid),cmS.d)=='')cmMarkP(sid);mkOpen(cmS.gid,sid)}
+function cmMarkP(sid){const g=hqGrp(cmS.gid);if(!g)return;g.att=g.att||{};const a=g.att[cmS.d]=g.att[cmS.d]||{};if(!a[sid]){a[sid]='p';save()}}
+function cmEnt(sid){if(!cmS)return;cmMarkP(sid);hqEntOpen(cmS.gid,sid,0)}
+function cmQuit(){if(cmS&&cmS.run)cmStop();cmSave();cmClose()}
+function cmClose(done){clearInterval(cmTm);cmTm=0;const o=document.getElementById('cm');if(o)o.remove();document.body.classList.remove('cmOn');cmS=null;cmSig='';if(done){try{localStorage.removeItem('qmCm')}catch(e){}}if(tab=='hq')draw()}
+function cmEnd(){if(!cmS)return;cmStop();cmS.ph='sum';cmS.t1=Date.now();cmSave();cmRender()}
+/* ===== الملخص ===== */
+function cmStats(g){const d=cmS.d,c={p:0,l:0,e:0,a:0,u:0},rows=(g.st||[]).map(s=>{const st=cmAt(g,s,d),y=cmDay(s,d),e=cmErr(s,d);c[st||'u']++;return{s,st,y,e,t:cmS.tm[s.id]||0}});
+ return{c,rows,pg:Math.round(rows.reduce((a,r)=>a+r.y.pg,0)*10)/10,er:rows.reduce((a,r)=>a+r.e.all,0),dur:((cmS.t1||Date.now())-cmS.t0)/1000}}
+function cmText(g){const X=cmStats(g),T=hqT,L=[T('ملخص حصة '+g.n+' — '+cmS.d,'Class summary: '+g.n+' — '+cmS.d),T('المدة: '+cmDur(X.dur),'Duration: '+cmDur(X.dur)),
+ T('الحضور: حاضر '+X.c.p+' • متأخر '+X.c.l+' • بعذر '+X.c.e+' • غائب '+X.c.a+(X.c.u?' • غير مسجّل '+X.c.u:''),'Attendance: present '+X.c.p+' • late '+X.c.l+' • excused '+X.c.e+' • absent '+X.c.a+(X.c.u?' • not marked '+X.c.u:'')),T('مجموع الإنجاز: '+hqN(X.pg)+' صفحة','Total achieved: '+hqN(X.pg)+' pages'),''];
+ const nm={p:T('حاضر','present'),l:T('متأخر','late'),e:T('بعذر','excused'),a:T('غائب','absent'),'':'—'};
+ X.rows.forEach(r=>{const bits=[nm[r.st]];if(r.y.n)bits.push(hqN(r.y.pg)+' '+T('صفحة','pages'));if(r.e.all)bits.push(r.e.all+' '+T('أخطاء','mistakes'));if(r.t>=20)bits.push(cmDur(r.t));L.push('• '+r.s.n+': '+bits.join(' • '))});return L.join('\n')}
+function cmSumHtml(g){const X=cmStats(g),chip=(k,n)=>`<span class="cmC s${k}">${svg(HQ_AS.find(a=>a[0]==k)[3])}<b>${n}</b><i>${hqT(HQ_AS.find(a=>a[0]==k)[1],HQ_AS.find(a=>a[0]==k)[2])}</i></span>`;
+ const rows=X.rows.map(r=>`<div class="cmY"><span class="cmYn">${hqAv(r.s)}<span><b>${esc(r.s.n)}</b><span>${r.st?hqT(HQ_AS.find(a=>a[0]==r.st)[1],HQ_AS.find(a=>a[0]==r.st)[2]):hqT('غير مسجّل','Not marked')}${r.y.n?' • '+hqN(r.y.pg)+' '+hqT('صفحة','pages'):''}${r.e.all?' • '+r.e.all+' '+hqT('أخطاء','mistakes'):''}${r.t>=20?' • '+cmDur(r.t):''}</span></span></span><button type="button" class="g cmWa" onclick="cmRep(${r.s.id})" aria-label="${hqT('تقرير ولي الأمر','Parent report')}">${svg('mail')}</button></div>`).join('');
+ return `<div class="cmH"><button type="button" class="g cmX" aria-label="${hqT('رجوع','Back')}" onclick="cmBack()">${svg('x')}</button><div class="cmHt"><b>${hqT('ملخص الحصة','Class summary')}</b><span>${esc(g.n)} • ${cmDur(X.dur)}</span></div></div>
+ <div class="cmL"><div class="cmCs">${['p','l','e','a'].map(k=>chip(k,X.c[k])).join('')}</div><div class="cmTot"><div><b>${hqN(X.pg)}</b><span>${hqT('صفحة أُنجزت','pages achieved')}</span></div><div><b>${X.er}</b><span>${hqT('أخطاء مسجّلة','mistakes logged')}</span></div></div>
+ <div class="cmBt"><button type="button" class="g" onclick="cmShare('copy')">${svg('copy')} ${hqT('نسخ الملخص','Copy summary')}</button><button type="button" onclick="cmShare('share')">${svg('share')} ${hqT('مشاركة','Share')}</button></div>
+ <div class="cmRh">${hqT('الطلاب — اضغط الرسالة لإرسال تقرير اليوم لولي الأمر','Students — tap the envelope to send today\'s report to the parent')}</div>${rows}
+ <button type="button" class="g cmFin" onclick="cmClose(1)">${hqT('إغلاق','Close')}</button></div>`}
+function cmBack(){if(!cmS)return;cmS.ph='run';cmRender()}
+function cmRep(sid){if(!cmS)return;hqPrOpen(cmS.gid,sid,'wk',{k:'d'})}
+async function cmShare(kind){const g=hqGrp(cmS&&cmS.gid);if(!g)return;const t=cmText(g);if(kind=='copy'){toast(await hqCopyTxt(t)?hqT('تم نسخ الملخص','Summary copied'):hqT('تعذّر النسخ','Copy failed'));return}
+ if(!await hqShareTxt(t,'class-'+cmS.d+'.txt'))toast(hqT('تعذّرت المشاركة','Sharing failed'))}
+const cmBtn=gid=>`<div class="cmGo"><button type="button" class="hvgo" onclick="cmOpen(${gid})">${svg('play')} ${hqT('بدء الحصة','Start class')}</button></div>`;
+
+/* تنبيهات المعلم الذكية (داخل التطبيق فقط) في صفحة «متابعة الطلاب» الرئيسية:
+   - quiet: طالب لم يُسمّع منذ HI_Q أيام أو أكثر (وللمجموعة نشاط خلال آخر 14 يوماً، وللطالب إنجاز سابق)
+   - abs: غاب HI_AB مرات أو أكثر خلال آخر 14 يوماً
+   - trend: تراجع إنجاز المجموعة (صفحات الحفظ الجديد) عبر 3 فترات أسبوعية متتالية بنسبة ≥ 25%
+   - star: نجم الأسبوع (إيجابي) مع اختصار لكرت الإنجاز
+   «تجاهل أسبوعاً» يحفظ المفتاح في S.hq.dis (يتزامن مع بقية بيانات الطلاب)، وتُحذف المفاتيح القديمة تلقائياً. */
+const HI_Q=7,HI_AB=3,HI_SNZ=7*864e5,HI_TOP=4;
+let hiAll=0;
+const hiAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return ymd(d)};
+const hiGap=(a,b)=>Math.round((Date.parse(a+'T12:00:00')-Date.parse(b+'T12:00:00'))/864e5);
+const hiLast=s=>{let m='';(s.log||[]).forEach(e=>{if(e.d>m)m=e.d});return m};
+function hiPg(g,from,to,sid){let t=0;(g.st||[]).forEach(s=>{if(sid&&s.id!=sid)return;(s.log||[]).forEach(e=>{if(!e.v&&e.d>=from&&e.d<=to)t+=hqEv(e).pg})});return Math.round(t*10)/10}
+function hiScan(){const D=hqD(),td=ymd(new Date()),out=[],dis=D.dis||{},now=Date.now();
+ Object.keys(dis).forEach(k=>{if(now-dis[k]>HI_SNZ*2)delete dis[k]});
+ D.g.forEach(g=>{const sts=g.st||[];if(!sts.length)return;const f14=hiAgo(14),act=sts.some(s=>(s.log||[]).some(e=>e.d>=f14));
+  sts.forEach(s=>{const last=hiLast(s);
+   if(last&&act){const n=hiGap(td,last);if(n>=HI_Q)out.push({k:'quiet',sev:n>=14?3:2,g,s,n,key:'q'+g.id+'_'+s.id})}
+   const ab=hqAbsDates(g,s.id,14).filter(q=>q.k=='a').length;if(ab>=HI_AB)out.push({k:'abs',sev:ab>=5?3:2,g,s,n:ab,key:'a'+g.id+'_'+s.id})});
+  sts.forEach(s=>{const r=mkRep(s,30)[0];if(r&&r.cnt>=3)out.push({k:'rep',sev:2,g,s,n:r.cnt,o:r,key:'r'+g.id+'_'+s.id+'_'+r.k})});
+  const w0=hiPg(g,hiAgo(6),td),w1=hiPg(g,hiAgo(13),hiAgo(7)),w2=hiPg(g,hiAgo(20),hiAgo(14));
+  if(w2>0&&w2>w1&&w1>w0&&w0<=w2*.75)out.push({k:'trend',sev:2,g,n:[w2,w1,w0],key:'t'+g.id});
+  let best=null,bp=0;sts.forEach(s=>{const p=hiPg(g,hiAgo(6),td,s.id);if(p>bp){bp=p;best=s}});
+  if(best&&bp>0)out.push({k:'star',sev:0,g,s:best,n:bp,key:'s'+g.id+'_'+best.id+'_'+hiAgo(new Date().getDay())})});
+ return out.filter(o=>!dis[o.key]||now-dis[o.key]>HI_SNZ).sort((a,b)=>b.sev-a.sev||(typeof b.n=='number'?b.n:0)-(typeof a.n=='number'?a.n:0))}
+function hiText(o){const nm=o.s?esc(o.s.n):'',gn=esc(o.g.n||'');
+ if(o.k=='quiet')return[hqT(nm+' — لم يُسمّع منذ '+o.n+' يوماً',nm+' — no recitation for '+o.n+' days'),gn];
+ if(o.k=='abs')return[hqT(nm+' — غاب '+o.n+' مرات خلال 14 يوماً',nm+' — absent '+o.n+' times in 14 days'),gn];
+ if(o.k=='rep')return[hqT(nm+' — يكرّر الخطأ في «'+esc(o.o.t)+'» (ص '+o.o.p+') '+o.n+' مرات',nm+' — keeps missing «'+esc(o.o.t)+'» (p. '+o.o.p+') '+o.n+' times'),gn];
+ if(o.k=='trend')return[hqT('تراجع إنجاز المجموعة: '+o.n.join(' ← ')+' صفحة أسبوعياً','Group progress is dropping: '+o.n.join(' → ')+' pages per week'),gn];
+ return[hqT('نجم الأسبوع: '+nm+' ('+o.n+' صفحة)','Star of the week: '+nm+' ('+o.n+' pages)'),gn]}
+function hiCard(){const D=hqD();if(!D.g.length)return '';const all=hiScan();if(!all.length)return '';const top=hiAll?all:all.slice(0,HI_TOP);
+ const rows=top.map(o=>{const[t,sub]=hiText(o),i=all.indexOf(o);return `<div class="hiR s${o.sev}"><button type="button" class="hiG" onclick="hiGo(${i})"><span class="hiI">${svg(o.k=='star'?'star':'alert')}</span><span class="hiT"><b>${t}</b><span>${sub}</span></span></button>${o.k=='star'?`<button type="button" class="hiX hiK" aria-label="${hqT('كرت إنجاز','Achievement card')}" onclick="hiCard1(${i})">${svg('trophy')}</button>`:''}<button type="button" class="hiX" aria-label="${hqT('تجاهل أسبوعاً','Dismiss for a week')}" onclick="hiDis(${i})">${svg('x')}</button></div>`}).join('');
+ hiCur=all;const more=all.length>HI_TOP?`<button type="button" class="g hiM" onclick="hiAll=${hiAll?0:1};draw()">${hiAll?hqT('عرض أقل','Show less'):hqT('عرض الكل','Show all')+' ('+all.length+')'}</button>`:'';
+ return `<div class="hiC"><div class="hiH">${svg('bell')}<b>${hqT('تنبيهات اليوم','Today\'s alerts')}</b><span class="hiN">${all.length}</span></div>${rows}${more}</div>`}
+let hiCur=[];
+function hiGo(i){const o=hiCur[i];if(!o)return;if(o.k=='trend'){hqOpenG(o.g.id);return}if(o.k=='rep'){mkOpen(o.g.id,o.s.id,o.o.p);return}hqV.v='s';hqV.g=o.g.id;hqV.s=o.s.id;hqV.po=0;if(o.k=='star')hqV.per='7';draw();window.scrollTo(0,0)}
+function hiCard1(i){const o=hiCur[i];if(!o||!o.s)return;hqV.per='7';acStudent(o.g.id,o.s.id)}
+function hiDis(i){const o=hiCur[i];if(!o)return;const D=hqD();D.dis=D.dis||{};D.dis[o.key]=Date.now();save();draw()}
+
 /* ===== عارض Word/DOCX ===== */
 
 
@@ -2622,43 +2726,79 @@ async function natSync(force){const N=libNat();if(!N||!N.setSchedule)return;
 
 /* مفكرة الاقتباسات: كل التظليلات والتعليقات من كل ملفات PDF في المكتبة في صفحة واحدة
    (بحث، تصفية حسب النوع والكتاب، نسخ ومشاركة، والضغط يفتح الكتاب عند صفحة الاقتباس).
-   المصدر: m.an = {رقم الصفحة: [عناصر]} حيث r = تظليل نص (s = النص، n = ملاحظة)، c = نقطة تعليق (n)، x = مربع نص (n). */
+   المصدر: m.an = {رقم الصفحة: [عناصر]} حيث r = تظليل نص (s = النص، n = ملاحظة)، c = نقطة تعليق (n)، x = مربع نص (n).
+   + «اقتباساتي»: اقتباسات يكتبها المستخدم بنفسه في S.qn=[{id,t,s,at}] (تُزامَن مع الحساب كباقي البيانات).
+   + كل كتاب مجموعة قابلة للطيّ (الحالة المطويّة في localStorage.qmQc). */
 Object.assign(IC,{quote:'<path d="M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"/><path d="M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"/>'});
-let libQv=0,qnQ='',qnF='all',qnB='',qnLim=120,qnA=[];
+let libQv=0,qnQ='',qnF='all',qnB='',qnLim=120,qnA=[],qnCol=new Set();
+try{qnCol=new Set(JSON.parse(localStorage.getItem('qmQc')||'[]'))}catch(e){}
+const QN_MY='_my',QN_MAX=500;
+const qnMine=()=>(S.qn=Array.isArray(S.qn)?S.qn:[]);
+const qnKey=o=>o.my?QN_MY:o.m.id;
+const qnTitle=o=>o.my?hqT('اقتباساتي','My quotes'):libTitle(o.m);
+function qnAllMine(){return qnMine().filter(q=>q&&String(q.t||'').trim()).map(q=>({my:1,q,p:0,it:{s:String(q.t),n:'',c:'#7e57c2'}}))}
 function qnAll(){const out=[];libM.forEach(m=>{if(m.trashAt||!m.an)return;Object.keys(m.an).forEach(p=>{const a=m.an[p];if(!Array.isArray(a))return;a.forEach(it=>{if(!it||!(it.t=='r'||it.t=='c'||(it.t=='x'&&it.n)))return;if(!String(it.s||'').trim()&&!String(it.n||'').trim())return;out.push({m,p:+p,it})})})});return out}
 const qnHasNote=it=>!!String(it.n||'').trim();
-function qnFiltered(){const q=libNorm(qnQ.trim());let a=qnAll();if(qnB)a=a.filter(o=>o.m.id==qnB);
+function qnFiltered(){const q=libNorm(qnQ.trim());let a=qnF=='m'?[]:qnAll();if(qnF=='all'||qnF=='m')a=a.concat(qnAllMine());if(qnB)a=a.filter(o=>qnKey(o)==qnB);
  if(qnF=='h')a=a.filter(o=>!qnHasNote(o.it));else if(qnF=='n')a=a.filter(o=>qnHasNote(o.it));
- if(q)a=a.filter(o=>libNorm((o.it.s||'')+' '+(o.it.n||'')+' '+libTitle(o.m)).includes(q));
+ if(q)a=a.filter(o=>libNorm((o.it.s||'')+' '+(o.it.n||'')+' '+qnTitle(o)+' '+(o.my?o.q.s||'':'')).includes(q));
  const ord={};libM.forEach(m=>{ord[m.id]=m.lo||m.at||0});
- a.sort((x,y)=>x.m.id==y.m.id?x.p-y.p:(ord[y.m.id]-ord[x.m.id])||(x.m.id<y.m.id?-1:1));return a}
+ a.sort((x,y)=>{const kx=qnKey(x),ky=qnKey(y);if(kx!=ky){if(kx==QN_MY)return -1;if(ky==QN_MY)return 1;return (ord[ky]-ord[kx])||(kx<ky?-1:1)}return x.my?(y.q.at||0)-(x.q.at||0):x.p-y.p});return a}
 const qnLine=o=>`«${String(o.it.s||'').trim()}»`;
 function qnText(a){const L=[hqT('مفكرة الاقتباسات — مُثبِّت القرآن','Quotes notebook — Quran Keeper'),ymd(new Date()),''];let last=null;
- a.forEach(o=>{if(o.m.id!==last){last=o.m.id;L.push('■ '+libTitle(o.m))}
+ a.forEach(o=>{if(qnKey(o)!==last){last=qnKey(o);L.push('■ '+qnTitle(o))}
   const s=String(o.it.s||'').trim(),n=String(o.it.n||'').trim();
+  if(o.my){L.push('• «'+s+'»'+(String(o.q.s||'').trim()?' — '+String(o.q.s).trim():''));return}
   if(s){L.push('• «'+s+'» ('+hqT('ص ','p. ')+o.p+')');if(n)L.push('   '+hqT('تعليق: ','Note: ')+n)}else L.push('• '+hqT('تعليق','Note')+' ('+hqT('ص ','p. ')+o.p+'): '+n)});return L.join('\n')}
 function qnItem(o,k){const s=String(o.it.s||'').trim(),n=String(o.it.n||'').trim();
+ if(o.my){const src=String(o.q.s||'').trim();return `<div class="qnI"><button type="button" class="qnT" onclick="qnOpen(${k})" style="border-inline-start:4px solid #7e57c2"><p>${esc(s.slice(0,800))}</p>${src?`<span>— ${esc(src)}</span>`:''}</button><button type="button" class="qnC" aria-label="${hqT('نسخ','Copy')}" onclick="qnCopy(${k})">${svg('copy')}</button></div>`}
  return `<div class="qnI"><button type="button" class="qnT" onclick="qnOpen(${k})" style="border-inline-start:4px solid ${esc(o.it.c||'#ffd600')}">${s?`<p>${esc(s.slice(0,300))}</p>`:''}${n?`<em${s?'':' class="only"'}>${esc(n)}</em>`:''}<span>${hqT('صفحة ','Page ')}${o.p}</span></button><button type="button" class="qnC" aria-label="${hqT('نسخ','Copy')}" onclick="qnCopy(${k})">${svg('copy')}</button></div>`}
+function qnHead(o,n,col,st){const t=esc(qnTitle(o));if(st)return `<div class="qnH"><b>${t}</b><span>${n}</span></div>`;
+ return `<button type="button" class="qnH${col?'':' open'}" data-g="${esc(qnKey(o))}" aria-expanded="${col?'false':'true'}" onclick="qnTg(this.dataset.g)"><b>${t}</b><span>${n}</span><i class="ch">${svg('chev')}</i></button>`}
+function qnSave_(){try{localStorage.setItem('qmQc',JSON.stringify([...qnCol].slice(-300)))}catch(e){}}
+function qnTg(g){if(qnCol.has(g))qnCol.delete(g);else qnCol.add(g);qnSave_();$('#qnList').innerHTML=qnList()}
+function qnTgAll(){const ks=[...new Set(qnFiltered().map(qnKey))];if(ks.every(g=>qnCol.has(g)))ks.forEach(g=>qnCol.delete(g));else ks.forEach(g=>qnCol.add(g));qnSave_();$('#qnList').innerHTML=qnList()}
 function qnList(){const a=qnFiltered();qnA=a;if(!a.length)return `<div class="lbNo">${qnQ.trim()||qnB||qnF!='all'?hqT('لا توجد نتائج مطابقة','No matching results'):hqT('لا توجد اقتباسات بعد','No quotes yet')}</div>`;
- const cnt={};a.forEach(o=>{cnt[o.m.id]=(cnt[o.m.id]||0)+1});let h='',last=null;const sh=a.slice(0,qnLim);
- sh.forEach((o,k)=>{if(o.m.id!==last){last=o.m.id;h+=`<div class="qnH"><b>${esc(libTitle(o.m))}</b><span>${cnt[o.m.id]}</span></div>`}h+=qnItem(o,k)});
- if(a.length>sh.length)h+=`<button type="button" class="g qnMore" onclick="qnLim+=120;$('#qnList').innerHTML=qnList()">${hqT('عرض المزيد','Show more')} (${a.length-sh.length})</button>`;return h}
+ const srch=!!(qnQ.trim()||qnB),cnt={},grp=[];a.forEach(o=>{const g=qnKey(o);if(!cnt[g]){cnt[g]=0;grp.push(g)}cnt[g]++});
+ const isCol=g=>!srch&&qnCol.has(g);let h='',last=null,shown=0,vis=0;a.forEach(o=>{if(!isCol(qnKey(o)))vis++});
+ if(grp.length>1&&!srch)h+=`<div class="qnBar"><button type="button" onclick="qnTgAll()">${grp.every(isCol)?hqT('فتح الكل','Expand all'):hqT('طيّ الكل','Collapse all')}</button></div>`;
+ for(let k=0;k<a.length;k++){const o=a[k],g=qnKey(o),col=isCol(g);
+  if(g!==last){last=g;if(col||shown<qnLim)h+=qnHead(o,cnt[g],col,srch)}
+  if(col||shown>=qnLim)continue;h+=qnItem(o,k);shown++}
+ if(vis>shown)h+=`<button type="button" class="g qnMore" onclick="qnLim+=120;$('#qnList').innerHTML=qnList()">${hqT('عرض المزيد','Show more')} (${vis-shown})</button>`;return h}
 function qnPage(){const all=qnAll(),bk=[],seen={};all.forEach(o=>{if(!seen[o.m.id]){seen[o.m.id]=1;bk.push(o.m)}});bk.sort((x,y)=>libTitle(x).localeCompare(libTitle(y)));
- if(qnB&&!seen[qnB])qnB='';
- const chips=[['all',hqT('الكل','All')],['h',hqT('تظليلات','Highlights')],['n',hqT('تعليقات','Notes')]].map(([k,t])=>`<button type="button" class="${qnF==k?'on':''}" onclick="qnF='${k}';qnLim=120;draw()">${t}</button>`).join('');
- const sel=bk.length>1?`<select class="qnSel" aria-label="${hqT('الكتاب','Book')}" onchange="qnB=this.value;qnLim=120;draw()"><option value="">${hqT('كل الكتب','All books')}</option>${bk.map(m=>`<option value="${esc(m.id)}" ${qnB==m.id?'selected':''}>${esc(libTitle(m))}</option>`).join('')}</select>`:'';
- return `<div class="lbTop"><div><h2>${hqT('الاقتباسات','Quotes')}</h2><p>${all.length} ${hqT('اقتباس وتعليق من','quotes and notes from')} ${bk.length} ${hqT('كتاب','book(s)')}</p></div><div class="lbVw"><button type="button" class="on" aria-label="${hqT('رجوع','Back')}" onclick="qnClose()">${svg('x')}</button></div></div>
+ const mine=qnMine().filter(q=>q&&String(q.t||'').trim()).length;if(qnB&&!seen[qnB]&&!(qnB==QN_MY&&mine))qnB='';if(qnF=='m'&&!mine)qnF='all';
+ const chips=[['all',hqT('الكل','All')],['h',hqT('تظليلات','Highlights')],['n',hqT('تعليقات','Notes')]].concat(mine?[['m',hqT('اقتباساتي','Mine')]]:[]).map(([k,t])=>`<button type="button" class="${qnF==k?'on':''}" onclick="qnF='${k}';qnLim=120;draw()">${t}</button>`).join('');
+ const sel=bk.length+(mine?1:0)>1?`<select class="qnSel" aria-label="${hqT('الكتاب','Book')}" onchange="qnB=this.value;qnLim=120;draw()"><option value="">${hqT('كل الكتب','All books')}</option>${mine?`<option value="${QN_MY}" ${qnB==QN_MY?'selected':''}>${hqT('اقتباساتي','My quotes')}</option>`:''}${bk.map(m=>`<option value="${esc(m.id)}" ${qnB==m.id?'selected':''}>${esc(libTitle(m))}</option>`).join('')}</select>`:'';
+ return `<div class="lbTop"><div><h2>${hqT('الاقتباسات','Quotes')}</h2><p>${all.length} ${hqT('اقتباس وتعليق من','quotes and notes from')} ${bk.length} ${hqT('كتاب','book(s)')}${mine?` • ${mine} ${hqT('من اقتباساتي','of mine')}`:''}</p></div><div class="lbVw"><button type="button" class="on" aria-label="${hqT('رجوع','Back')}" onclick="qnClose()">${svg('x')}</button></div></div>
  <div class="lbSr">${svg('lbSearch')}<input id="qnSr" type="search" placeholder="${hqT('ابحث في اقتباساتك وتعليقاتك…','Search your quotes and notes…')}" value="${esc(qnQ)}" autocomplete="off" oninput="qnQ=this.value;qnLim=120;$('#qnList').innerHTML=qnList()"></div>
+ <button type="button" class="qnAdd" onclick="qnEdit('')">${svg('plus')} ${hqT('إضافة اقتباس','Add a quote')}</button>
  <div class="qnF"><div class="lbSeg">${chips}</div>${sel}</div>
  <div class="lbAct"><button type="button" class="lbSec" onclick="qnExp('copy')">${svg('copy')} ${hqT('نسخ القائمة','Copy list')}</button><button type="button" class="lbPri" onclick="qnExp('share')">${svg('lbUp')} ${hqT('مشاركة','Share')}</button></div>
  <div id="qnList">${qnList()}</div>`}
 function qnOpenPage(){libQv=1;qnQ='';qnF='all';qnB='';qnLim=120;draw();try{window.scrollTo(0,0)}catch(e){}}
 function qnClose(){libQv=0;draw()}
-function qnOpen(k){const o=qnA[k];if(!o||LV||LD)return;o.m.lo=Date.now();libPut(o.m);libView(o.m.id,o.p)}
-async function qnCopy(k){const o=qnA[k];if(!o)return;const s=String(o.it.s||'').trim(),n=String(o.it.n||'').trim(),t=(s?qnLine(o):'')+(n?(s?'\n':'')+n:'')+'\n— '+libTitle(o.m)+'، '+hqT('ص ','p. ')+o.p;toast(await hqCopyTxt(t)?hqT('تم النسخ','Copied'):hqT('تعذّر النسخ','Copy failed'))}
+function qnOpen(k){const o=qnA[k];if(!o)return;if(o.my){qnEdit(o.q.id);return}if(LV||LD)return;o.m.lo=Date.now();libPut(o.m);libView(o.m.id,o.p)}
+async function qnCopy(k){const o=qnA[k];if(!o)return;const s=String(o.it.s||'').trim(),n=String(o.it.n||'').trim(),t=o.my?qnLine(o)+(String(o.q.s||'').trim()?'\n— '+String(o.q.s).trim():''):(s?qnLine(o):'')+(n?(s?'\n':'')+n:'')+'\n— '+libTitle(o.m)+'، '+hqT('ص ','p. ')+o.p;toast(await hqCopyTxt(t)?hqT('تم النسخ','Copied'):hqT('تعذّر النسخ','Copy failed'))}
 async function qnExp(kind){const a=qnFiltered();if(!a.length){toast(hqT('لا توجد اقتباسات للتصدير','Nothing to export'));return}const t=qnText(a);
  if(kind=='copy'){toast(await hqCopyTxt(t)?hqT('تم نسخ القائمة','List copied'):hqT('تعذّر النسخ','Copy failed'));return}
  if(!await hqShareTxt(t,'quotes-'+ymd(new Date())+'.txt'))toast(hqT('تعذّرت المشاركة','Sharing failed'))}
+
+/* اقتباساتي: إضافة/تعديل/حذف اقتباس يكتبه المستخدم */
+function qnEdit(id){const q=id?qnMine().find(x=>x.id==id):null;if(id&&!q)return;
+ $('#sh').innerHTML=`<div class="sh" onclick="if(event.target===this)libSX()"><div class="lbS"><div class="lbSh"><b>${q?hqT('تعديل الاقتباس','Edit quote'):hqT('اقتباس جديد','New quote')}</b></div>
+ <label class="qnL" for="qnTx">${hqT('الاقتباس','Quote')}</label><textarea id="qnTx" rows="6" maxlength="2000" placeholder="${hqT('اكتب الاقتباس الذي أعجبك…','Write the quote you liked…')}">${esc(q?q.t:'')}</textarea>
+ <label class="qnL" for="qnSc">${hqT('المصدر (اختياري)','Source (optional)')}</label><input id="qnSc" maxlength="120" placeholder="${hqT('اسم الكتاب أو القائل','Book or author')}" value="${esc(q?q.s||'':'')}" autocomplete="off">
+ <button type="button" class="qnSv" onclick="qnSave('${q?esc(q.id):''}')">${hqT('حفظ','Save')}</button>
+ ${q?`<button type="button" class="g bad qnSv" onclick="qnDel('${esc(q.id)}')">${svg('trash')} ${hqT('حذف الاقتباس','Delete quote')}</button>`:''}</div></div>`;
+ if(!q)setTimeout(()=>{const e=$('#qnTx');if(e)try{e.focus()}catch(x){}},150)}
+function qnSave(id){const e=$('#qnTx'),c=$('#qnSc');if(!e)return;const t=String(e.value||'').trim().slice(0,2000),sc=String(c&&c.value||'').trim().slice(0,120);
+ if(!t){toast(hqT('اكتب نص الاقتباس','Write the quote text'));return}
+ const L=qnMine();
+ if(id){const q=L.find(x=>x.id==id);if(!q){libSX();return}q.t=t;q.s=sc;q.u=Date.now()}
+ else{if(L.length>=QN_MAX){toast(hqT('وصلت الحد الأقصى للاقتباسات','Quote limit reached'));return}L.push({id:'q'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),t,s:sc,at:Date.now()});qnQ='';qnB='';if(qnF!='m')qnF='all'}
+ save();libSX();if(libQv)draw();toast(hqT('تم الحفظ','Saved'))}
+function qnDel(id){ask(hqT('حذف هذا الاقتباس؟','Delete this quote?'),()=>{S.qn=qnMine().filter(x=>x.id!=id);save();if(libQv)draw()},hqT('نعم، احذف','Yes, delete'))}
 
 /* إحصاءات القراءة: دقائق القراءة اليومية، سلسلة الأيام، الهدف اليومي، ووقت كل كتاب.
    - تُحفظ محلياً فقط في localStorage.qmRd = {d:{'YYYY-MM-DD':ثوانٍ}, b:{معرّف الملف:ثوانٍ}, g:هدف الدقائق}
@@ -2923,7 +3063,7 @@ function libPage(){
  if(!libM.length)return `${top}<div class="lbEm"><div class="lbEi"><svg viewBox="0 0 120 120" aria-hidden="true"><rect x="22" y="20" width="26" height="82" rx="5" fill="none" stroke="var(--gold)" stroke-width="3.5"/><rect x="54" y="20" width="26" height="82" rx="5" fill="var(--pri)" opacity=".92"/><path d="m88 28 20-5 14 70-20 5z" transform="translate(-10 0)" fill="none" stroke="var(--pri)" stroke-width="3.5" stroke-linejoin="round"/></svg></div><b>مكتبتك فارغة</b><span>ارفع ملف PDF أو Word أو استورد مجلداً كاملاً، وسيظهر هنا بغلاف وتقدّم قراءة ويُفتح بسرعة. كل شيء يبقى على جهازك.</span></div>`;
  const seg=[['all','الكل',live.length],['fav','المفضلة',fav],['tr','السلة',tr.length]].map(([k,t,n])=>`<button type="button" class="${libTabF==k?'on':''}" onclick="libTabF='${k}';libSel=null;draw()">${t}<b>${n}</b></button>`).join('');
  const sort=libTabF=='tr'?'':`<button type="button" class="lbSo" aria-label="ترتيب" onclick="libSortMenu()">${svg('sliders')}</button>`;
- const qb=libTabF!='tr'&&qnAll().length?`<button type="button" class="lbSo" aria-label="${hqT('الاقتباسات','Quotes')}" onclick="qnOpenPage()">${svg('quote')}</button>`:'';
+ const qb=libTabF!='tr'?`<button type="button" class="lbSo" aria-label="${hqT('الاقتباسات','Quotes')}" onclick="qnOpenPage()">${svg('quote')}</button>`:'';
  const trT=libTabF=='tr'?`<div class="lbT"><div class="m" style="line-height:1.7">الملفات المحذوفة تبقى هنا للاسترجاع ثم تُحذف نهائياً بعد المدة التي تحدّدها.</div><div class="row" style="flex-wrap:nowrap;margin-top:8px"><span style="flex:1">مدة الاحتفاظ</span><select onchange="libDays(this.value)" style="width:auto;margin:0">${[...new Set([1,3,7,14,30,60,90,cfg.days])].sort((a,b)=>a-b).map(d=>`<option value="${d}" ${d==cfg.days?'selected':''}>${libDw(d)}</option>`).join('')}</select></div>${tr.length?`<button type="button" class="g bad" style="width:100%;margin-top:10px" onclick="libEmpty()">${svg('trash')} إفراغ السلة الآن</button>`:''}</div>`:'';
  const pc=hero?libPct(hero):0;
  const hr=hero?`<div class="lbR" role="button" tabindex="0" onclick="libOpen('${esc(hero.id)}')"><div class="lbc-w">${libCover(hero)}</div><div class="lbRi"><span class="lbRk">تابع القراءة</span><b>${esc(libTitle(hero))}</b><span class="m">${libIsDoc(hero)?'وثيقة Word':'صفحة '+hero.lp+' من '+hero.np}</span><div class="lbRp"><i class="lbRb"><b style="width:${pc}%"></b></i><em>${pc}%</em></div><span class="lbRg">متابعة ${svg('lbL')}</span></div></div>`:'';
@@ -2963,6 +3103,63 @@ async function libAnCopy(m,prog){const s=await libSrc(m);if(!s)return null;let d
 
 /* ---------- ملفات تُشارَك إلى التطبيق + سحب وإفلات + الإقلاع ---------- */
 async function libShareIn(){try{if(!('caches' in window))return;const c=await caches.open('share-inbox'),ks=await c.keys();if(!ks.length)return;const files=[];for(const r of ks){const res=await c.match(r);if(!res)continue;const b=await res.blob();let nm='ملف';try{nm=decodeURIComponent(res.headers.get('X-Name')||'')||nm}catch(e){}files.push(new File([b],nm,{type:b.type}));await c.delete(r)}if(files.length)libPick(files)}catch(e){dbg(e)}}
+
+/* تسجيل أخطاء التسميع بالكلمة (في ملف الطالب):
+   - شاشة تعرض نص صفحة المصحف (من quran.com عبر exPage ثم تُخزَّن آخر 80 صفحة محلياً في localStorage.qmQp ليعمل دون إنترنت للصفحات المزارة)
+   - يختار المعلم نوع الخطأ (حفظ / تجويد / تردد) ثم يضغط الكلمة لوسمها، وضغطة ثانية بالنوع نفسه تزيل الوسم
+   - السجلات في s.err = [{d:تاريخ, p:صفحة, c:سورة, n:آية, i:ترتيب الكلمة في الآية بالصفحة, t:نص الكلمة, k:'h'|'t'|'d'}] (تتزامن مع بيانات الطلاب)
+   - التجميع: الكلمات التي تتكرر أخطاؤها (أيام مختلفة) والصفحات الأكثر أخطاءً ⇒ اقتراح مراجعة */
+const MK_T=[['h','حفظ','Memorization','#d64545'],['t','تجويد','Tajweed','#e8a33d'],['d','تردد','Hesitation','#3b82c4']],MK_KEEP=500,MK_CACHE=80;
+let mkS=null,mkTm=0;
+const mkTn=k=>{const t=MK_T.find(x=>x[0]==k);return t?hqT(t[1],t[2]):''},mkTc=k=>(MK_T.find(x=>x[0]==k)||[0,0,0,'#888'])[3];
+const mkKey=(p,c,n,i)=>p+':'+c+':'+n+':'+i;
+/* ===== التجميع (دوال نقية) ===== */
+function mkAgo(n){const d=new Date();d.setDate(d.getDate()-n);return ymd(d)}
+function mkRep(s,days){const f=mkAgo(days-1),M={};(s.err||[]).forEach(e=>{if(e.d<f)return;const k=mkKey(e.p,e.c,e.n,e.i),o=M[k]||(M[k]={k,p:e.p,c:e.c,n:e.n,t:e.t,ds:new Set(),last:'',ty:{}});o.ds.add(e.d);if(e.d>o.last)o.last=e.d;o.ty[e.k]=(o.ty[e.k]||0)+1});
+ return Object.values(M).map(o=>({k:o.k,p:o.p,c:o.c,n:o.n,t:o.t,cnt:o.ds.size,last:o.last,ty:Object.keys(o.ty).sort((a,b)=>o.ty[b]-o.ty[a])[0]})).filter(o=>o.cnt>=2).sort((a,b)=>b.cnt-a.cnt||(b.last<a.last?-1:1))}
+function mkPages(s,days){const f=mkAgo(days-1),M={};(s.err||[]).forEach(e=>{if(e.d<f)return;const o=M[e.p]||(M[e.p]={p:e.p,n:0,ds:new Set()});o.n++;o.ds.add(e.d)});return Object.values(M).filter(o=>o.n>=2).sort((a,b)=>b.n-a.n||b.p-a.p).map(o=>({p:o.p,n:o.n,days:o.ds.size}))}
+function mkTotals(s,days){const f=mkAgo(days-1),t={h:0,t:0,d:0,all:0};(s.err||[]).forEach(e=>{if(e.d>=f&&t[e.k]!==undefined){t[e.k]++;t.all++}});return t}
+/* ===== نص الصفحة وتخزينها المحلي ===== */
+function mkCacheGet(p){try{const c=JSON.parse(localStorage.getItem('qmQp')||'{}'),o=c[p];return o?o.v.map(a=>({c:a[0],n:a[1],w:a[2]})):null}catch(e){return null}}
+function mkCachePut(p,vs){try{const c=JSON.parse(localStorage.getItem('qmQp')||'{}');c[p]={u:Date.now(),v:vs.map(v=>[v.c,v.n,v.w])};const ks=Object.keys(c);if(ks.length>MK_CACHE)ks.sort((a,b)=>c[a].u-c[b].u).slice(0,ks.length-MK_CACHE).forEach(k=>{delete c[k]});localStorage.setItem('qmQp',JSON.stringify(c))}catch(e){dbg(e)}}
+async function mkPage(p){const c=mkCacheGet(p);if(c)return c;const vs=await exPage(p),m=vs.map(v=>({c:v.c,n:v.n,w:v.w.map(x=>[x.t,x.e?1:0])}));mkCachePut(p,m);return m}
+/* ===== الشاشة ===== */
+function mkStartPage(s){let b=null;(s.log||[]).forEach(e=>{if(!b||e.d>b.d||(e.d==b.d&&e.id>b.id))b=e});if(!b)return 1;if(b.pr&&b.pr.length){const r=b.pr[b.pr.length-1];return Math.max(1,Math.min(604,Math.round(+r[1]||+r[0]||1)))}if(b.ss&&b.ss.length)return hqSpan(b.ss[0])[0];return 1}
+function mkMarks(s,d,p){const m={};(s.err||[]).forEach(e=>{if(e.d==d&&e.p==p)m[mkKey(e.p,e.c,e.n,e.i)]={c:e.c,n:e.n,i:e.i,t:e.t,k:e.k}});return m}
+function mkOpen(gid,sid,p){const g=hqGrp(gid),s=g&&hqStu(g,sid);if(!s)return;const d=ymd(new Date());mkS={gid,sid,d,p:Math.max(1,Math.min(604,+p||mkStartPage(s))),type:'h',vs:null,off:0,m:{}};mkS.m[mkS.p]=mkMarks(s,d,mkS.p);mkMount();mkLoad()}
+function mkMount(){let o=document.getElementById('mk');if(!o){o=document.createElement('div');o.id='mk';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');document.body.appendChild(o)}mkRender()}
+function mkRender(){const o=document.getElementById('mk');if(!o||!mkS)return;const g=hqGrp(mkS.gid),s=hqStu(g,mkS.sid),M=mkS.m[mkS.p]||{};
+ const chips=MK_T.map(t=>`<button type="button" class="${mkS.type==t[0]?'on':''}" style="--mc:${t[3]}" onclick="mkType('${t[0]}')"><i></i>${mkTn(t[0])}</button>`).join('');
+ let body;if(mkS.off)body=`<div class="mkN">${hqT('لا يتوفر نص هذه الصفحة الآن (يلزم اتصال بالإنترنت لأول مرة). افتح صفحة زرتها سابقاً أو أعد المحاولة عند الاتصال.','This page text is not available right now (needs the internet the first time). Open a page you visited before, or try again when online.')}<button type="button" class="g" onclick="mkLoad()">${hqT('إعادة المحاولة','Retry')}</button></div>`;
+ else if(!mkS.vs)body=`<div class="mkN">${hqT('جارٍ تحميل الصفحة…','Loading the page…')}</div>`;
+ else body=`<div class="mkT" dir="rtl">${mkS.vs.map(v=>v.w.map((w,i)=>{if(w[1])return `<span class="mkE">﴿${esc(w[0])}﴾</span>`;const k=mkKey(mkS.p,v.c,v.n,i),t=M[k];return `<span class="mkW${t?' m'+t.k:''}" data-k="${k}" onclick="mkTap(${v.c},${v.n},${i},this)">${esc(w[0])}</span>`}).join(' ')).join(' ')}</div>`;
+ o.innerHTML=`<div class="mkH"><button type="button" class="g mkX" aria-label="${hqT('إغلاق','Close')}" onclick="mkClose()">${svg('x')}</button><div class="mkHt"><b>${esc(s.n)}</b><span>${hqT('تسجيل أخطاء التسميع','Recitation mistakes')}</span></div></div>
+ <div class="mkB"><button type="button" class="g mkP" aria-label="${hqT('الصفحة السابقة','Previous page')}" onclick="mkGo(-1)">${svg('chev')}</button><label class="mkPg"><span>${hqT('صفحة','Page')}</span><input type="number" inputmode="numeric" min="1" max="604" value="${mkS.p}" onchange="mkJump(this.value)"></label><button type="button" class="g mkP r" aria-label="${hqT('الصفحة التالية','Next page')}" onclick="mkGo(1)">${svg('chev')}</button></div>
+ <div class="mkC">${chips}</div><div class="mkBody">${body}</div><div class="mkF" id="mkF">${mkFoot()}</div>`}
+function mkFoot(){const M=mkS.m[mkS.p]||{},c={h:0,t:0,d:0};Object.values(M).forEach(x=>{c[x.k]++});const n=c.h+c.t+c.d;
+ return `<span>${n?hqT('أخطاء هذه الصفحة: ','This page: ')+n:hqT('اضغط الكلمة لوسمها بنوع الخطأ المختار','Tap a word to mark it with the chosen type')}</span><span class="mkK">${MK_T.filter(t=>c[t[0]]).map(t=>`<b style="--mc:${t[3]}"><i></i>${c[t[0]]}</b>`).join('')}</span>`}
+function mkType(k){if(!mkS)return;mkS.type=k;document.querySelectorAll('#mk .mkC button').forEach((b,i)=>b.classList.toggle('on',MK_T[i][0]==k))}
+async function mkLoad(){if(!mkS)return;const p=mkS.p;mkS.vs=null;mkS.off=0;mkRender();let vs=null;try{vs=await mkPage(p)}catch(e){dbg(e,'mk')}
+ if(!mkS||mkS.p!=p)return;if(!vs||!vs.length){mkS.off=1}else mkS.vs=vs;mkRender()}
+function mkGo(d){if(!mkS)return;mkJump(mkS.p+d)}
+function mkJump(v){if(!mkS)return;let p=Math.round(+v);if(!(p>=1))p=1;if(p>604)p=604;if(p==mkS.p&&mkS.vs){return}mkFlush();mkS.p=p;const g=hqGrp(mkS.gid),s=hqStu(g,mkS.sid);if(!mkS.m[p])mkS.m[p]=mkMarks(s,mkS.d,p);mkLoad();const b=document.querySelector('#mk .mkBody');if(b)b.scrollTop=0}
+function mkTap(c,n,i,el){if(!mkS||!mkS.vs)return;const p=mkS.p,k=mkKey(p,c,n,i),M=mkS.m[p]||(mkS.m[p]={}),v=mkS.vs.find(x=>x.c==c&&x.n==n),t=v&&v.w[i]?v.w[i][0]:'';
+ if(M[k]&&M[k].k==mkS.type)delete M[k];else M[k]={c,n,i,t,k:mkS.type};
+ if(el){el.className='mkW'+(M[k]?' m'+M[k].k:'')}const f=document.getElementById('mkF');if(f)f.innerHTML=mkFoot();mkDirty()}
+function mkDirty(){clearTimeout(mkTm);mkTm=setTimeout(mkFlush,600)}
+/* يُحفظ كل ما وُسم اليوم في الصفحات التي زارها المعلم (يستبدل سجلات اليوم لتلك الصفحات) */
+function mkFlush(){clearTimeout(mkTm);mkTm=0;if(!mkS)return;const g=hqGrp(mkS.gid),s=g&&hqStu(g,mkS.sid);if(!s)return;const pgs=Object.keys(mkS.m).map(Number);
+ let E=(s.err||[]).filter(e=>!(e.d==mkS.d&&pgs.includes(e.p)));pgs.forEach(p=>{Object.values(mkS.m[p]).forEach(x=>E.push({d:mkS.d,p,c:x.c,n:x.n,i:x.i,t:x.t,k:x.k}))});
+ if(E.length>MK_KEEP){E.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);E=E.slice(E.length-MK_KEEP)}
+ const same=JSON.stringify(E)==JSON.stringify(s.err||[]);if(!same){s.err=E;save()}}
+function mkClose(){mkFlush();const o=document.getElementById('mk');if(o)o.remove();mkS=null;if(tab=='hq')draw()}
+/* ===== بطاقة ملف الطالب ===== */
+function mkCard(g,s){const T=mkTotals(s,30),R=mkRep(s,60).slice(0,5),P=mkPages(s,30).slice(0,3);
+ const sum=T.all?T.all+' '+hqT('خطأ / 30 يوماً','mistakes / 30 days'):hqT('لا أخطاء مسجّلة','None logged');
+ const tot=T.all?`<div class="mkS">${MK_T.map(t=>`<span style="--mc:${t[3]}"><i></i>${mkTn(t[0])} <b>${T[t[0]]}</b></span>`).join('')}</div>`:'';
+ const rep=R.length?`<div class="mkRh">${hqT('كلمات تتكرر أخطاؤها','Words with repeated mistakes')}</div>`+R.map(o=>`<button type="button" class="mkR" onclick="mkOpen(${g.id},${s.id},${o.p})"><b>«${esc(o.t)}»</b><span>${esc(hqSn(o.c))} ${hqT('آية','ayah')} ${o.n} • ${hqT('ص','p.')} ${o.p}</span><em style="--mc:${mkTc(o.ty)}">×${o.cnt}</em></button>`).join(''):'';
+ const sug=P.length?`<div class="mkRh">${hqT('اقتراح للمراجعة','Suggested review')}</div>`+P.map(o=>`<button type="button" class="mkR" onclick="mkOpen(${g.id},${s.id},${o.p})"><b>${hqT('راجع صفحة ','Review page ')}${o.p}</b><span>${o.n} ${hqT('أخطاء في','mistakes on')} ${o.days} ${hqT('أيام','day(s)')}</span></button>`).join(''):'';
+ return hqAcc('mk',hqT('أخطاء التسميع','Recitation mistakes'),sum,`<button type="button" class="hvgo" style="width:100%;margin:0 0 4px" onclick="mkOpen(${g.id},${s.id})">${svg('edit')} ${hqT('تسجيل أخطاء اليوم','Log today\'s mistakes')}</button>${tot}${rep}${sug}${T.all?'':`<div class="m" style="margin-top:8px">${hqT('افتح صفحة الطالب وسجّل ما أخطأ فيه أثناء التسميع، وسيقترح التطبيق ما يستحق المراجعة.','Open the student\'s page and mark mistakes while they recite; the app will suggest what to review.')}</div>`}`,false)}
 
 /* ---------- دفتر الملاحظات ---------- */
 const NB_ST=[['lined','📏 مسطّر'],['grid','▦ مربعات'],['dot','⠿ منقّط'],['plain','📄 سادة'],['school','🎓 مدرسي'],['en','ABC']];
@@ -4151,7 +4348,7 @@ function hqPage(){
 function hqBack(){if(tab!='hq')return false;if(hqV.v=='s'){hqV.v='g';draw();return true}if(hqV.v=='g'){hqV.v='grp';draw();return true}if(hqV.cmp&&hqV.cg){hqV.cg=0;draw();return true}if(hqV.cmp){hqV.cmp=0;draw();return true}return false}
 function hqOpenG(id){hqV.v='g';hqV.g=id;hqV.gt='st';hqV.per='1';hqV.po=0;draw();window.scrollTo(0,0)}
 function hqHome(){const D=hqD(),tabs=`<div class="hqch" style="margin:6px 14px"><button type="button" class="${hqV.cmp?'':'on'}" onclick="hqV.cmp=0;draw()">المجموعات</button><button type="button" class="${hqV.cmp?'on':''}" onclick="hqV.cmp=1;hqV.cg=0;hqV.per='7';hqV.po=0;draw()">مقارنات</button></div>`;
- return hqHead('متابعة الطلاب',"go('home')",hqV.cmp?'':(D.g.length?hqARIc(0,0)+hqXIc(0,0):'')+'<button type="button" style="padding:4px 12px" onclick="hqGNew()">+ مجموعة</button>')+tabs+(hqV.cmp?hqCmp():hqPerBar('rv')+hqList(D))}
+ return hqHead('متابعة الطلاب',"go('home')",hqV.cmp?'':(D.g.length?hqARIc(0,0)+hqXIc(0,0):'')+'<button type="button" style="padding:4px 12px" onclick="hqGNew()">+ مجموعة</button>')+tabs+(hqV.cmp?hqCmp():hiCard()+hqPerBar('rv')+hqList(D))}
 function hqList(D){if(!D.g.length)return `<div class="c" style="text-align:center"><div class="m" style="margin:6px 0 12px">لا توجد مجموعات بعد. أنشئ مجموعة (مثل «النسور» أو «الصقور») ثم أضف طلابها.</div><button type="button" onclick="hqGNew()">+ إنشاء أول مجموعة</button></div>`;
  return D.g.map(g=>{const t=hqGSum(g,'all');return `<div class="c hqg" onclick="hqOpenG(${g.id})"><div class="row sp" style="flex-wrap:nowrap"><span class="row" style="gap:10px;flex-wrap:nowrap;min-width:0">${hqGAv(g)}<span style="min-width:0"><b>${esc(g.n)}</b><div class="m">${hqSJ(t.k)} • ${hqN(t.pg,t.ap)} صفحة</div>${hqDayChip(g)}</span></span><span class="ch">${svg('chev')}</span></div></div>`}).join('')}
 /* ----- مجموعات: إضافة وتعديل ----- */
@@ -4687,7 +4884,7 @@ function hqGroup(g){const t=hqGSum(g,hqV.per),L=g.st||[],dy=hqDayState(g),td=ymd
  else if(gt=='at')body=hqAtView(g)+'<div style="height:24px"></div>';
  else body=hqPerBar()+hqRank(g)+'<div style="height:24px"></div>';
  return hqBar(hqT('متابعة الطلاب','Students'),"hqV.v='grp';draw()",hqEdIc(`hqGEdit(${g.id})`)+(L.length?hqARIc(g.id,0)+hqIc2(g.id,0):''))
- +`<div class="hzh hzg"><div class="hzh1">${hqGAv(g,'big')}<span class="hzn"><b class="hzt1">${esc(g.n)}</b><div class="m">${hqSJ(t.k)}</div>${tdc?`<div class="hzchs">${tdc}</div>`:''}</span>${g.wa?`<button type="button" class="hqxi" onclick="hqWaOpenG(${g.id})" aria-label="${hqT('فتح مجموعة الواتساب','Open WhatsApp group')}" title="${hqT('فتح مجموعة الواتساب','Open WhatsApp group')}">${svg('chat')}</button>`:''}</div></div>`+seg+body}
+ +`<div class="hzh hzg"><div class="hzh1">${hqGAv(g,'big')}<span class="hzn"><b class="hzt1">${esc(g.n)}</b><div class="m">${hqSJ(t.k)}</div>${tdc?`<div class="hzchs">${tdc}</div>`:''}</span>${g.wa?`<button type="button" class="hqxi" onclick="hqWaOpenG(${g.id})" aria-label="${hqT('فتح مجموعة الواتساب','Open WhatsApp group')}" title="${hqT('فتح مجموعة الواتساب','Open WhatsApp group')}">${svg('chat')}</button>`:''}</div></div>`+(L.length?cmBtn(g.id):'')+seg+body}
 /* ----- شبكة تقدّم الأجزاء (داخل القسم القابل للطيّ) ----- */
 function hqJzGridIn(g,s,jz,cur){const cells=jz.slice(1).map(z=>`<button type="button" class="hzj${z.r==0?' dn':z.d?' pt':''}${cur&&cur.j==z.j?' cr':''}" style="--p:${hqPct(z.d,z.t)}" onclick="hqJzOpen(${g.id},${s.id},${z.j})" aria-label="${hqT('الجزء ','Juz ')}${z.j}: ${hqPct(z.d,z.t)}%"><b>${z.j}</b></button>`).join('');
  return `<div class="hzjc"><div class="hzjg">${cells}</div><div class="hzlg"><span><i class="dn"></i>${hqT('مكتمل','Complete')}</span><span><i class="pt"></i>${hqT('جارٍ','In progress')}</span><span><i></i>${hqT('لم يبدأ','Not started')}</span></div><div class="m" style="margin-top:6px">${hqT('اضغط على جزء لترى كم بقي منه','Tap a juz to see what is left')}</div></div>`}
@@ -4734,7 +4931,8 @@ function hqStudent(g,s){const x=hqSum(s,hqV.per),xa=hqSum(s,'all'),L=(s.log||[])
  +hqStDay(g,s)+hqPerBar()
  +hqStrip([[hqN(x.pg,x.ap),hqLb(x.pg,'p'),`hqLists('p',${g.id},${s.id})`],[hqN(x.jz),hqLb(x.jz,'j'),`hqLists('j',${g.id},${s.id})`],[hqN(x.sr),hqLb(x.sr,'s'),`hqLists('s',${g.id},${s.id})`],[x.n,hqLb(x.n,'n')]])
  +(x.n?`<div class="m hzavg">${hqT(x.nd+' يوم • المتوسط '+hqN(Math.round(x.pg/x.n*10)/10)+' صفحة للجلسة',x.nd+' days • average '+hqN(Math.round(x.pg/x.n*10)/10)+' pages per session')}</div>`:'')
- +(x.n?`<div class="hzac"><button type="button" class="g hvgo" onclick="acStudent(${g.id},${s.id})">${svg('trophy')} ${hqT('كرت إنجاز للمشاركة','Share achievement card')}</button></div>`:'')
+ +(x.n?`<div class="hzak"><button type="button" class="g hvgo" onclick="acStudent(${g.id},${s.id})">${svg('trophy')} ${hqT('كرت إنجاز للمشاركة','Share achievement card')}</button></div>`:'')
+ +mkCard(g,s)
  +hqAcc('at',hqT('الحضور والدوام','Attendance'),atSum,atBody,abAny)
  +hqAcc('jz',hqV.rv?hqT('مراجعة الأجزاء','Juz review'):hqT('تقدّم الأجزاء','Juz progress'),hqT(full+' من 30 مكتمل',full+' of 30 complete'),hqJzGridIn(g,s,jz,cur))
  +`<div class="hzsec"><b>${hqT(hqV.rv?'سجل المراجعات':'سجل الإنجازات',hqV.rv?'Review log':'Progress log')}</b><span class="m">${L.length}</span></div>`+hqLog(g,s,L)+'<div style="height:24px"></div>'}
@@ -4860,7 +5058,7 @@ const WID_TABS=['home','td','pr','re','wr','kh','hp','rv','gl'];
 function widCol(v,fb){try{const c=document.createElement('canvas').getContext('2d');c.fillStyle='#000000';c.fillStyle=String(v||'').trim();const s=String(c.fillStyle);if(/^#[0-9a-f]{6}$/i.test(s))return s.toLowerCase();const m=/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i.exec(s);if(m)return '#'+[m[1],m[2],m[3]].map(n=>Math.max(0,Math.min(255,+n)).toString(16).padStart(2,'0')).join('')}catch(e){dbg(e)}return fb}
 /* ألوان الثيم الحالي (فاتح/داكن/الألوان المخصّصة) كما هي في التطبيق */
 function widTheme(){const cs=getComputedStyle(document.documentElement),g=(k,f)=>widCol(cs.getPropertyValue(k),f);
- return{bg:g('--card','#ffffff'),fg:g('--tx','#1a1f4d'),mu:g('--mut','#6b7090'),ac:g('--pri','#1a237e'),bd:g('--bd','#dfe2f0'),bad:g('--bad','#c62828')}}
+ return{bg:g('--card','#ffffff'),fg:g('--tx','#1a1f4d'),mu:g('--mut','#6b7090'),ac:g('--pri','#1a237e'),bd:g('--bd','#dfe2f0'),bad:g('--bad','#c62828'),on:g('--on','#ffffff')}}
 /* نص للودجت: سطر واحد، وللعناوين الجاهزة تُحذف الإيموجي (أيقونات الودجت من أيقونات التطبيق نفسها) */
 function widClean(s,n,noEmoji){let t=String(s==null?'':s);if(noEmoji)t=t.replace(/[\u{1F000}-\u{1FFFF}☀-➿️‍]/gu,'');return t.replace(/\s+/g,' ').trim().slice(0,n)}
 function widTasks(){const T=(typeof tdL=='function'?tdL():(S.td||[])).filter(x=>!x.s);return{n:T.length,o:T.slice(0,12).map(x=>({i:x.id,t:widClean(x.t,60)})).filter(x=>x.t)}}
@@ -4871,7 +5069,14 @@ function widRem(){const out=[],off=S.remOff||{};
   box.querySelectorAll(':scope>.c').forEach(c=>{const b=c.querySelector('b'),ms=[...c.querySelectorAll('.m')].map(m=>widClean(m.textContent,80,1)).filter(Boolean);
    out.push({k,t:widClean(b?b.textContent:n,48,1),s:widClean(ms.join(' • '),90,1),g:k})})});
  return out.filter(x=>x.t).slice(0,8)}
+/* «تابع القراءة»: آخر كتاب (من qmLast) + دقائق اليوم/الهدف/السلسلة من إحصاءات القراءة */
+function widReading(){let c=null;try{c=JSON.parse(localStorage.getItem('qmLast')||'null')}catch(e){}
+ if(!c||!c.id||!(c.np>1))return null;
+ const o={n:widClean(c.n,60),lp:Math.max(1,Math.min(c.np,+c.lp||1)),np:+c.np};
+ try{if(typeof rdLoad=='function'){const r=rdLoad();o.m=Math.floor(rdSecs(r,0)/60);o.g=r.g|0;o.s=rdStreak(r)}}catch(e){dbg(e)}
+ return o}
 function widExtra(){const x={th:widTheme(),d:ymd(new Date())};
+ try{x.rd=widReading()}catch(e){dbg(e)}
  try{x.tk=widTasks()}catch(e){dbg(e)}
  try{x.pr=widPray()}catch(e){dbg(e)}
  try{x.rm=widRem()}catch(e){dbg(e)}
@@ -4884,7 +5089,8 @@ function widDo(a){if(!a)return 0;
   const P=prP(),d=P.days[a.day]||{};if(d[a.p]&&d[a.p].s)return 0;d[a.p]={s:a.v};P.days[a.day]=d;return 1}
  return 0}
 /* فتح الصفحة المطلوبة من الودجت */
-function widGo(t){t=String(t||'');if(t=='rb'){remOpen=1;go('home');return}const add=t=='td+';if(add)t='td';if(WID_TABS.indexOf(t)<0)return;if(t=='pr')prY=0;go(t);if(add)setTimeout(()=>{const e=document.getElementById('tdi');if(e)try{e.focus()}catch(x){}},250)}
+function widGo(t){t=String(t||'');if(t=='rb'){remOpen=1;go('home');return}
+ if(t=='rd'){try{const c=JSON.parse(localStorage.getItem('qmLast')||'null');if(c&&c.id){homeResumeGo(c.id);return}}catch(e){dbg(e)}go('lb');return}const add=t=='td+';if(add)t='td';if(WID_TABS.indexOf(t)<0)return;if(t=='pr')prY=0;go(t);if(add)setTimeout(()=>{const e=document.getElementById('tdi');if(e)try{e.focus()}catch(x){}},250)}
 var widBusy=false;
 /* يسحب ضغطات الودجت المخزّنة ويطبّقها ثم يحدّث الودجت؛ يُستدعى عند فتح التطبيق/عودته */
 async function widPull(){const N=libNat();if(!N||!N.takeWidgetActions||!(natD&&natD.widget2)||widBusy)return;widBusy=true;
@@ -4920,6 +5126,8 @@ let bbArmed=false,bbExit=false,bbTm=0;
 function bbArm(){if(bbArmed||bbExit)return;try{history.pushState({qmrm:1},'');bbArmed=true}catch(e){dbg(e)}}
 function bbQuit(){try{const N=typeof libNat=='function'&&libNat();if(N&&N.exitApp){N.exitApp().catch(dbg);return}}catch(e){dbg(e)}bbExit=true;try{history.back()}catch(e){dbg(e)}setTimeout(()=>{try{window.close()}catch(e){dbg(e)}},120);setTimeout(()=>{try{toast('اضغط زر الرجوع مرة أخرى للخروج')}catch(e){dbg(e)}},700);clearTimeout(bbTm);bbTm=setTimeout(()=>{bbExit=false;bbArmed=false;bbArm()},5000)}
 function bbStep(){
+ if(document.getElementById('mk')&&typeof mkClose=='function'){mkClose();return true}
+ if(document.getElementById('cm')&&typeof cmS!='undefined'&&cmS){if(cmS.ph=='sum')cmBack();else cmQuit();return true}
  if(typeof lkMode!='undefined'&&lkMode){if(lkMode=='fg')lkBack();else if(lkMode!='unlock')lkCancel();return true}
  if((typeof LV!='undefined'&&LV)||(typeof LD!='undefined'&&LD)){lvBack();return true}
  const dg=document.querySelector('.exdg');if(dg){const c=dg.querySelector('button[data-k="0"]');c?c.click():dg.remove();return true}

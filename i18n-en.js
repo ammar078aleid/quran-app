@@ -11,3 +11,5 @@ Object.assign(EN,{"إشعار يومي": "Daily notification", "وقت الإش�
 Object.assign(EN,{"الرئيسية":"Home","تم":"Done"});
 
 Object.assign(EN,{"الملف غير موجود في مكتبتك":"File not found in your library"});
+
+Object.assign(EN,{"حدّد أيام دوام المجموعة ليظهر من لم يسمّع":"Set the group's working days to see who hasn't recited"});

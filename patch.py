@@ -345,12 +345,32 @@ try:
                      + '            </LinearLayout>\n        </LinearLayout>\n')
         wfile('layout/qm_wk_rem.xml', card(BODY_OPEN % ('qmr_', '12dp', '12dp', '8dp', '8dp') + header('qmr_', 'qmx_ic_rem', 'التذكيرات') + rows + tail('qmr_', 'افتح التطبيق لتحديث تذكيرات اليوم') + BODY_CLOSE))
 
+        # --- ودجت تابع القراءة (يُنشأ فقط إن وُجد ReadWidget في الجافا) ---
+        HAS_RD = 'class ReadWidget' in open(jp, encoding='utf8').read()
+        if HAS_RD:
+            segs = ''
+            for n in range(1, 11):
+                segs += ('                <ImageView android:id="@+id/qmd_b%d" android:layout_width="0dp" android:layout_height="6dp" android:layout_weight="1"%s android:importantForAccessibility="no" android:scaleType="fitXY" android:src="@drawable/qmx_pill_on" />\n' % (n, '' if n == 1 else ' android:layout_marginStart="3dp"'))
+            rd_body = (
+                '        <TextView android:id="@+id/qmd_nm" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:ellipsize="end" android:gravity="start" android:maxLines="1" android:textColor="' + INK + '" android:textSize="15sp" android:textStyle="bold" android:visibility="gone" />\n'
+                '        <TextView android:id="@+id/qmd_pg" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:gravity="start" android:maxLines="1" android:textColor="' + MUT + '" android:textSize="12sp" android:visibility="gone" />\n'
+                '        <LinearLayout android:id="@+id/qmd_bar" android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="8dp" android:orientation="horizontal" android:visibility="gone">\n' + segs + '        </LinearLayout>\n'
+                '        <TextView android:id="@+id/qmd_st" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:ellipsize="end" android:gravity="start" android:maxLines="1" android:textColor="' + MUT + '" android:textSize="11sp" android:visibility="gone" />\n'
+                '        <View android:id="@+id/qmd_sp" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:visibility="gone" />\n'
+                '        <FrameLayout android:id="@+id/qmd_bt" android:layout_width="match_parent" android:layout_height="34dp" android:layout_marginTop="6dp" android:visibility="gone">\n'
+                '            <ImageView android:id="@+id/qmd_btb" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitXY" android:src="@drawable/qmx_pill_on" />\n'
+                '            <TextView android:id="@+id/qmd_btt" android:layout_width="match_parent" android:layout_height="match_parent" android:ellipsize="end" android:gravity="center" android:maxLines="1" android:textColor="#FFFFFFFF" android:textSize="13sp" android:textStyle="bold" />\n'
+                '        </FrameLayout>\n')
+            wfile('layout/qm_wk_read.xml', card(BODY_OPEN % ('qmd_', '12dp', '12dp', '8dp', '8dp') + header('qmd_', 'qmx_ic_wr', 'تابع القراءة') + rd_body + tail('qmd_', 'افتح كتاباً من مكتبتك لتبدأ') + BODY_CLOSE))
+
         # --- ملفات تعريف الودجت ---
         def winfo(name, layout, w, h, rw, rh):
             wfile('xml/%s.xml' % name, HDR + '<appwidget-provider ' + NSA + '\n    android:initialLayout="@layout/%s"\n    android:minHeight="%sdp"\n    android:minResizeHeight="%sdp"\n    android:minResizeWidth="%sdp"\n    android:minWidth="%sdp"\n    android:resizeMode="horizontal|vertical"\n    android:updatePeriodMillis="1800000"\n    android:widgetCategory="home_screen" />\n' % (layout, h, rh, rw, w))
         winfo('qm_wk_tasks_info', 'qm_wk_tasks', 250, 180, 180, 110)
         winfo('qm_wk_pray_info', 'qm_wk_pray', 250, 110, 180, 100)
         winfo('qm_wk_rem_info', 'qm_wk_rem', 250, 180, 180, 110)
+        if HAS_RD:
+            winfo('qm_wk_read_info', 'qm_wk_read', 250, 110, 180, 100)
 
         # --- تسجيلها في AndroidManifest ---
         mp = 'android/app/src/main/AndroidManifest.xml'
@@ -364,6 +384,14 @@ try:
                    + '\n        <receiver android:name="com.quran.muthabbit.PdfScanPlugin$WKActReceiver" android:exported="false" />\n    ')
             assert '</application>' in mm
             mm = mm.replace('</application>', wr2 + '</application>', 1)
+            open(mp, 'w', encoding='utf8').write(mm)
+        if HAS_RD and 'PdfScanPlugin$ReadWidget' not in mm:
+            mm = open(mp, encoding='utf8').read()
+            rr = ('\n        <receiver android:name="com.quran.muthabbit.PdfScanPlugin$ReadWidget" android:exported="true" android:label="تابع القراءة">\n'
+                  '            <intent-filter>\n                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n            </intent-filter>\n'
+                  '            <meta-data android:name="android.appwidget.provider" android:resource="@xml/qm_wk_read_info" />\n        </receiver>\n    ')
+            assert '</application>' in mm
+            mm = mm.replace('</application>', rr + '</application>', 1)
             open(mp, 'w', encoding='utf8').write(mm)
         print('widgets2 added')
 except Exception as e:

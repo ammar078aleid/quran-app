@@ -1329,7 +1329,8 @@ public class PdfScanPlugin extends Plugin {
 
   /** الودجت الثلاثة تقرأ من SharedPreferences فقط (لقطة بيانات + طابور ضغطات)، بلا شبكة. */
   public abstract static class WKBase extends android.appwidget.AppWidgetProvider {
-    static final String[] TABS = {"home", "td", "td+", "pr", "re", "wr", "kh", "hp", "rv", "gl", "rb"};
+    // «rb» يجب أن يبقى الأخير (الاحتياطي في open())؛ «rd» = متابعة آخر كتاب.
+    static final String[] TABS = {"home", "td", "td+", "pr", "re", "wr", "kh", "hp", "rv", "gl", "rd", "rb"};
 
     @Override
     public void onUpdate(Context c, android.appwidget.AppWidgetManager m, int[] ids) {
@@ -1359,6 +1360,7 @@ public class PdfScanPlugin extends Plugin {
         if (k == TaskWidget.class) rv = TaskWidget.build(c, h);
         else if (k == PrayerWidget.class) rv = PrayerWidget.build(c, h);
         else if (k == RemindWidget.class) rv = RemindWidget.build(c, h);
+        else if (k == ReadWidget.class) rv = ReadWidget.build(c, h);
         if (rv != null) m.updateAppWidget(id, rv);
       } catch (Throwable t) {
       }
@@ -1367,7 +1369,7 @@ public class PdfScanPlugin extends Plugin {
     static void updateAll(Context c) {
       try {
         android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(c);
-        Class<?>[] ks = {TaskWidget.class, PrayerWidget.class, RemindWidget.class};
+        Class<?>[] ks = {TaskWidget.class, PrayerWidget.class, RemindWidget.class, ReadWidget.class};
         for (Class<?> k : ks) {
           int[] ids = m.getAppWidgetIds(new android.content.ComponentName(c, k));
           if (ids == null) continue;
@@ -1632,7 +1634,68 @@ public class PdfScanPlugin extends Plugin {
     }
   }
 
-  /** يستقبل ضغطة الودجت ويخزّنها في الطابور ثم يحدّث الودجت فوراً (بلا فتح التطبيق). */
+  /** ودجت «تابع القراءة»: آخر كتاب فُتح ونسبة تقدّمه وهدف اليوم؛ اللمس يفتح الكتاب عند آخر صفحة. */
+  public static class ReadWidget extends WKBase {
+    static final int SEG = 10;
+
+    static android.widget.RemoteViews build(Context c, int h) {
+      android.widget.RemoteViews rv =
+          new android.widget.RemoteViews(c.getPackageName(), rid(c, "qm_wk_read", "layout"));
+      JSONObject x = wkData(c);
+      JSONObject th = x.optJSONObject("th");
+      int fg = col(th, "fg", 0xFF1A1F4D), mu = col(th, "mu", 0xFF6B7090), ac = col(th, "ac", 0xFF1A237E);
+      int bd = col(th, "bd", 0xFFDFE2F0), on = col(th, "on", 0xFFFFFFFF);
+      card(c, rv, th);
+      ico(c, rv, "qmd_hi", "qmx_ic_wr", ac);
+      txt(c, rv, "qmd_ht", "تابع القراءة", fg);
+      PendingIntent go = open(c, "rd");
+      tap(c, rv, "qmx_root", go);
+      tap(c, rv, "qmd_body", go);
+      JSONObject r = x.optJSONObject("rd");
+      String nm = r == null ? "" : r.optString("n", "").trim();
+      int np = r == null ? 0 : r.optInt("np", 0);
+      boolean has = nm.length() > 0 && np > 1;
+      show(c, rv, "qmd_em", !has);
+      show(c, rv, "qmd_sp", has);
+      show(c, rv, "qmd_nm", has);
+      show(c, rv, "qmd_pg", has);
+      show(c, rv, "qmd_bar", has);
+      if (!has) {
+        txt(c, rv, "qmd_hc", "", mu);
+        txt(c, rv, "qmd_em", "افتح كتاباً من مكتبتك لتبدأ", mu);
+        show(c, rv, "qmd_st", false);
+        show(c, rv, "qmd_bt", false);
+        return rv;
+      }
+      int lp = Math.max(1, Math.min(np, r.optInt("lp", 1)));
+      int pct = Math.round(lp * 100f / np);
+      txt(c, rv, "qmd_hc", pct + "%", mu);
+      txt(c, rv, "qmd_nm", nm, fg);
+      txt(c, rv, "qmd_pg", "صفحة " + lp + " من " + np, mu);
+      int fill = Math.round(lp * (float) SEG / np);
+      for (int i = 1; i <= SEG; i++) {
+        rv.setInt(rid(c, "qmd_b" + i, "id"), "setColorFilter", i <= fill ? ac : bd);
+      }
+      String st = "";
+      if (WidgetProvider.today().equals(x.optString("d", ""))) {
+        int m = r.optInt("m", 0), g = r.optInt("g", 0), k = r.optInt("s", 0);
+        if (g > 0) st = m >= g ? "أكملت هدف اليوم ✓" : "اليوم " + m + " من " + g + " د";
+        if (k > 0) st += (st.length() > 0 ? " • " : "") + k + " يوم متواصل";
+      }
+      boolean showSt = h >= 130 && st.length() > 0;
+      show(c, rv, "qmd_st", showSt);
+      if (showSt) txt(c, rv, "qmd_st", st, mu);
+      boolean showBt = h >= 160;
+      show(c, rv, "qmd_bt", showBt);
+      if (showBt) {
+        rv.setInt(rid(c, "qmd_btb", "id"), "setColorFilter", ac);
+        txt(c, rv, "qmd_btt", lp >= np ? "فتح الكتاب" : "متابعة من صفحة " + lp, on);
+      }
+      return rv;
+    }
+  }
+
+  /** يستقبل ضغطة الودجت ويخزّنها في الطابور ثم يحدّثه فوراً (بلا فتح التطبيق). */
   public static class WKActReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent in) {
