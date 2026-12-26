@@ -1553,3 +1553,4 @@ body.mkOn .sh,body.ayOn .sh{z-index:68}
 .sh .ayBt button.ayK:not(.r){display:flex;align-items:center;justify-content:center;gap:7px;width:auto;margin:0;padding:12px 6px;border-radius:14px;font-size:14.5px;font-weight:700;box-shadow:none;background:var(--card);background-image:none;border:1.5px solid var(--c);color:var(--c)}.ayK .ic{width:18px;height:18px}
 .ayK.sp{--c:var(--ap)}.ayK.sl{--c:var(--al)}.ayK.se{--c:var(--ae)}.ayK.sa{--c:var(--aa)}
 .sh .ayBt button.ayK.on:not(.r){background:var(--c);color:#fff}.sh .ayBt button.ayK.sl.on:not(.r){color:#1d1d1d}
+@media(max-width:340px){nav button{white-space:normal;line-height:1.2}}

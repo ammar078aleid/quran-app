@@ -13,3 +13,5 @@ Object.assign(EN,{"الرئيسية":"Home","تم":"Done"});
 Object.assign(EN,{"الملف غير موجود في مكتبتك":"File not found in your library"});
 
 Object.assign(EN,{"حدّد أيام دوام المجموعة ليظهر من لم يسمّع":"Set the group's working days to see who hasn't recited"});
+
+Object.assign(EN,{"رسائل وواجبات بين المعلم وطلابه":"Messages and assignments between teacher and students"});
