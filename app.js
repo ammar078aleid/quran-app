@@ -2451,7 +2451,7 @@ try{lkBoot()}catch(e){dbg(e,'lkboot')}
    - الضغط على يوم يفتح نافذة لتغيير حالته (نفس hqAtSet: الضغط على الحالة الحالية مرة ثانية يزيلها)
    - الحساب يعتمد hqAtOf/hqIsWork نفسها (الطالب الذي سمّع في اليوم يُعدّ حاضراً تلقائياً) والنسبة = (حاضر+متأخر) ÷ (حاضر+متأخر+غائب) */
 const AY_WA=['أحد','إثن','ثلا','أرب','خمي','جمع','سبت'];
-let ayS=null;
+let ayS=null,ayPulse='';
 const ayP2=n=>(n<10?'0':'')+n;
 const ayMName=(y,m)=>new Date(y,m,15,12).toLocaleDateString(S.lang=='en'?'en-US':'ar-JO-u-nu-latn',{month:'long'});
 /* أول تاريخ فيه بيانات للطالب (تسميع أو حضور مسجّل) أو '' */
@@ -2471,7 +2471,7 @@ function ayMount(){let o=document.getElementById('ay');if(!o){o=document.createE
 function ayClose(){const o=document.getElementById('ay');if(o)o.remove();document.body.classList.remove('ayOn');ayS=null}
 function ayYr(n){if(!ayS)return;const g=hqGrp(ayS.gid),s=g&&hqStu(g,ayS.sid);if(!s)return;const y=ayS.y+n;if(y<ayMinY(g,s)||y>new Date().getFullYear())return;ayS.y=y;ayRender(1)}
 function ayCell(x){const lbl=x.d+' — '+(x.f?'':x.s?hqT(HQ_AS.find(a=>a[0]==x.s)[1],HQ_AS.find(a=>a[0]==x.s)[2]):hqT('بلا تسجيل','Not marked'));
- return x.f?`<span class="ayD ${x.cls}">${x.k}</span>`:`<button type="button" class="ayD ${x.cls}" onclick="ayDay('${x.d}')" aria-label="${lbl}">${x.k}</button>`}
+ return x.f?`<span class="ayD ${x.cls}">${x.k}</span>`:`<button type="button" class="ayD ${x.cls}${x.d==ayPulse?' pop':''}" onclick="ayDay('${x.d}')" aria-label="${lbl}">${x.k}</button>`}
 function ayRender(sc){const o=document.getElementById('ay');if(!o||!ayS)return;const g=hqGrp(ayS.gid),s=g&&hqStu(g,ayS.sid);if(!s){ayClose();return}
  const old=o.querySelector('.ayB'),top=old?old.scrollTop:0,en=S.lang=='en',cy=new Date().getFullYear(),D=ayData(g,s,ayS.y),T=D.T,miny=ayMinY(g,s),cm=new Date().getMonth();
  const lg=[['sp','حاضر','Present'],['sl','متأخر','Late'],['se','بعذر','Excused'],['sa','غائب','Absent'],['w','بلا تسجيل','Not marked']].map(a=>`<span><i class="ayD ${a[0]}"></i>${hqT(a[1],a[2])}</span>`).join('');
@@ -2479,7 +2479,7 @@ function ayRender(sc){const o=document.getElementById('ay');if(!o||!ayS)return;c
   return `<section class="ayM" id="aym${M.m}"><div class="ayMh"><b>${esc(ayMName(D.y,M.m))}</b><span class="ayMc">${cc}</span></div><div class="ayW">${HQ_DO.map(w=>`<span>${en?HQ_DNE[w].slice(0,3):AY_WA[w]}</span>`).join('')}</div><div class="ayG">${'<i></i>'.repeat(M.first)}${M.D.map(ayCell).join('')}</div></section>`}).join('');
  o.innerHTML=`<div class="ayH"><button type="button" class="g ayX" aria-label="${hqT('إغلاق','Close')}" onclick="ayClose()">${svg('x')}</button><div class="ayHt"><b>${esc(s.n)}</b><span>${hqT('سجل الحضور السنوي','Yearly attendance')} • ${esc(g.n)}</span></div></div>
  <div class="ayN"><button type="button" class="g ayP pv" aria-label="${hqT('السنة السابقة','Previous year')}"${ayS.y<=miny?' disabled':''} onclick="ayYr(-1)">${svg('chev')}</button><b>${D.y}</b><button type="button" class="g ayP nx" aria-label="${hqT('السنة التالية','Next year')}"${ayS.y>=cy?' disabled':''} onclick="ayYr(1)">${svg('chev')}</button></div>
- <div class="ayB"><div class="ayS"><span class="hvring" style="--p:${D.rate==null?0:D.rate}"><b>${D.rate==null?'—':D.rate+'%'}</b></span><span class="hvstt"><span class="sp2"><b>${T.p}</b>${hqT('حاضر','Present')}</span><span class="sl"><b>${T.l}</b>${hqT('متأخر','Late')}</span><span class="se"><b>${T.e}</b>${hqT('بعذر','Excused')}</span><span class="sa"><b>${T.a}</b>${hqT('غائب','Absent')}</span></span></div>
+ <div class="ayB${sc?' mo':''}"><div class="ayS"><span class="hvring" style="--p:${D.rate==null?0:D.rate}"><b>${D.rate==null?'—':D.rate+'%'}</b></span><span class="hvstt"><span class="sp2"><b>${T.p}</b>${hqT('حاضر','Present')}</span><span class="sl"><b>${T.l}</b>${hqT('متأخر','Late')}</span><span class="se"><b>${T.e}</b>${hqT('بعذر','Excused')}</span><span class="sa"><b>${T.a}</b>${hqT('غائب','Absent')}</span></span></div>
  ${T.u?`<div class="ayU">${T.u} ${hqT('يوم دوام بلا تسجيل حضور','class day(s) with no attendance mark')}</div>`:''}<div class="ayLg">${lg}</div>${months}</div>`;
  const b=o.querySelector('.ayB');if(!b)return;if(sc){const t=D.y==cy?document.getElementById('aym'+cm):null;b.scrollTop=t?Math.max(0,t.offsetTop-b.offsetTop-6):0}else b.scrollTop=top}
 /* ===== نافذة اليوم ===== */
@@ -2489,7 +2489,7 @@ function ayDay(d){const g=ayS&&hqGrp(ayS.gid),s=g&&hqStu(g,ayS.sid);if(!s||d>ymd
  ${o.auto?`<div class="m">${hqT('محسوب حاضراً تلقائياً لأن لديه تسميعاً في هذا اليوم.','Counted present automatically because a session is logged on this day.')}</div>`:''}${off?`<div class="m">${hqT('الدوام معطّل في هذا اليوم.','Class is cancelled on this day.')}</div>`:''}
  <div class="ayBt">${HQ_AS.map(a=>`<button type="button" class="ayK s${a[0]}${o.s==a[0]?' on':''}" onclick="ayMark('${d}','${a[0]}')">${svg(a[3])} ${hqT(a[1],a[2])}</button>`).join('')}</div>
  <div class="m" style="margin-top:8px">${hqT('اضغط الحالة المحدّدة مرة ثانية لإزالتها.','Tap the selected status again to clear it.')}</div><button type="button" class="g" onclick="$('#sh').innerHTML=''">${hqT('إغلاق','Close')}</button>`)}
-function ayMark(d,st){if(!ayS)return;const gid=ayS.gid,sid=ayS.sid;$('#sh').innerHTML='';hqAtSet(gid,sid,d,st);if(ayS)ayRender()}
+function ayMark(d,st){if(!ayS)return;const gid=ayS.gid,sid=ayS.sid;$('#sh').innerHTML='';hqAtSet(gid,sid,d,st);if(ayS){ayPulse=d;ayRender();ayPulse=''}}
 
 /* وضع الحصة: مسار موحّد للمعلم من صفحة المجموعة (زر «بدء الحصة»):
    1) حضور بضغطة واحدة لكل طالب (يستعمل hqAtSet نفسه: حاضر/متأخر/بعذر/غائب)
@@ -2803,7 +2803,10 @@ function qnItem(o,k){const s=String(o.it.s||'').trim(),n=String(o.it.n||'').trim
 function qnHead(o,n,col,st){const t=esc(qnTitle(o));if(st)return `<div class="qnH"><b>${t}</b><span>${n}</span></div>`;
  return `<button type="button" class="qnH${col?'':' open'}" data-g="${esc(qnKey(o))}" aria-expanded="${col?'false':'true'}" onclick="qnTg(this.dataset.g)"><b>${t}</b><span>${n}</span><i class="ch">${svg('chev')}</i></button>`}
 function qnSave_(){try{localStorage.setItem('qmQc',JSON.stringify([...qnCol].slice(-300)))}catch(e){}}
-function qnTg(g){if(qnCol.has(g))qnCol.delete(g);else qnCol.add(g);qnSave_();$('#qnList').innerHTML=qnList()}
+function qnTg(g){const was=!qnCol.has(g);if(was)qnCol.add(g);else qnCol.delete(g);qnSave_();$('#qnList').innerHTML=qnList();qnMo(g,was)}
+/* حركة الطيّ: السهم يدور من حالته السابقة، وعند الفتح تظهر بطاقات المجموعة بانزلاق خفيف (الإعادة الكاملة للقائمة تلغي الحركة الطبيعية فنعيدها يدوياً) */
+function qnMo(g,was){try{const h=[...document.querySelectorAll('#qnList .qnH')].find(x=>x.dataset.g===g);if(!h)return;h.classList.toggle('open',was);void h.offsetWidth;h.classList.toggle('open',!was);
+ if(!was){let n=h.nextElementSibling;while(n&&!n.classList.contains('qnH')&&!n.classList.contains('qnMore')&&!n.classList.contains('qnBar')){n.classList.add('moRise');n=n.nextElementSibling}}}catch(e){}}
 function qnTgAll(){const ks=[...new Set(qnFiltered().map(qnKey))];if(ks.every(g=>qnCol.has(g)))ks.forEach(g=>qnCol.delete(g));else ks.forEach(g=>qnCol.add(g));qnSave_();$('#qnList').innerHTML=qnList()}
 function qnList(){const a=qnFiltered();qnA=a;if(!a.length)return `<div class="lbNo">${qnQ.trim()||qnB||qnF!='all'?hqT('لا توجد نتائج مطابقة','No matching results'):hqT('لا توجد اقتباسات بعد','No quotes yet')}</div>`;
  const srch=!!(qnQ.trim()||qnB),cnt={},grp=[];a.forEach(o=>{const g=qnKey(o);if(!cnt[g]){cnt[g]=0;grp.push(g)}cnt[g]++});
@@ -4971,7 +4974,7 @@ const hqStrip=a=>`<div class="hzst">${a.map(([n,l,oc])=>`<div class="hzsi"${oc?`
 /* حالة الطيّ: ما ضغطه المستخدم يُحفظ؛ وإن لم يضغط بعد يُفتح القسم افتراضياً إذا طُلب (def) */
 const hqAcOpen=(k,def)=>hqV.ac&&k in hqV.ac?!!hqV.ac[k]:!!def;
 function hqAcT(k,el){hqV.ac=hqV.ac||{};const c=el&&el.closest('.hzac'),on=c?!c.classList.contains('open'):!hqAcOpen(k);hqV.ac[k]=on?1:0;if(c){c.classList.toggle('open',on);el.setAttribute('aria-expanded',on?'true':'false')}}
-const hqAcc=(k,title,sum,body,def)=>`<div class="c hzac${hqAcOpen(k,def)?' open':''}"><button type="button" class="hzah" onclick="hqAcT('${k}',this)" aria-expanded="${hqAcOpen(k,def)}"><b>${title}</b><span class="hzas">${sum}</span><span class="ch">${svg('chev')}</span></button><div class="hzab">${body}</div></div>`;
+const hqAcc=(k,title,sum,body,def)=>`<div class="c hzac${hqAcOpen(k,def)?' open':''}"><button type="button" class="hzah" onclick="hqAcT('${k}',this)" aria-expanded="${hqAcOpen(k,def)}"><b>${title}</b><span class="hzas">${sum}</span><span class="ch">${svg('chev')}</span></button><div class="hzab"><div class="hzai"><div class="hzap">${body}</div></div></div></div>`;
 function hqWaOpenG(id){const g=hqGrp(id);if(g&&g.wa)hqWaOpen(g.wa)}
 /* ----- صف طالب داخل المجموعة ----- */
 function hqSc(g,s,dy,td,rk){const x=hqSum(s,hqV.per),jz=hqJz(s,hqV.rv),cur=hqCur(s,hqV.rv,jz),p=cur?hqPct(cur.d,cur.t):0,ac=hqAtChip(g,s,td);

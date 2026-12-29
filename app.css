@@ -1554,3 +1554,30 @@ body.mkOn .sh,body.ayOn .sh{z-index:68}
 .ayK.sp{--c:var(--ap)}.ayK.sl{--c:var(--al)}.ayK.se{--c:var(--ae)}.ayK.sa{--c:var(--aa)}
 .sh .ayBt button.ayK.on:not(.r){background:var(--c);color:#fff}.sh .ayBt button.ayK.sl.on:not(.r){color:#1d1d1d}
 @media(max-width:340px){nav button{white-space:normal;line-height:1.2}}
+/* ===== حركة احترافية ===== (أُجيزت من المستخدم 2026-12-28: «أي شيء بدّه أنميشن خلّيه أنميشن» بشرط أعلى مستوى احترافية)
+   القواعد: حركات دخول قصيرة (≤300ms) على transform/opacity/لون فقط، منحنى واحد موحّد، لا ارتداد ولا وميض ولا تتابع طويل،
+   وتُلغى كلها تلقائياً مع «تقليل الحركة» في النظام (القاعدة العامة prefers-reduced-motion أعلاه بـ!important). لا حركة خروج (الإغلاق فوري). */
+:root{--mo-ease:cubic-bezier(.2,.8,.2,1)}
+@keyframes moIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes moRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes moPop{0%{transform:scale(.7)}55%{transform:scale(1.08)}100%{transform:none}}
+/* الشاشات الكاملة: تنزلق قليلاً من الأسفل مع ظهور تدريجي */
+#mk,#cm,#ay{animation:moIn .26s var(--mo-ease) backwards}
+/* خلفية النوافذ السفلية تظهر تدريجياً (اللوحة نفسها لها shup الموجودة) */
+.sh{animation:fi2 .18s ease backwards}
+/* الأكورديون في ملف الطالب: يتمدّد ويتقلّص بنعومة بدل القفز */
+.hzab{display:grid;grid-template-rows:0fr;padding:0;transition:grid-template-rows .26s var(--mo-ease)}
+.hzac.open .hzab{display:grid;grid-template-rows:1fr}
+.hzai{min-height:0;overflow:hidden;visibility:hidden;transition:visibility 0s linear .26s}
+.hzac.open .hzai{visibility:visible;transition-delay:0s}
+.hzap{padding:0 14px 14px}
+/* مجموعات الاقتباسات: دوران السهم + بطاقات المجموعة المفتوحة ترتفع بخفة */
+.qnH .ch{transition:transform .22s var(--mo-ease)}
+.moRise{animation:moRise .24s var(--mo-ease) backwards}
+/* سجل الحضور السنوي: تبديل السنة بظهور ناعم، ضغطة اليوم ترتدّ قليلاً، ومربع الحالة الجديد «ينبض» مرة */
+.ayB.mo{animation:moRise .26s var(--mo-ease) backwards}
+#ay .ayG button.ayD{transition:transform .12s var(--mo-ease)}
+#ay .ayG button.ayD:active{transform:scale(.9)}
+#ay .ayD.pop{animation:moPop .3s var(--mo-ease)}
+.sh .ayBt button.ayK{transition:transform .12s var(--mo-ease)}.sh .ayBt button.ayK:active{transform:scale(.96)}
+#ay .ayP,#ay .ayX{transition:transform .12s var(--mo-ease)}#ay .ayP:active,#ay .ayX:active{transform:scale(.92)}
