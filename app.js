@@ -74,6 +74,193 @@ function home(){
 }
 
 
+/* ---------- ختمات: نظام خطة ختم ذكي ----------
+   الختمة K = {id,name,start,days,k,chk:{يوم:true}, a,b,t,x,y,step,rest,pre,mode,end,log}
+   • a..b : نطاق الهدف للمرة الواحدة (الافتراضي 1..604 = القرآن كاملاً)، k : عدد المرات (ختمات)
+   • t/x/y: وصف الهدف للتعديل (all | j أجزاء x..y | s سور x..y (فهرس 0..113) | p صفحات x..y)
+   • days : عدد أيام القراءة في الجزء الحالي من الخطة، start : تاريخ أول يوم، rest : أيام راحة (0=الأحد…6=السبت)
+   • step : صفحات يومياً إن خُطّطت بالورد (وإلا المجموع ÷ الأيام)، mode : d أيام | p ورد | e تاريخ انتهاء
+   • pre  : صفحات أُنجزت قبل «إعادة التوزيع» (الجزء الحالي يغطي المتبقي فقط)، log : سجلّ إعادة التوزيع
+   الختمات القديمة (days,k,start,chk فقط) تعمل كما هي: a=1،b=604،pre=0، بلا أيام راحة. */
+const KH_P=604,KH_MAXD=3650,KH_MAXK=20;
+const khA=K=>K.a||1,khBP=K=>K.b||KH_P,khR=K=>khBP(K)-khA(K)+1,khT=K=>khR(K)*(K.k||1),khPre=K=>K.pre||0,khTS=K=>Math.max(0,khT(K)-khPre(K)),khRest=K=>Array.isArray(K.rest)?K.rest:[];
+function khL(){if(S.kh&&S.kh.start){(S.khs=S.khs||[]).push(Object.assign({id:S.id++,name:'ختمة رمضان'},S.kh));S.kh=null}return S.khs=S.khs||[]}
+const khG=id=>khL().find(k=>k.id==id)||null;let khEdit=0,khSel=null,khF=null,khF0='',khAll=0;
+const khWn=d=>remL(D[d],['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d]);
+const khDm=s=>{const w=khWn(wrdDate(s).getDay()),y=s.slice(0,4);return w+' '+s.slice(8)+'/'+s.slice(5,7)+(+y!=new Date().getFullYear()?'/'+y:'')};
+const khRd=K=>(khA(K)==1&&khBP(K)==KH_P)?remL('ختمة','Khatma'):remL('مرة','Round');
+/* ---------- التواريخ: أيام القراءة تتخطى أيام الراحة ---------- */
+function khDatesOf(st,n,rest){const o=[],rs=new Set(rest||[]);if(!st||rs.size>=7)return o;const d=wrdDate(st);let g=0;while(o.length<n&&g<40000){if(!rs.has(d.getDay()))o.push(ymd(d));d.setDate(d.getDate()+1);g++}return o}
+function khCountDays(st,en,rest){const rs=new Set(rest||[]);if(!st||!en||en<st||rs.size>=7)return 0;const d=wrdDate(st),e=wrdDate(en);let n=0,g=0;while(d<=e&&g<40000){if(!rs.has(d.getDay()))n++;d.setDate(d.getDate()+1);g++}return n}
+const khDates=K=>khDatesOf(K.start,K.days,khRest(K));
+/* ---------- تقسيم الصفحات على الأيام ---------- */
+const khBd=(K,i)=>{const TS=khTS(K);if(i<=0)return 0;if(i>=K.days)return TS;return Math.min(TS,Math.round(i*(K.step>0?K.step:TS/K.days)))};
+const khPg=(K,i)=>khBd(K,i)-khBd(K,i-1);
+function khSeg(K,i){const a=khBd(K,i-1)+1+khPre(K),b=Math.max(a,khBd(K,i)+khPre(K)),R=khR(K),A=khA(K),seg=[];let p=a;
+ while(p<=b){const c=Math.floor((p-1)/R),e=Math.min(b,(c+1)*R);seg.push([A+(p-1)-c*R,A+(e-1)-c*R,c+1]);p=e+1}return seg}
+const khTxt=(K,seg)=>seg.map(([x,y,c])=>(x==y?remL('صفحة ','Page ')+x:remL('صفحات ','Pages ')+x+' - '+y)+(K.k>1?' ('+khRd(K)+' '+c+')':'')).join(remL(' ثم ',' then '));
+/* ---------- الحالة الذكية: ما أُنجز، التأخر، اليوم، المتبقي ---------- */
+function khInfo(K,td){td=td||ymd(new Date());const n=K.days,chk=K.chk||{},dates=khDates(K);let done=0,pagesDone=0,late=0,latePages=0,today=0,passed=0,ahead=0,next=0;
+ for(let i=1;i<=n;i++){const d=dates[i-1],c=!!chk[i];if(c){done++;pagesDone+=khPg(K,i)}
+  if(d<td){passed++;if(!c){late++;latePages+=khPg(K,i)}}else if(d==td)today=i;else{if(c)ahead++;if(!next)next=i}}
+ const fin=n>0&&done>=n,before=!!dates.length&&td<dates[0],after=!!dates.length&&td>dates[n-1],TS=khTS(K);
+ let j=dates.filter(d=>d<=td).length,sk=0;if(j&&dates[j-1]==td&&!chk[j])j--;while(j>=1&&chk[j]){sk++;j--}
+ const tot=khT(K),pct=fin?100:Math.min(100,Math.round((khPre(K)+pagesDone)/tot*100));
+ return{td,dates,n,done,pagesDone,late,latePages,today,passed,ahead,next,fin,before,after,streak:sk,remPages:Math.max(0,TS-pagesDone),remDays:n-passed,pct,rest:!fin&&!before&&!after&&!today,end:dates[n-1]||'',begin:dates[0]||''}}
+function khIdxAt(K,off){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+(off||0));return khDates(K).indexOf(ymd(d))+1}
+const khIdx=K=>khIdxAt(K,0);
+const khDone=K=>{const c=K.chk||{};let n=0;for(let i=1;i<=K.days;i++)if(c[i])n++;return n};
+const khTk=(K,i)=>(S.tasks||[]).find(t=>t.kh==K.id&&t.khd==i);
+function khOnDone(t){const K=khG(t.kh);if(K){K.chk=K.chk||{};K.chk[t.khd]=true}}
+/* تعبير مختصر عن الورد اليومي بوحدات المصحف (الجزء = 20 صفحة، الحزب = 10 صفحات) */
+function khQty(x,u){const N=u=='j'?['جزء','جزءان','أجزاء','juz']:['حزب','حزبان','أحزاب','hizb'],h=Math.round(x*2)/2,n=Math.abs(x-h)<.08?h:Math.round(x*10)/10;
+ if(S.lang=='en')return n==.5?'half a '+N[3]:n+' '+N[3];
+ if(n==.5)return 'نصف '+N[0];const w=Math.floor(n),hf=n-w==.5,nm=q=>q==1?N[0]:q==2?N[1]:q+' '+(q<=10?N[2]:N[0]+'اً');
+ if(n%1==0)return n==1?N[0]+' واحد':nm(n);if(hf)return nm(w)+' ونصف';return n+' '+N[0]}
+function khUnit(p){if(p>=20)return '≈ '+khQty(p/20,'j');if(p>=5)return '≈ '+khQty(p/10,'h');return ''}
+const khPp=p=>{const r=Math.round(p*10)/10;return r%1==0?String(r):r.toFixed(1)};
+const khDN=n=>S.lang=='en'?n+(n==1?' day':' days'):n==1?'يوم واحد':n==2?'يومان':n<=10?n+' أيام':n+' يوماً';
+const khDW=n=>S.lang=='en'?(n==1?'day':'days'):n==1?'يوم':n<=10?'أيام':'يوماً';
+const khPN=x=>{const r=Math.round(x*10)/10;if(S.lang=='en')return khPp(r)+(r==1?' page':' pages');if(r%1)return r.toFixed(1)+' صفحة';return r==1?'صفحة واحدة':r==2?'صفحتان':r<=10?r+' صفحات':r+' صفحة'};
+const khPrL=ppd=>{const l=Math.max(1,Math.round(ppd*WRL/5));let t;if(S.lang=='en'){const p=Math.floor(l/WRL),r=l%WRL;t=[p?p+(p==1?' page':' pages'):'',r?r+(r==1?' line':' lines'):''].filter(Boolean).join(' and ')}else t=wrdTxt(l);return remL('بعد كل صلاة من الصلوات الخمس: ','After each of the five prayers: ')+t};
+/* ---------- الهدف ونطاق الصفحات ---------- */
+function khRange(F){const tg=F.tg;
+ if(tg=='j'){const x=Math.max(1,Math.min(30,+F.j1||1)),y=Math.max(1,Math.min(30,+F.j2||30)),u=Math.min(x,y),v=Math.max(x,y);
+  return{a:EXJ[u-1],b:(EXJ[v]||KH_P+1)-1,t:'j',x:u,y:v,lbl:u==v?remL('الجزء '+u,'Juz '+u):remL('الجزء '+u+' إلى '+v,'Juz '+u+' to '+v)}}
+ if(tg=='s'){const x=Math.max(0,Math.min(113,+F.s1||0)),y=Math.max(0,Math.min(113,+F.s2||0)),u=Math.min(x,y),v=Math.max(x,y);
+  return{a:EXS[u],b:Math.max(EXS[v],v>=113?KH_P:EXS[v+1]),t:'s',x:u,y:v,lbl:u==v?remL('سورة '+SUR[u],'Surah '+SUR[u]):remL('من سورة '+SUR[u]+' إلى '+SUR[v],'Surah '+SUR[u]+' to '+SUR[v])}}
+ if(tg=='p'){const x=Math.max(1,Math.min(KH_P,Math.floor(+F.p1)||1)),y=Math.max(1,Math.min(KH_P,Math.floor(+F.p2)||KH_P)),u=Math.min(x,y),v=Math.max(x,y);
+  return{a:u,b:v,t:'p',x:u,y:v,lbl:remL('الصفحات '+u+' - '+v,'Pages '+u+' - '+v)}}
+ return{a:1,b:KH_P,t:'all',x:0,y:0,lbl:remL('القرآن كاملاً','The whole Quran')}}
+/* ---------- الحساب الصافي للنموذج (دالة نقية قابلة للاختبار) ---------- */
+function khCalc(F){const r=khRange(F),k=Math.max(1,Math.min(KH_MAXK,Math.floor(+F.k)||1)),R=r.b-r.a+1,T=R*k,rest=(F.rest||[]).filter(x=>x>=0&&x<=6),o={ok:false,err:'',a:r.a,b:r.b,t:r.t,x:r.x,y:r.y,lbl:r.lbl,R,k,T,rest,days:0,step:0,ppd:0,dates:[],end:'',lastPg:0};
+ if(!F.start){o.err=remL('اختر تاريخ البدء','Pick a start date');return o}
+ if(rest.length>=7){o.err=remL('لا يمكن أن تكون كل الأيام راحة','Not every day can be a rest day');return o}
+ let days=0,step=0;
+ if(F.mode=='p'){const s=+F.ppd;if(!(s>=1)){o.err=remL('الورد اليومي لا يقل عن صفحة واحدة','Daily amount must be at least 1 page');return o}step=s;days=Math.ceil(T/s-1e-9)}
+ else if(F.mode=='e'){if(!F.end){o.err=remL('اختر تاريخ الانتهاء','Pick an end date');return o}if(F.end<F.start){o.err=remL('تاريخ الانتهاء قبل تاريخ البدء','The end date is before the start date');return o}
+  days=khCountDays(F.start,F.end,rest);if(days<1){o.err=remL('لا يوجد يوم قراءة ضمن هذه الفترة','There is no reading day in this period');return o}}
+ else{days=Math.floor(+F.days)||0;if(days<1){o.err=remL('اكتب عدد الأيام (1 أو أكثر)','Enter the number of days (1 or more)');return o}}
+ if(days>T){o.err=remL('عدد الأيام لا يمكن أن يزيد على عدد الصفحات ('+T+') لأن أقل ورد صفحة يومياً','Days cannot exceed the number of pages ('+T+') because the minimum is one page a day');return o}
+ if(days>KH_MAXD){o.err=remL('الحد الأقصى '+KH_MAXD+' يوماً','Maximum is '+KH_MAXD+' days');return o}
+ const dates=khDatesOf(F.start,days,rest);o.ok=true;o.days=days;o.step=step;o.ppd=step||T/days;o.dates=dates;o.end=dates[days-1]||'';
+ const K={days,step,k,a:r.a,b:r.b,pre:0};o.lastPg=khPg(K,days);o.firstPg=khPg(K,1);return o}
+/* ---------- إنشاء/تعديل الختمة من النموذج ---------- */
+function khFNew(){return{tg:'all',j1:1,j2:30,s1:0,s2:113,p1:1,p2:KH_P,k:1,mode:'d',days:30,ppd:20,end:'',start:ymd(new Date()),rest:[],name:''}}
+function khFOf(K){const F=khFNew();F.name=K.name||'';F.k=K.k||1;F.start=K.start;F.rest=khRest(K).slice();F.tg=K.t||'all';
+ if(F.tg=='j'){F.j1=K.x;F.j2=K.y}else if(F.tg=='s'){F.s1=K.x;F.s2=K.y}else if(F.tg=='p'){F.p1=K.x;F.p2=K.y}
+ F.mode=K.mode||'d';F.days=K.days;F.ppd=K.step>0?K.step:Math.round(khTS(K)/K.days*10)/10;const ds=khDates(K);F.end=K.end||ds[ds.length-1]||'';return F}
+function khNew(){khF=khFNew();khEdit='n';draw()}
+function khEditOpen(id){const K=khG(id);if(!K)return;khF=khFOf(K);khF0=JSON.stringify(Object.assign({},khF,{name:''}));khEdit=id;draw()}
+function khFClose(){khEdit=0;khF=null;khF0='';draw()}
+function khSave(){const F=khF;if(!F)return;const nm=(F.name||'').trim().slice(0,40)||remL('ختمة','Khatma'),c=khCalc(F);if(!c.ok){toast(c.err);return}
+ const o=khEdit&&khEdit!='n'?khG(khEdit):null,P={start:F.start,days:c.days,k:c.k,a:c.a,b:c.b,t:c.t,x:c.x,y:c.y,step:F.mode=='p'?c.step:0,rest:c.rest.slice().sort(),mode:F.mode,end:F.mode=='e'?F.end:''};
+ if(o){const same=JSON.stringify(Object.assign({},F,{name:''}))===khF0;
+  if(same)o.name=nm;else{Object.assign(o,P,{name:nm,chk:{},pre:0,log:[]});S.tasks=(S.tasks||[]).filter(t=>t.kh!=o.id)}khSel=o.id}
+ else{const n=Object.assign({id:S.id++,name:nm,chk:{},pre:0},P);khL().push(n);khSel=n.id}
+ khEdit=0;khF=null;khF0='';save();toast(remL('تم حفظ الخطة','Plan saved'));draw()}
+function khTask(id,i){const K=khG(id);if(!K)return;if(khTk(K,i)){toast(remL('موجودة في مهامك','Already in your tasks'));return}
+ const sg=khSeg(K,i),pg=[];sg.forEach(([x,y])=>{for(let p=x;p<=y&&pg.length<60;p++)pg.push(p)});
+ S.tasks.push({id:S.id++,s:(K.name||remL('ختمة','Khatma'))+' • '+khTxt(K,sg),j:0,pg,tm:null,a:sg[0][0],b:sg[sg.length-1][1],type:'مراجعة',stage:0,next:new Date().toISOString(),g:1,kh:K.id,khd:i});
+ save();toast(remL('أُضيف ورد اليوم إلى مهامك','Today\'s portion added to your tasks'));draw()}
+function khTog(id,i){const K=khG(id);if(!K)return;K.chk=K.chk||{};K.chk[i]=!K.chk[i];if(K.chk[i]){const t=khTk(K,i);if(t)S.tasks=S.tasks.filter(x=>x.id!=t.id)}save();draw()}
+function khDel(id){const K=khG(id);ask(remL('حذف «'+(K?K.name:'الختمة')+'» وتقدمها؟','Delete "'+(K?K.name:'the plan')+'" and its progress?'),()=>{S.khs=khL().filter(k=>k.id!=id);S.tasks=(S.tasks||[]).filter(t=>t.kh!=id);khSel=null;khEdit=0;save();draw()},remL('نعم، احذف','Yes, delete'))}
+/* ---------- اللحاق: إعادة توزيع المتبقي أو تمديد المدة ---------- */
+function khCatchCalc(K,m,td){const I=khInfo(K,td),rem=I.remPages;if(rem<=0||I.fin)return null;const rest=khRest(K),orig=K.step>0?K.step:khTS(K)/K.days,t0=wrdDate(I.td);if(I.today&&(K.chk||{})[I.today])t0.setDate(t0.getDate()+1);const td2=ymd(t0);
+ if(m=='r'){let days=I.dates.filter(d=>d>=td2).length;if(days<1)return null;days=Math.min(days,rem);const ds=khDatesOf(td2,days,rest);return{m,days,step:0,pre:khPre(K)+I.pagesDone,start:td2,rem,ppd:rem/days,end:ds[days-1]}}
+ const step=Math.max(1,orig),days=Math.max(1,Math.ceil(rem/step-1e-9)),ds=khDatesOf(td2,days,rest);return{m:'x',days,step,pre:khPre(K)+I.pagesDone,start:td2,rem,ppd:step,end:ds[days-1]}}
+function khCatch(id,m){const K=khG(id);if(!K)return;const I=khInfo(K),c=khCatchCalc(K,m);if(!c)return;
+ K.log=(K.log||[]).concat([{d:I.td,m:c.m,pg:I.pagesDone,dn:I.done,late:I.late}]).slice(-20);
+ Object.assign(K,{pre:c.pre,start:c.start,days:c.days,step:c.step,chk:{}});S.tasks=(S.tasks||[]).filter(t=>t.kh!=K.id);
+ save();toast(remL('تمت إعادة جدولة المتبقي','The remaining portion was rescheduled'));draw()}
+/* ---------- النموذج ---------- */
+const khSel_=(id,cur,opts,key)=>`<select id="${id}" onchange="khRgSet('${key}',this.value)">${opts.map(([v,l])=>`<option value="${v}"${v==cur?' selected':''}>${l}</option>`).join('')}</select>`;
+const khSeg_=(items,cur,cb)=>`<div class="khSg">${items.map(([v,l])=>`<button type="button" class="${v==cur?'':'g'}" onclick="${cb}('${v}')" aria-pressed="${v==cur}">${l}</button>`).join('')}</div>`;
+const KH_TG=()=>[['all',remL('القرآن كاملاً','Whole Quran')],['j',remL('أجزاء','Juz')],['s',remL('سور','Surahs')],['p',remL('صفحات','Pages')]],KH_MD=()=>[['d',remL('بالأيام','By days')],['p',remL('بالورد اليومي','By daily amount')],['e',remL('بتاريخ الانتهاء','By end date')]],khJO=()=>Array.from({length:30},(_,i)=>[i+1,remL('الجزء ','Juz ')+(i+1)]),khSO=()=>SUR.map((n,i)=>[i,(i+1)+'. '+n]);
+function khRgHtml(){const F=khF;
+ if(F.tg=='j')return `<div class="khRs"><div><div class="m">${remL('من','From')}</div>${khSel_('khj1',F.j1,khJO(),'j1')}</div><div><div class="m">${remL('إلى','To')}</div>${khSel_('khj2',F.j2,khJO(),'j2')}</div></div>`;
+ if(F.tg=='s')return `<div class="khRs"><div><div class="m">${remL('من سورة','From surah')}</div>${khSel_('khs1',F.s1,khSO(),'s1')}</div><div><div class="m">${remL('إلى سورة','To surah')}</div>${khSel_('khs2',F.s2,khSO(),'s2')}</div></div><div class="m">${remL('تقريبي: السور تبدأ وسط الصفحات فتُحسب الصفحة المشتركة','Approximate: surahs start mid-page, so the shared page is included')}</div>`;
+ if(F.tg=='p')return `<div class="khRs"><div><div class="m">${remL('من صفحة','From page')}</div><input type="number" inputmode="numeric" min="1" max="604" value="${F.p1}" oninput="khRgSet('p1',this.value)"></div><div><div class="m">${remL('إلى صفحة','To page')}</div><input type="number" inputmode="numeric" min="1" max="604" value="${F.p2}" oninput="khRgSet('p2',this.value)"></div></div>`;
+ return ''}
+function khMiHtml(){const F=khF,q=(ar,en,act,cur)=>`<span class="chip${cur?' on':''}" onclick="${act}">${remL(ar,en)}</span>`;
+ if(F.mode=='p')return `<div class="m">${remL('كم صفحة تقرأ باليوم؟','How many pages a day?')}</div><input id="khppd" type="number" inputmode="decimal" min="1" step="0.5" value="${F.ppd}" oninput="khIn('ppd',this.value)">
+  <div>${[[1,'صفحة','1 page'],[2,'صفحتان','2 pages'],[5,'5 (نصف حزب)','5 (half hizb)'],[10,'10 (حزب)','10 (hizb)'],[20,'20 (جزء)','20 (juz)']].map(([n,a,b])=>q(a,b,'khQk(\'ppd\','+n+')',+F.ppd==n)).join('')}</div>`;
+ if(F.mode=='e')return `<div class="m">${remL('تنتهي الخطة في','The plan ends on')}</div><input id="khend" type="date" value="${F.end||''}" min="${F.start||''}" oninput="khIn('end',this.value)" onchange="khIn('end',this.value)">
+  <div>${[30,60,90,180,365].map(n=>q('بعد '+n+' يوماً','In '+n+' days','khEndQ('+n+')',false)).join('')}</div>`;
+ return `<div class="m">${remL('في كم يوماً تريد الإنجاز؟','In how many days?')}</div><input id="khdays" type="number" inputmode="numeric" min="1" value="${F.days}" oninput="khIn('days',this.value)">
+  <div>${[7,10,15,20,30,60,100].map(n=>q(n+(n<=10?' أيام':' يوماً'),n+' days','khQk(\'days\','+n+')',+F.days==n)).join('')}</div>`}
+function khFormRest(){const F=khF;return [6,0,1,2,3,4,5].map(d=>`<span class="chip${F.rest.includes(d)?' on':''}" onclick="khRestTg(${d})">${khWn(d)}</span>`).join('')}
+function khForm(){if(!khF)khF=khFNew();const F=khF,K=khEdit&&khEdit!='n'?khG(khEdit):null;
+ return `<div class="row sp" style="padding:4px 14px"><b style="font-size:18px">${K?remL('تعديل الختمة','Edit plan'):remL('ختمة جديدة','New plan')}</b><button type="button" class="g" onclick="khFClose()">${remL('رجوع','Back')}</button></div>
+ <div class="c khFm"><div class="m">${remL('اسم الختمة','Plan name')}</div><input id="khn" maxlength="40" placeholder="${remL('مثال: ختمة رمضان','e.g. Ramadan plan')}" value="${esc(F.name)}" oninput="khF.name=this.value">
+ <div class="m">${remL('ماذا تريد أن تختم؟','What do you want to complete?')}</div>
+ ${khSeg_(KH_TG(),F.tg,'khTgSet')}
+ <div id="khRg">${khRgHtml()}</div>
+ <div class="m">${remL('عدد المرات (ختمات)','Number of rounds')}</div><input id="khk" type="number" inputmode="numeric" min="1" max="${KH_MAXK}" value="${F.k}" oninput="khIn('k',this.value)">
+ <div class="m" style="margin-top:10px">${remL('كيف تريد التخطيط؟','How do you want to plan?')}</div>
+ ${khSeg_(KH_MD(),F.mode,'khMdSet')}
+ <div id="khMi">${khMiHtml()}</div>
+ <div class="m">${remL('تاريخ أول يوم','First day')}</div><input id="khs" type="date" value="${F.start}" oninput="khIn('start',this.value)" onchange="khIn('start',this.value)">
+ <div class="m">${remL('أيام الراحة (اختياري): لا قراءة فيها ولا تُحسب من المدة','Rest days (optional): no reading and not counted')}</div><div id="khRs2">${khFormRest()}</div>
+ <div id="khp" class="khPv" aria-live="polite"></div>
+ <button type="button" id="khsv" onclick="khSave()" style="width:100%;margin-top:10px">${K?remL('حفظ التعديل','Save changes'):remL('ابدأ الختمة','Start the plan')}</button>${K?`<div class="m" style="margin-top:6px">${remL('تغيير المدة أو الهدف أو عدد المرات يبدأ الخطة من جديد ويصفّر التقدّم. تغيير الاسم فقط لا يمسح شيئاً.','Changing the duration, target or rounds restarts the plan and resets progress. Renaming alone keeps everything.')}</div>`:''}</div>`}
+function khTgSet(t){if(!khF)return;khF.tg=t;const e=document.querySelector('.khFm .khSg');if(e)e.outerHTML=khSeg_(KH_TG(),t,'khTgSet');$('#khRg').innerHTML=khRgHtml();khPrev()}
+function khRgSet(k,v){if(!khF)return;khF[k]=+v;khPrev()}
+function khIn(k,v){if(!khF)return;khF[k]=(k=='start'||k=='end')?v:v;khPrev()}
+function khQk(k,n){if(!khF)return;khF[k]=n;$('#khMi').innerHTML=khMiHtml();khPrev()}
+function khEndQ(n){if(!khF)return;const ds=khDatesOf(khF.start,n,khF.rest);khF.end=ds[ds.length-1]||khF.start;$('#khMi').innerHTML=khMiHtml();khPrev()}
+function khRestTg(d){if(!khF)return;const i=khF.rest.indexOf(d);if(i>=0)khF.rest.splice(i,1);else khF.rest.push(d);$('#khRs2').innerHTML=khFormRest();khPrev()}
+function khMdSet(m){if(!khF)return;const c=khCalc(khF);
+ if(c.ok){if(m=='p')khF.ppd=Math.max(1,Math.round(c.T/c.days*10)/10);else if(m=='e')khF.end=c.end;else khF.days=c.days}
+ khF.mode=m;const sg=document.querySelectorAll('.khFm .khSg')[1];if(sg)sg.outerHTML=khSeg_(KH_MD(),m,'khMdSet');$('#khMi').innerHTML=khMiHtml();khPrev()}
+function khPrev(){const o=$('#khp');if(!o||!khF)return;const c=khCalc(khF),sv=$('#khsv');if(sv)sv.disabled=!c.ok;
+ if(!c.ok){o.innerHTML=`<div class="khEr">${esc(c.err)}</div><div class="m">${remL('الهدف: ','Target: ')}${esc(c.lbl)} • ${khPN(c.T)}</div>`;return}
+ const tot=(c.k>1?c.k+' × '+c.R+' = ':'')+khPN(c.T),u=khUnit(c.ppd),lastNote=c.step&&c.lastPg&&c.lastPg<Math.round(c.step)?'<div class="m">'+remL('اليوم الأخير أخف: '+khPN(c.lastPg),'The last day is lighter: '+khPN(c.lastPg))+'</div>':'';
+ o.innerHTML=`<div class="khPt">${esc(c.lbl)} • ${tot}</div>
+ <div class="khMt"><div><b>${c.days}</b><span>${khDW(c.days)}</span></div><div><b>${khPp(c.ppd)}</b><span>${remL('صفحة / يوم',c.ppd==1?'page / day':'pages / day')}</span></div><div><b>${esc(khDm(c.end))}</b><span>${remL('تاريخ الانتهاء','ends')}</span></div></div>
+ <div class="m">${u?u+' • ':''}${khPrL(c.ppd)}</div>${c.rest.length?'<div class="m">'+remL('أيام الراحة: ','Rest days: ')+c.rest.map(khWn).join(remL('، ',', '))+'</div>':''}${lastNote}`}
+/* ---------- بطاقة الرئيسية ---------- */
+const khCard=()=>khL().map(K=>{const I=khInfo(K);if(!I.today||(K.chk||{})[I.today])return '';return `<div class="c" onclick="khSel='${K.id}';khEdit=0;go('kh')" style="cursor:pointer;border-color:var(--pri)"><div class="row sp"><b>${svg('moon')} ${esc(K.name||remL('ختمة','Khatma'))} ${remL('اليوم','today')}</b><span class="ch">${svg('chev')}</span></div><div class="m">${khTxt(K,khSeg(K,I.today))}</div></div>`}).join('');
+/* ---------- قائمة الختمات ---------- */
+function khBadge(I){return I.fin?['ok',remL('أنجزتها','Completed')]:I.before?['',remL('لم تبدأ بعد','Not started')]:I.late>0?['late',remL('متأخر '+khDN(I.late),khDN(I.late)+' behind')]:I.ahead>0?['ahead',remL('متقدّم '+khDN(I.ahead),khDN(I.ahead)+' ahead')]:I.after?['late',remL('انتهت المدة','Period ended')]:['ok',remL('في الموعد','On track')]}
+function khList(){const L=khL();
+ const card=K=>{const I=khInfo(K),pct=I.pct,i=I.today,ck=i&&(K.chk||{})[i],tk=i&&khTk(K,i),bd=khBadge(I),ppd=K.step>0?K.step:khTS(K)/K.days;
+  const sub=I.fin?remL('ما شاء الله، ختمت','Mashallah, completed'):I.before?remL('تبدأ ','Starts ')+khDm(I.begin):I.after?remL('انتهت أيام الخطة','The plan period has ended'):i?remL('اليوم ','Today ')+i+': '+khTxt(K,khSeg(K,i)):remL('اليوم راحة','Rest day today');
+  return `<div class="khc"><div class="khh" onclick="khSel='${K.id}';draw()"><div class="khr">${wrdRing(pct,64,7)}</div><div style="flex:1;min-width:0"><b>${esc(K.name||remL('ختمة','Khatma'))}</b> <span class="khBd ${bd[0]}">${bd[1]}</span><div class="m">${esc(khRange(ktg(K)).lbl)}${K.k>1?' × '+K.k:''} • ${khDN(K.days)} • <span style="white-space:nowrap">${khPp(ppd)} ${remL('ص/يوم','pg/day')}</span></div><div class="khd">${sub}</div></div><span class="ch">${svg('chev')}</span></div>
+  ${i&&!I.fin?`<div class="wxa">${ck?'<button type="button" class="g" onclick="khTog(\''+K.id+'\','+i+')">'+svg('check')+' '+remL('أنهيت اليوم (تراجع)','Done today (undo)')+'</button>':tk?`<button type="button" onclick="khTog('${K.id}',${i})">${svg('check')} ${remL('تم','Done')}</button><button type="button" class="g" disabled>${svg('pin')} ${remL('في المهام','In tasks')}</button>`:`<button type="button" onclick="khTask('${K.id}',${i})">${svg('plus')} ${remL('أضف إلى المهام','Add to tasks')}</button><button type="button" class="g" onclick="khTog('${K.id}',${i})">${svg('check')} ${remL('تم','Done')}</button>`}</div>`:''}</div>`};
+ return `<div class="row sp" style="padding:4px 14px"><b style="font-size:18px">${remL('ختمات','Khatmas')}</b><button type="button" class="g" onclick="go('home')">${remL('رجوع','Back')}</button></div>
+ ${L.length?L.map(card).join(''):'<div class="c m" style="text-align:center">'+remL('لا ختمات بعد. أنشئ أول ختمة: اختر الهدف (القرآن أو جزء أو سور أو صفحات) ثم حدّد الأيام أو الورد اليومي أو تاريخ الانتهاء ويقسّم التطبيق الصفحات عليها.','No plans yet. Create your first plan: pick a target (the Quran, juz, surahs or pages), then set the days, the daily amount or the end date and the app splits the pages for you.')+'</div>'}
+ <div style="padding:0 14px"><button type="button" style="width:100%" onclick="khNew()">${svg('plus')} ${remL('ختمة جديدة','New plan')}</button></div>`}
+const ktg=K=>({tg:K.t||'all',j1:K.x,j2:K.y,s1:K.x,s2:K.y,p1:K.x,p2:K.y});
+/* ---------- صفحة الختمة ---------- */
+function khPage(){if(khEdit){setTimeout(khPrev,0);return khForm()}const K=khG(khSel);if(!K)return khList();
+ const I=khInfo(K),id=K.id,ppd=K.step>0?K.step:khTS(K)/K.days,bd=khBadge(I),i=I.today,on=!!(K.chk||{})[i],tk=i&&khTk(K,i),u=khUnit(ppd);
+ const btn=n=>`<div class="wxa" style="margin-top:10px">${on?`<button type="button" class="g" onclick="khTog('${id}',${n})">${svg('check')} ${remL('أنهيت ورد اليوم (اضغط للتراجع)','Today\'s portion done (tap to undo)')}</button>`:`${tk?'<button type="button" class="g" disabled>'+svg('pin')+' '+remL('في مهامك','In your tasks')+'</button>':`<button type="button" class="g" onclick="khTask('${id}',${n})">${svg('plus')} ${remL('أضف إلى المهام','Add to tasks')}</button>`}<button type="button" onclick="khTog('${id}',${n})">${svg('check')} ${remL('تم','Done')}</button>`}</div>`;
+ const wird=n=>{const sg=khSeg(K,n);return `<b style="font-size:22px;display:block;margin:6px 0">${khTxt(K,sg)}</b><div class="m">${remL('يبدأ من ','Starts at ')}${remTr(exSur(sg[0][0]))}${u?' • '+u:''}</div><div class="m">${khPrL(khPg(K,n))}</div>`};
+ let today;
+ if(I.fin)today=`<div style="color:var(--pri)">${svg('trophy')}</div><b style="font-size:20px;display:block;margin:6px 0">${remL('ما شاء الله، أتممت الخطة','Mashallah, you completed the plan')}</b><div class="m">${remL('تقبّل الله منك. يمكنك إنشاء ختمة جديدة.','May Allah accept it from you. You can create a new plan.')}</div>`;
+ else if(I.before){const n=Math.round((wrdDate(I.begin)-wrdDate(I.td))/864e5);today=`<div class="m">${remL('الخطة تبدأ بعد '+khDN(n)+' ('+khDm(I.begin)+')','The plan starts in '+khDN(n)+' ('+khDm(I.begin)+')')}</div>${wird(1)}<div class="m">${remL('ورد أول يوم','First day\'s portion')}</div>`}
+ else if(I.today)today=`<div class="m">${remL('اليوم '+i+' من '+K.days,'Day '+i+' of '+K.days)} • ${khDm(I.td)}</div>${wird(i)}${btn(i)}`;
+ else if(I.after)today=`<b style="font-size:18px">${remL('انتهت أيام الخطة','The plan period has ended')}</b><div class="m" style="margin-top:6px">${remL('بقي '+khPN(I.remPages)+' لم تُنجز. يمكنك تمديد المدة بالأسفل.',khPN(I.remPages)+' left unfinished. You can extend the plan below.')}</div>`;
+ else today=`<b style="font-size:18px">${remL('اليوم راحة','Today is a rest day')}</b><div class="m" style="margin-top:6px">${remL('الورد القادم '+khDm(I.dates[I.next-1])+':','Next portion '+khDm(I.dates[I.next-1])+':')}</div><b style="display:block;margin-top:4px">${khTxt(K,khSeg(K,I.next))}</b>`;
+ const tile=(v,l)=>`<div><b>${v}</b><span>${l}</span></div>`;
+ const stat=`<div class="khMt khMt4">${tile(I.pagesDone+khPre(K),remL('صفحة مُنجزة','pages done'))}${tile(I.remPages,remL('صفحة متبقية','pages left'))}${tile(I.fin?0:I.remDays,remL('يوم متبقٍ','days left'))}${tile(I.streak,remL('سلسلة أيام','day streak'))}</div>`;
+ const c1=!I.fin&&I.late>0?khCatchCalc(K,'r'):null,c2=!I.fin&&(I.late>0||I.after)&&I.remPages>0?khCatchCalc(K,'x'):null;
+ const catchUp=c1||c2?`<div class="c khCu"><b>${svg('refresh')} ${remL('اللحاق بالخطة','Catch up')}</b><div class="m" style="margin:4px 0 8px">${I.late>0?remL('تأخرت '+khDN(I.late)+' (≈'+khPN(I.latePages)+'). اختر طريقة تعويضها:','You are '+khDN(I.late)+' behind (≈'+khPN(I.latePages)+'). Choose how to make up for it:'):remL('بقي '+khPN(I.remPages)+'. مدّد الخطة لإنجازها:',khPN(I.remPages)+' left. Extend the plan to finish them:')}</div>
+  ${c1?`<div class="khOp"><div><b>${remL('وزّع المتبقي على الأيام المتبقية','Spread what is left over the remaining days')}</b><div class="m">${remL('المتبقي '+khPN(c1.rem)+' على '+khDN(c1.days)+' ⇒ ≈'+khPp(c1.ppd)+' ص/يوم وتنتهي في '+khDm(c1.end),khPN(c1.rem)+' over '+khDN(c1.days)+' ⇒ ≈'+khPp(c1.ppd)+'/day, ending '+khDm(c1.end))}</div></div><button type="button" onclick="khCatch('${id}','r')">${remL('وزّع','Spread')}</button></div>`:''}
+  ${c2?`<div class="khOp"><div><b>${remL('مدّد المدة بنفس الورد','Extend with the same daily amount')}</b><div class="m">${remL('بنفس الورد ('+khPp(c2.ppd)+' ص/يوم) المدة المطلوبة '+khDN(c2.days)+' من اليوم وتنتهي في '+khDm(c2.end),'Same pace ('+khPp(c2.ppd)+'/day) needs '+khDN(c2.days)+' from today, ending '+khDm(c2.end))}</div></div><button type="button" class="g" onclick="khCatch('${id}','x')">${remL('مدّد','Extend')}</button></div>`:''}
+  <div class="m" style="margin-top:6px">${remL('يُحتسب ما أنجزته (مجموع صفحات الأيام المعلَّمة) ويبدأ الجدول من اليوم. تُمسح علامات الأيام الحالية.','What you completed (pages of the checked days) is kept and the schedule restarts today. Current day marks are cleared.')}</div></div>`:'';
+ const all=K.days<=60||khAll,lo=all?1:Math.max(1,(I.today||I.next||(I.after?(()=>{for(let q=1;q<=K.days;q++)if(!(K.chk||{})[q])return q;return 1})():1))-3),hi=all?K.days:Math.min(K.days,lo+40);
+ const rows=[];for(let n=lo;n<=hi;n++){const d=I.dates[n-1],c=!!(K.chk||{})[n],now=n==I.today,lt=d<I.td&&!c;
+  rows.push(`<div class="khDy${now?' now':''}" onclick="khTog('${id}',${n})"><span class="khDn${c?' on':lt?' late':''}">${c?svg('check'):n}</span><div style="flex:1;min-width:0"><b style="font-size:14px">${khTxt(K,khSeg(K,n))}</b><div class="m" style="font-size:11px">${khDm(d)}${now?' • '+remL('اليوم','Today'):lt?' • '+remL('متأخر','Late'):''}</div></div></div>`)}
+ const more=K.days>60?`<button type="button" class="g" style="width:100%;margin-top:8px" onclick="khAll=${all?0:1};draw()">${all?remL('عرض الأيام القريبة فقط','Show nearby days only'):remL('عرض كل الأيام ('+K.days+')','Show all days ('+K.days+')')}</button>`:'';
+ const scope=khRange(ktg(K));
+ return `<div class="row sp" style="padding:4px 14px"><b style="font-size:18px">${esc(K.name||remL('ختمة','Khatma'))}</b><button type="button" class="g" onclick="khSel=null;draw()">${remL('كل الختمات','All plans')}</button></div>
+ <div class="c" style="text-align:center"><div style="margin-bottom:8px"><span class="khBd ${bd[0]}">${bd[1]}</span></div>${today}<div class="khPb"><div style="width:${I.pct}%"></div></div><div class="m" style="margin-top:6px">${I.pct}% • ${esc(scope.lbl)}${K.k>1?' × '+K.k:''} • ${khDN(K.days)} (${khDm(I.begin)} → ${khDm(I.end)}) • ${khPp(ppd)} ${remL('ص/يوم','pg/day')}${khRest(K).length?' • '+remL('راحة: ','Rest: ')+khRest(K).map(khWn).join(remL('، ',', ')):''}</div></div>
+ <div class="c">${stat}</div>${catchUp}
+ <div class="c"><b>${remL('جدول الأيام','Schedule')}</b><div class="m" style="margin-bottom:4px">${remL('اضغط على أي يوم لوضع علامة الإنجاز أو إزالتها.','Tap any day to mark it done or undo.')}</div>${!all&&lo>1?'<div class="m" style="text-align:center">…</div>':''}${rows.join('')}${!all&&hi<K.days?'<div class="m" style="text-align:center">…</div>':''}${more}</div>
+ <div class="row" style="padding:0 14px;gap:6px"><button type="button" class="g" style="flex:1" onclick="khEditOpen('${id}')">${remL('تعديل الخطة','Edit plan')}</button><button type="button" class="g" style="flex:1" onclick="khDel('${id}')">${remL('حذف الختمة','Delete')}</button></div>`}
+
 /* ---------- جدول المراجعة: خطة شهرية بأجزائك المحفوظة (من خريطة الأجزاء) ---------- */
 const rvDay=d=>{const x=new Date(d);x.setHours(0,0,0,0);return x};
 const rvMem=()=>[...Array(30)].map((_,i)=>i+1).filter(j=>jmM(j)==2);
@@ -280,63 +467,6 @@ function hpPage(){const H=hpG(),ks=Object.keys(H).map(Number);
  <div class="c"><b>أضف صفحات تجد صعوبة فيها</b><div class="row" style="flex-wrap:nowrap;gap:6px;margin-top:8px"><input id="hpi" inputmode="numeric" placeholder="رقم الصفحة، أو عدة أرقام: 52، 120، 301" autocomplete="off" style="flex:1;margin:0;min-width:0"><button type="button" onclick="hpAdd()">إضافة</button></div>
  <div class="m" style="margin-top:6px">تظهر الصفحة هنا وتتكرر مراجعتها كل يومين، أكثر من الجدول العادي. اضغط «لم تعد صعبة» عندما تتقنها.</div></div>
  ${ks.length?`<div class="m" style="margin:0 16px">${ks.length} ${ks.length==1?'صفحة':'صفحات'} • ${n?n+' مستحقة اليوم':'لا شيء مستحق اليوم، بارك الله فيك 🌿'}</div>${ks.map(row).join('')}`:'<div class="c m">لا صفحات صعبة بعد. أضف أول صفحة من الخانة أعلاه.</div>'}`}
-
-/* ---------- ختمات: عدة ختمات، كل واحدة خطة مستقلة ---------- */
-function khL(){if(S.kh&&S.kh.start){(S.khs=S.khs||[]).push(Object.assign({id:S.id++,name:'ختمة رمضان'},S.kh));S.kh=null}return S.khs=S.khs||[]}
-const khG=id=>khL().find(k=>k.id==id)||null;let khEdit=0,khSel=null;
-function khSeg(K,i){const T=604*K.k;let a=Math.round((i-1)*T/K.days)+1,b=Math.max(a,Math.round(i*T/K.days));const seg=[];
- while(a<=b){const c=Math.floor((a-1)/604),e=Math.min(b,(c+1)*604);seg.push([a-c*604,e-c*604,c+1]);a=e+1}return seg}
-const khTxt=(K,seg)=>seg.map(([x,y,c])=>(x==y?'صفحة '+x:'صفحات '+x+' - '+y)+(K.k>1?' (ختمة '+c+')':'')).join(' ثم ');
-const khIdx=K=>{const t=new Date();t.setHours(0,0,0,0);return Math.floor((t-wrdDate(K.start))/864e5)+1};
-const khDone=K=>Object.keys(K.chk||{}).filter(i=>K.chk[i]).length;
-const khTk=(K,i)=>(S.tasks||[]).find(t=>t.kh==K.id&&t.khd==i);
-function khOnDone(t){const K=khG(t.kh);if(K){K.chk=K.chk||{};K.chk[t.khd]=true}}
-function khTask(id,i){const K=khG(id);if(!K)return;if(khTk(K,i)){toast('موجودة في مهامك');return}
- const sg=khSeg(K,i),pg=[];sg.forEach(([x,y])=>{for(let p=x;p<=y&&pg.length<60;p++)pg.push(p)});
- S.tasks.push({id:S.id++,s:(K.name||'ختمة')+' • '+khTxt(K,sg),j:0,pg,tm:null,a:sg[0][0],b:sg[sg.length-1][1],type:'مراجعة',stage:0,next:new Date().toISOString(),g:1,kh:K.id,khd:i});
- save();toast('أُضيف ورد اليوم إلى مهامك');draw()}
-const khCard=()=>khL().map(K=>{const i=khIdx(K);if(i<1||i>K.days||(K.chk||{})[i])return '';return `<div class="c" onclick="khSel='${K.id}';khEdit=0;go('kh')" style="cursor:pointer;border-color:var(--pri)"><div class="row sp"><b>🌙 ${esc(K.name||'ختمة')} اليوم</b><span class="ch">${svg('chev')}</span></div><div class="m">${khTxt(K,khSeg(K,i))}</div></div>`}).join('');
-function khQ(n){const e=$('#khd');if(e){e.value=n;khPrev()}}
-function khPrev(){const d=Math.max(0,Math.floor(+($('#khd')||{}).value||0)),k=Math.max(0,Math.floor(+($('#khk')||{}).value||0)),o=$('#khp');if(!o)return;
- if(!d||!k){o.textContent='';return}const ppd=604*k/d;o.textContent='≈ '+(Math.round(ppd*10)/10)+' صفحة يومياً، أي '+wrdTxt(Math.round(ppd*WRL/5))+' بعد كل صلاة من الصلوات الخمس'}
-function khSave(){const days=Math.floor(+$('#khd').value||0),k=Math.floor(+$('#khk').value||0),st=$('#khs').value,nm=($('#khn').value||'').trim().slice(0,40)||'ختمة';
- if(days<1||days>365){toast('عدد الأيام من 1 إلى 365');return}if(k<1||k>10){toast('عدد الختمات من 1 إلى 10');return}if(!st){toast('اختر تاريخ البدء');return}
- const o=khEdit&&khEdit!='n'?khG(khEdit):null;
- if(o){const same=o.days==days&&o.k==k;Object.assign(o,{name:nm,days,k,start:st,chk:same?(o.chk||{}):{}});khSel=o.id}
- else{const n={id:S.id++,name:nm,days,k,start:st,chk:{}};khL().push(n);khSel=n.id}
- khEdit=0;save();toast('تم حفظ الخطة');draw()}
-function khTog(id,i){const K=khG(id);if(!K)return;K.chk=K.chk||{};K.chk[i]=!K.chk[i];if(K.chk[i]){const t=khTk(K,i);if(t)S.tasks=S.tasks.filter(x=>x.id!=t.id)}save();draw()}
-function khDel(id){const K=khG(id);ask('حذف «'+(K?K.name:'الختمة')+'» وتقدمها؟',()=>{S.khs=khL().filter(k=>k.id!=id);S.tasks=(S.tasks||[]).filter(t=>t.kh!=id);khSel=null;khEdit=0;save();draw()},'نعم، احذف')}
-function khForm(){const K=khEdit&&khEdit!='n'?khG(khEdit):null;
- return `<div class="row sp" style="padding:4px 14px"><b style="font-size:18px">${K?'تعديل الختمة':'ختمة جديدة'}</b><button type="button" class="g" onclick="khEdit=0;draw()">رجوع</button></div>
- <div class="c"><div class="m">اسم الختمة</div><input id="khn" maxlength="40" placeholder="مثال: ختمة رمضان" value="${esc(K?K.name:'')}">
- <div class="m">في كم يوماً تريد ختم القرآن؟</div><input id="khd" type="number" inputmode="numeric" min="1" max="365" value="${K?K.days:30}" oninput="khPrev()">
- <div style="margin:6px 0">${[30,20,15,10,7].map(n=>`<span class="chip" onclick="khQ(${n})">${n} ${n==30?'يوماً':'أيام'}</span>`).join('')}</div>
- <div class="m">عدد الختمات</div><input id="khk" type="number" inputmode="numeric" min="1" max="10" value="${K?K.k:1}" oninput="khPrev()">
- <div class="m">تاريخ أول يوم</div><input id="khs" type="date" value="${K?K.start:ymd(new Date())}">
- <div class="m" id="khp" style="margin-top:8px;font-weight:700"></div>
- <button type="button" onclick="khSave()" style="width:100%;margin-top:10px">${K?'حفظ التعديل':'ابدأ الختمة'}</button>${K?'<div class="m" style="margin-top:6px">تعديل عدد الأيام أو الختمات يمسح علامات الأيام السابقة.</div>':''}</div>`}
-function khList(){const L=khL();
- const card=K=>{const i=khIdx(K),dn=khDone(K),pct=Math.round(dn/K.days*100),on=i>=1&&i<=K.days,fin=dn>=K.days,ck=on&&(K.chk||{})[i],tk=on&&khTk(K,i);
-  const sub=fin?'🎉 ما شاء الله، ختمت':i<1?'تبدأ '+K.start:i>K.days?'انتهت أيام الخطة':khTxt(K,khSeg(K,i));
-  return `<div class="khc"><div class="khh" onclick="khSel='${K.id}';draw()"><div class="khr">${wrdRing(pct,64,7)}</div><div style="flex:1;min-width:0"><b>${esc(K.name||'ختمة')}</b><div class="m">${K.k==1?'ختمة':K.k+' ختمات'} في ${K.days} يوماً • ${dn}/${K.days}</div><div class="khd">${on&&!fin?'اليوم '+i+': ':''}${sub}</div></div><span class="ch">${svg('chev')}</span></div>
-  ${on&&!fin?`<div class="wxa">${ck?'<button type="button" class="g" onclick="khTog(\''+K.id+'\','+i+')">✅ أنهيت اليوم (تراجع)</button>':tk?`<button type="button" onclick="khTog('${K.id}',${i})">✅ تم</button><button type="button" class="g" disabled>📌 في المهام</button>`:`<button type="button" onclick="khTask('${K.id}',${i})">➕ أضف ورد اليوم إلى المهام</button><button type="button" class="g" onclick="khTog('${K.id}',${i})">✅ تم</button>`}</div>`:''}</div>`};
- return `<div class="row sp" style="padding:4px 14px"><b style="font-size:18px">ختمات</b><button type="button" class="g" onclick="go('home')">رجوع</button></div>
- ${L.length?L.map(card).join(''):'<div class="c m" style="text-align:center">لا ختمات بعد. أنشئ أول ختمة وحدد عدد أيامها، ويقسّم التطبيق الصفحات عليها.</div>'}
- <div style="padding:0 14px"><button type="button" style="width:100%" onclick="khEdit='n';draw()">➕ ختمة جديدة</button></div>`}
-function khPage(){if(khEdit){setTimeout(khPrev,0);return khForm()}const K=khG(khSel);if(!K)return khList();
- const i=khIdx(K),dn=khDone(K),pct=Math.round(dn/K.days*100),ppd=604*K.k/K.days,id=K.id;
- const today=()=>{if(i<1){const n=1-i;return `<div class="m">الخطة تبدأ بعد ${n} ${n==1?'يوم':'أيام'} (${K.start})</div><b style="font-size:20px;display:block;margin:6px 0">${khTxt(K,khSeg(K,1))}</b><div class="m">ورد أول يوم</div>`}
-  if(i>K.days)return `<b style="font-size:18px">انتهت أيام الخطة</b><div class="m" style="margin-top:6px">أتممت ${dn} من ${K.days} يوماً${dn>=K.days?' • ما شاء الله، ختمت 🎉':''}</div>`;
-  const sg=khSeg(K,i),on=!!(K.chk||{})[i],tk=khTk(K,i);
-  return `<div class="m">اليوم ${i} من ${K.days}</div><b style="font-size:22px;display:block;margin:6px 0">${khTxt(K,sg)}</b><div class="m">يبدأ من ${exSur(sg[0][0])} • ${wrdTxt(Math.round(ppd*WRL/5))} بعد كل صلاة</div>
-  <div class="wxa" style="margin-top:10px">${on?`<button type="button" class="g" onclick="khTog('${id}',${i})">✅ أنهيت ورد اليوم (اضغط للتراجع)</button>`:`${tk?'<button type="button" class="g" disabled>📌 في مهامك</button>':`<button type="button" class="g" onclick="khTask('${id}',${i})">➕ أضف ورد اليوم إلى المهام</button>`}<button type="button" onclick="khTog('${id}',${i})">✅ تم</button>`}</div>`};
- const rows=[...Array(K.days)].map((_,x)=>{const n=x+1,d=wrdDate(K.start);d.setDate(d.getDate()+x);const on=!!(K.chk||{})[n],now=n==i,late=n<i&&!on;
-  return `<div class="row" onclick="khTog('${id}',${n})" style="flex-wrap:nowrap;gap:8px;padding:8px 6px;border-top:1px solid var(--bd);cursor:pointer;${now?'background:color-mix(in srgb,var(--pri) 10%,transparent);border-radius:8px':''}"><span style="width:26px;height:26px;border-radius:50%;flex:none;text-align:center;line-height:26px;font-size:13px;border:1px solid ${on?'var(--pri)':late?'var(--bad)':'var(--bd)'};background:${on?'var(--pri)':'transparent'};color:${on?'#fff':'inherit'}">${on?'✓':n}</span><div style="flex:1;min-width:0"><b style="font-size:14px">${khTxt(K,khSeg(K,n))}</b><div class="m" style="font-size:11px">${D[d.getDay()]} ${ymd(d).slice(5)}${now?' • اليوم':late?' • متأخر':''}</div></div></div>`}).join('');
- return `<div class="row sp" style="padding:4px 14px"><b style="font-size:18px">${esc(K.name||'ختمة')}</b><button type="button" class="g" onclick="khSel=null;draw()">كل الختمات</button></div>
- <div class="c" style="text-align:center">${today()}<div style="background:var(--bd);border-radius:10px;height:10px;margin-top:12px;overflow:hidden"><div style="width:${pct}%;height:100%;background:var(--pri)"></div></div><div class="m" style="margin-top:6px">أتممت ${dn} من ${K.days} يوماً (${pct}%) • الخطة: ${K.k==1?'ختمة':K.k+' ختمات'} في ${K.days} يوماً، نحو ${Math.round(ppd*10)/10} صفحة يومياً</div></div>
- <div class="c"><b>جدول الأيام</b><div class="m" style="margin-bottom:4px">اضغط على أي يوم لوضع علامة الإنجاز أو إزالتها.</div>${rows}</div>
- <div class="row" style="padding:0 14px;gap:6px"><button type="button" class="g" style="flex:1" onclick="khEdit='${id}';draw()">تعديل الخطة</button><button type="button" class="g" style="flex:1" onclick="khDel('${id}')">حذف الختمة</button></div>`}
 
 Object.assign(EN,{'➕ إضافة إلى المهام':'➕ Add to tasks','المراجعة موجودة في مهامك':'The review is already in your tasks'});
 
@@ -1072,8 +1202,8 @@ const REM_DAILY={
  wr:i=>{const c=wrdCalc();if(!c||c.fin||c.paused||((c.late||c.days<=0)&&!c.fix))return null;
   if(i==0){if(c.dToday>=c.daily)return null;return{t:'📖 '+remL('وردك اليوم','Your daily portion'),b:remTr(wrdTxt(c.daily-c.dToday))+(c.dToday?remL(' (متبقٍ من وردك)',' (left of your portion)'):'')}}
   return{t:'📖 '+remL('وردك اليوم','Your daily portion'),b:remL('حان وقت وردك اليومي — افتح التطبيق وسجّل ما قرأت.','Time for your daily portion — open the app and log what you read.')}},
- kh:i=>{const L=khL().map(K=>({K,x:khIdx(K)+i})).filter(o=>o.x>=1&&o.x<=o.K.days&&(i>0||!(o.K.chk||{})[o.x]));if(!L.length)return null;
-  return{t:'🌙 '+remL('الختمات','Khatma'),b:L.slice(0,3).map(o=>(o.K.name||remL('ختمة','Khatma'))+(i==0?': '+remTr(khTxt(o.K,khSeg(o.K,o.x))):'')).join('\n')}},
+ kh:i=>{const L=khL().map(K=>({K,x:khIdxAt(K,i)})).filter(o=>o.x>=1&&o.x<=o.K.days&&(i>0||!(o.K.chk||{})[o.x]));if(!L.length)return null;
+  return{t:'🌙 '+remL('الختمات','Khatma'),b:L.slice(0,3).map(o=>(o.K.name||remL('ختمة','Khatma'))+(i==0?': '+khTxt(o.K,khSeg(o.K,o.x)):'')).join('\n')}},
  hp:i=>{const n=i==0?hpDue().length:Object.keys(hpG()).length;if(!n)return null;
   return{t:'📌 '+remL('الصفحات الصعبة','Hard pages'),b:i==0?remL(n+' صفحات تحتاج مراجعة اليوم',n+' page(s) need review today'):remL('راجع صفحاتك الصعبة اليوم.','Review your hard pages today.')}},
  rv:i=>{if(!rvMem().length)return null;const n=i==0?rvDue().length:1;if(!n)return null;
